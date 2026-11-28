@@ -26,6 +26,7 @@ import { AppIcon } from '../../../shared/ui/AppIcon';
 import {
   CachedInsetRelief,
   CachedOutsetShadow,
+  CachedSurface,
   LIQUID_SHADOWS,
 } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
@@ -452,12 +453,34 @@ export function SummaryScreen({ navigation, route }: Props) {
           <Animated.View style={[styles.celebration, isShort && styles.celebrationShort, { transform: [{ scale: heroPop }] }]}>
             {isPositive && celebrationReady && motionActive ? <ConfettiBurst /> : null}
             <SpotlightAura size={isShort ? 74 : 86} tone="onViolet" active={motionActive} />
+            <View pointerEvents="none" style={[styles.mascotGlassDisc, isShort && styles.mascotGlassDiscShort]}>
+              <CachedSurface
+                borderRadius={isShort ? 31 : 35}
+                backgroundColor="rgba(255, 255, 255, 0.14)"
+                borderWidth={1.1}
+                borderColor="rgba(255, 255, 255, 0.28)"
+                shadow={LIQUID_SHADOWS.mascotStageSurface}
+                padTop={4}
+                padX={6}
+                padBottom={8}
+              />
+            </View>
             <Mascot pose={mascotPose} size={isShort ? 68 : 78} active={motionActive} interactive style={styles.mascot} />
           </Animated.View>
 
           <View style={styles.heroCopy}>
             <View style={styles.heroBadgeRow}>
-              <View style={[styles.verdictPill, isPositive ? styles.verdictPillPositive : styles.verdictPillReview]}>
+              <View style={styles.verdictPill}>
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor={isPositive ? colors.lime : colors.gold}
+                  borderWidth={1.1}
+                  borderColor={isPositive ? '#F4FFA6' : '#FFF1A6'}
+                  shadow={isPositive ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.goldSoftOutset}
+                  padTop={3}
+                  padX={5}
+                  padBottom={6}
+                />
                 <Text numberOfLines={1} style={styles.verdictPillText}>{sticker}</Text>
               </View>
               <Text numberOfLines={1} style={styles.eyebrow}>{verdictEyebrow}</Text>
@@ -541,10 +564,19 @@ export function SummaryScreen({ navigation, route }: Props) {
                       onPress={cycleReadingScale}
                       style={({ pressed }) => [
                         styles.scalePill,
-                        readingScale > 1 && styles.scalePillActive,
                         pressed && styles.reviewStepsPillPressed,
                       ]}
                     >
+                      <CachedSurface
+                        borderRadius={999}
+                        backgroundColor={readingScale > 1 ? colors.violetSoft : colors.paper}
+                        borderWidth={1.1}
+                        borderColor={readingScale > 1 ? '#C9B2FA' : '#FFFFFF'}
+                        shadow={LIQUID_SHADOWS.chipSurface}
+                        padTop={2}
+                        padX={4}
+                        padBottom={5}
+                      />
                       <View collapsable={false} style={styles.pillInner}>
                         <Text style={[styles.scalePillText, readingScale > 1 && styles.scalePillTextActive]}>
                           {mathReadingScaleBadge(readingScale)}
@@ -559,6 +591,16 @@ export function SummaryScreen({ navigation, route }: Props) {
                       onPress={reviewSteps}
                       style={({ pressed }) => [styles.reviewStepsPill, pressed && styles.reviewStepsPillPressed]}
                     >
+                      <CachedSurface
+                        borderRadius={999}
+                        backgroundColor={colors.violetSoft}
+                        borderWidth={1.1}
+                        borderColor="#FFFFFF"
+                        shadow={LIQUID_SHADOWS.chipSurface}
+                        padTop={2}
+                        padX={4}
+                        padBottom={5}
+                      />
                       <View collapsable={false} style={styles.pillInner}>
                         <Text style={styles.reviewStepsText}>← Pași</Text>
                       </View>
@@ -776,6 +818,19 @@ const styles = StyleSheet.create({
   },
   celebration: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   celebrationShort: { width: 74, height: 74 },
+  mascotGlassDisc: {
+    position: 'absolute',
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mascotGlassDiscShort: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+  },
   mascot: { zIndex: 6 },
   heroCopy: { flex: 1, minWidth: 0, gap: 3 },
   heroBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -783,10 +838,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 2.5,
     borderRadius: radii.pill,
+    position: 'relative',
   },
-  verdictPillPositive: { backgroundColor: colors.lime },
-  verdictPillReview: { backgroundColor: colors.gold },
-  verdictPillText: { fontFamily: fonts.bodyBold, fontSize: 9.5, lineHeight: 13, letterSpacing: 0.4, color: colors.ink, includeFontPadding: false },
+  verdictPillText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 9.5,
+    lineHeight: 13,
+    letterSpacing: 0.4,
+    color: colors.ink,
+    includeFontPadding: false,
+    zIndex: 2,
+  },
   eyebrow: { flexShrink: 1, ...typography.kicker, fontSize: 10, color: 'rgba(242, 240, 255, 0.92)', includeFontPadding: false },
   title: {
     fontFamily: fonts.display,
@@ -867,21 +929,16 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
   },
   scalePill: {
     flexShrink: 0,
     minWidth: 36,
     minHeight: 28,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(124, 60, 255, 0.12)',
-    backgroundColor: colors.paper,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  scalePillActive: {
-    backgroundColor: colors.violetSoft,
-    borderColor: '#C9B2FA',
+    position: 'relative',
   },
   scalePillText: {
     fontFamily: fonts.bodyBold,
@@ -925,9 +982,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     minHeight: 28,
     borderRadius: 999,
-    backgroundColor: colors.violetSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   reviewStepsPillPressed: {
     transform: [{ scale: 0.96 }],

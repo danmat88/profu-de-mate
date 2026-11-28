@@ -316,9 +316,29 @@ export function ExamGuideScreen({ navigation, route }: Props) {
 
           <View style={styles.canopyMetaRow}>
             <View style={styles.heroBadge}>
+              <CachedSurface
+                borderRadius={radii.pill}
+                backgroundColor="rgba(18, 12, 46, 0.34)"
+                borderWidth={1}
+                borderColor="rgba(255, 255, 255, 0.24)"
+                shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                padTop={3}
+                padX={5}
+                padBottom={6}
+              />
               <Text style={styles.heroBadgeText}>⏱ {guide.durationMinutes} min</Text>
             </View>
             <View style={styles.heroBadgeLime}>
+              <CachedSurface
+                borderRadius={radii.pill}
+                backgroundColor={colors.lime}
+                borderWidth={1.1}
+                borderColor="#F4FFA6"
+                shadow={LIQUID_SHADOWS.limeOutset}
+                padTop={3}
+                padX={5}
+                padBottom={6}
+              />
               <Text style={styles.heroBadgeLimeText}>★ {guide.totalPoints} puncte</Text>
             </View>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.canopyExamTitle}>
@@ -988,9 +1008,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(18, 12, 46, 0.3)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    position: 'relative',
     flexShrink: 0,
   },
   heroBadgeText: {
@@ -998,12 +1016,13 @@ const styles = StyleSheet.create({
     color: colors.paper,
     fontSize: 11,
     includeFontPadding: false,
+    zIndex: 2,
   },
   heroBadgeLime: {
     paddingHorizontal: 10,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
-    backgroundColor: colors.lime,
+    position: 'relative',
     flexShrink: 0,
   },
   heroBadgeLimeText: {
@@ -1011,6 +1030,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 11,
     includeFontPadding: false,
+    zIndex: 2,
   },
   overviewTitle: {
     fontFamily: fonts.display,

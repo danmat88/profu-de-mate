@@ -237,12 +237,32 @@ export function ExamsHubScreen({ navigation, route }: Props) {
             <View style={styles.canopyHeroCopy}>
               <View style={styles.heroBadgeRow}>
                 <View style={styles.heroBadge}>
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor="rgba(18, 12, 46, 0.32)"
+                    borderWidth={1}
+                    borderColor="rgba(255, 255, 255, 0.28)"
+                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
                   <Text maxFontSizeMultiplier={1.1} style={styles.heroBadgeText}>
                     ⏱ {guide.durationMinutes} min · 100p
                   </Text>
                 </View>
                 {bestGrade !== null ? (
                   <View style={styles.bestGradeBadge}>
+                    <CachedSurface
+                      borderRadius={radii.pill}
+                      backgroundColor={colors.lime}
+                      borderWidth={1.1}
+                      borderColor="#FFFFFF"
+                      shadow={LIQUID_SHADOWS.limeOutset}
+                      padTop={5}
+                      padX={7}
+                      padBottom={9}
+                    />
                     <Text maxFontSizeMultiplier={1.1} style={styles.bestGradeText}>
                       ★ Record: {formatRomanianGrade(bestGrade)}
                     </Text>
@@ -256,13 +276,25 @@ export function ExamsHubScreen({ navigation, route }: Props) {
 
             <View style={styles.heroMascotWrap}>
               <SpotlightAura size={76} tone="onViolet" active={motionActive} />
+              <View pointerEvents="none" style={styles.mascotGlassDisc}>
+                <CachedSurface
+                  borderRadius={33}
+                  backgroundColor="rgba(255, 255, 255, 0.14)"
+                  borderWidth={1.15}
+                  borderColor="rgba(255, 255, 255, 0.30)"
+                  shadow={LIQUID_SHADOWS.mascotStageSurface}
+                  padTop={9}
+                  padX={11}
+                  padBottom={14}
+                />
+              </View>
               <Mascot pose="cheer" size={78} active={motionActive} />
             </View>
           </View>
         </View>
       </View>
 
-      {/* Straddling 3D tactile exam switcher */}
+      {/* Straddling 3D Liquid-Glass tactile exam switcher */}
       <View style={styles.examPickerWrap}>
         <ScrollView
           horizontal
@@ -281,12 +313,18 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                   Haptics.selection();
                   setExamId(item.id);
                 }}
-                style={({ pressed }) => [
-                  styles.examPill,
-                  active && styles.examPillActive,
-                  pressed && styles.pressed,
-                ]}
+                style={({ pressed }) => [styles.examPill, pressed && styles.pressed]}
               >
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor={active ? colors.violet : '#FFFFFF'}
+                  shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                  borderWidth={1.15}
+                  borderColor={active ? 'rgba(255, 255, 255, 0.36)' : '#FFFFFF'}
+                  padTop={5}
+                  padX={7}
+                  padBottom={9}
+                />
                 <Text style={[styles.examPillText, active && styles.examPillTextActive]}>
                   {item.shortTitle}
                 </Text>
@@ -583,46 +621,74 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                   activeVariant && isDraftForSimulation(savedDraft, activeVariant.id, subject.id),
                 );
                 return (
-                  <Pressable
-                    key={subject.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Antrenament ${subject.label}, ${subject.points} puncte`}
-                    onPress={() => {
-                      Haptics.selection();
-                      launchSimulation(subject.id);
-                    }}
-                    style={({ pressed }) => [styles.subjectCard, pressed && styles.pressed]}
-                  >
-                    <View style={[styles.subjectRail, { backgroundColor: SUBJECT_ACCENTS[subject.id] }]} />
-                    <View style={styles.subjectBody}>
-                      <View style={styles.subjectMetaRow}>
-                        <View style={styles.subjectPtsPill}>
-                          <Text style={styles.subjectPtsText}>{subject.points}p</Text>
+                  <View key={subject.id} style={styles.cardShadow}>
+                    <CachedOutsetShadow
+                      borderRadius={22}
+                      shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                      padTop={10}
+                      padX={14}
+                      padBottom={18}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Antrenament ${subject.label}, ${subject.points} puncte`}
+                      onPress={() => {
+                        Haptics.selection();
+                        launchSimulation(subject.id);
+                      }}
+                      style={({ pressed }) => [styles.subjectCard, pressed && styles.pressed]}
+                    >
+                      <LinearGradient
+                        pointerEvents="none"
+                        colors={['#FFFFFF', '#FBF8FF']}
+                        start={{ x: 0.5, y: 0 }}
+                        end={{ x: 0.5, y: 1 }}
+                        style={styles.fill}
+                      />
+                      <CachedInsetRelief borderRadius={21} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+                      <View style={[styles.subjectRail, { backgroundColor: SUBJECT_ACCENTS[subject.id] }]} />
+                      <View style={styles.subjectBody}>
+                        <View style={styles.subjectMetaRow}>
+                          <View style={styles.subjectPtsPill}>
+                            <Text style={styles.subjectPtsText}>{subject.points}p</Text>
+                          </View>
+                          <Text style={styles.subjectTimeText}>⏱ ~{mins} min</Text>
+                          {subjectPaused ? (
+                            <View style={styles.pausedSubjectTag}>
+                              <Text style={styles.pausedSubjectTagText}>⏸ În pauză</Text>
+                            </View>
+                          ) : isRubric ? (
+                            <View style={styles.aiPhotoTag}>
+                              <Text style={styles.aiPhotoTagText}>📷 Corectare foto AI</Text>
+                            </View>
+                          ) : (
+                            <View style={styles.autoTag}>
+                              <Text style={styles.autoTagText}>⚡ Corectare automată</Text>
+                            </View>
+                          )}
                         </View>
-                        <Text style={styles.subjectTimeText}>⏱ ~{mins} min</Text>
-                        {subjectPaused ? (
-                          <View style={styles.pausedSubjectTag}>
-                            <Text style={styles.pausedSubjectTagText}>⏸ În pauză</Text>
-                          </View>
-                        ) : isRubric ? (
-                          <View style={styles.aiPhotoTag}>
-                            <Text style={styles.aiPhotoTagText}>📷 Corectare foto AI</Text>
-                          </View>
-                        ) : (
-                          <View style={styles.autoTag}>
-                            <Text style={styles.autoTagText}>⚡ Corectare automată</Text>
-                          </View>
-                        )}
+                        <Text style={styles.subjectTitle}>{subject.label}</Text>
+                        <Text numberOfLines={2} style={styles.subjectFormat}>
+                          {subject.formatLabel} · {subject.summary}
+                        </Text>
                       </View>
-                      <Text style={styles.subjectTitle}>{subject.label}</Text>
-                      <Text numberOfLines={2} style={styles.subjectFormat}>
-                        {subject.formatLabel} · {subject.summary}
-                      </Text>
-                    </View>
-                    <View style={styles.subjectArrow}>
-                      <MiniGlyph name="next" size={15} color={colors.violetDeep} />
-                    </View>
-                  </Pressable>
+                      <View style={styles.subjectArrow}>
+                        <CachedSurface
+                          borderRadius={15}
+                          backgroundColor={colors.violetSoft}
+                          borderWidth={1}
+                          borderColor="#FFFFFF"
+                          shadow={LIQUID_SHADOWS.orbSurface}
+                          padTop={4}
+                          padX={4}
+                          padBottom={6}
+                        />
+                        <View style={styles.frontLayer}>
+                          <MiniGlyph name="next" size={15} color={colors.violetDeep} />
+                        </View>
+                      </View>
+                    </Pressable>
+                  </View>
                 );
               })}
             </View>
@@ -636,42 +702,59 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                   const recVariantIdx = variants.findIndex((item) => item.id === record.variantId);
                   const variantPrefix = recVariantIdx >= 0 ? `Varianta ${recVariantIdx + 1} · ` : '';
                   return (
-                    <View key={record.id} style={styles.historyRow}>
-                      <View style={styles.historyGradeBadge}>
-                        <Text style={styles.historyGradeText}>
-                          {record.grade !== null
-                            ? formatRomanianGrade(record.grade)
-                            : `${record.awardedPoints}p`}
-                        </Text>
-                      </View>
-                      <View style={styles.historyCopy}>
-                        <Text style={styles.historyTitle}>
-                          {variantPrefix}{getScopeTitle(record.scope)}
-                        </Text>
-                        <Text style={styles.historyMeta}>
-                          {record.awardedPoints} din {record.maxPoints} puncte · {Math.max(1, Math.round(record.elapsedSeconds / 60))} min
-                        </Text>
-                        {typeof record.pauseCount === 'number' ? (
-                          <View
-                            style={[
-                              styles.historyConditionTag,
-                              record.pauseCount === 0 ? styles.historyConditionReal : styles.historyConditionPaused,
-                            ]}
-                          >
-                            <Text
+                    <View key={record.id} style={styles.cardShadow}>
+                      <CachedOutsetShadow
+                        borderRadius={20}
+                        shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                        padTop={8}
+                        padX={12}
+                        padBottom={16}
+                      />
+                      <View style={styles.historyRow}>
+                        <LinearGradient
+                          pointerEvents="none"
+                          colors={['#FFFFFF', '#FBF8FF']}
+                          start={{ x: 0.5, y: 0 }}
+                          end={{ x: 0.5, y: 1 }}
+                          style={styles.fill}
+                        />
+                        <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+                        <View style={styles.historyGradeBadge}>
+                          <Text style={styles.historyGradeText}>
+                            {record.grade !== null
+                              ? formatRomanianGrade(record.grade)
+                              : `${record.awardedPoints}p`}
+                          </Text>
+                        </View>
+                        <View style={styles.historyCopy}>
+                          <Text style={styles.historyTitle}>
+                            {variantPrefix}{getScopeTitle(record.scope)}
+                          </Text>
+                          <Text style={styles.historyMeta}>
+                            {record.awardedPoints} din {record.maxPoints} puncte · {Math.max(1, Math.round(record.elapsedSeconds / 60))} min
+                          </Text>
+                          {typeof record.pauseCount === 'number' ? (
+                            <View
                               style={[
-                                styles.historyConditionText,
-                                record.pauseCount === 0 ? styles.historyConditionTextReal : styles.historyConditionTextPaused,
+                                styles.historyConditionTag,
+                                record.pauseCount === 0 ? styles.historyConditionReal : styles.historyConditionPaused,
                               ]}
                             >
-                              {record.pauseCount === 0
-                                ? '✓ Condiții reale de examen'
-                                : record.pauseCount === 1
-                                  ? '⏸ Cu 1 pauză'
-                                  : `⏸ Cu ${record.pauseCount} pauze`}
-                            </Text>
-                          </View>
-                        ) : null}
+                              <Text
+                                style={[
+                                  styles.historyConditionText,
+                                  record.pauseCount === 0 ? styles.historyConditionTextReal : styles.historyConditionTextPaused,
+                                ]}
+                              >
+                                {record.pauseCount === 0
+                                  ? '✓ Condiții reale de examen'
+                                  : record.pauseCount === 1
+                                    ? '⏸ Cu 1 pauză'
+                                    : `⏸ Cu ${record.pauseCount} pauze`}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
                       </View>
                     </View>
                   );
@@ -701,8 +784,25 @@ export function ExamsHubScreen({ navigation, route }: Props) {
               pressedScale={0.97}
               haptic="medium"
               onPress={resumeSavedDraft}
+              backdrop={(
+                <CachedOutsetShadow
+                  borderRadius={radii.pill}
+                  shadow={LIQUID_SHADOWS.limeOutset}
+                  padTop={8}
+                  padX={12}
+                  padBottom={16}
+                />
+              )}
               contentStyle={styles.sheetPrimaryBtn}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#EEFF7D', '#D8FF3E', '#BBEA1B']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.fill}
+              />
+              <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
               <Text style={styles.sheetPrimaryText}>Continuă simularea salvată</Text>
             </PressableScale>
             <Pressable
@@ -917,27 +1017,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(18, 12, 46, 0.3)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    position: 'relative',
   },
   heroBadgeText: {
     fontFamily: fonts.bodyBold,
     color: colors.paper,
     fontSize: 11,
     includeFontPadding: false,
+    zIndex: 2,
   },
   bestGradeBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
-    backgroundColor: colors.lime,
+    position: 'relative',
   },
   bestGradeText: {
     fontFamily: fonts.bodyBold,
     color: colors.ink,
     fontSize: 11,
     includeFontPadding: false,
+    zIndex: 2,
   },
   canopyHeroTitle: {
     fontFamily: fonts.display,
@@ -956,28 +1056,31 @@ const styles = StyleSheet.create({
     position: 'relative',
     flexShrink: 0,
   },
+  mascotGlassDisc: {
+    position: 'absolute',
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   examPickerWrap: { marginTop: -20, paddingBottom: 10, zIndex: 8 },
-  examPickerRow: { gap: 8, alignItems: 'center' },
+  examPickerRow: { gap: 8, alignItems: 'center', paddingVertical: 5 },
   examPill: {
     minHeight: 38,
     paddingHorizontal: 15,
     borderRadius: radii.pill,
-    borderWidth: 1.2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  examPillActive: {
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    backgroundColor: colors.violet,
+    position: 'relative',
   },
   examPillText: {
     fontFamily: fonts.bodyBold,
     color: colors.inkSoft,
     fontSize: 12.5,
     includeFontPadding: false,
+    zIndex: 2,
   },
   examPillTextActive: { color: colors.paper },
 
@@ -1203,10 +1306,13 @@ const styles = StyleSheet.create({
     paddingRight: 12,
     gap: 10,
     overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   subjectRail: {
     width: 5,
     alignSelf: 'stretch',
+    zIndex: 2,
   },
   subjectBody: {
     flex: 1,
@@ -1214,6 +1320,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingLeft: 2,
     gap: 4,
+    zIndex: 2,
   },
   subjectMetaRow: {
     flexDirection: 'row',
@@ -1278,9 +1385,10 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: colors.violetSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+    zIndex: 2,
   },
 
   historyBlock: { gap: 9, marginTop: 2 },
@@ -1294,6 +1402,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 11,
     gap: 11,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   historyGradeBadge: {
     minWidth: 54,
@@ -1305,13 +1416,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
+    zIndex: 2,
   },
   historyGradeText: {
     fontFamily: fonts.display,
     color: colors.ink,
     fontSize: 17,
   },
-  historyCopy: { flex: 1, minWidth: 0 },
+  historyCopy: { flex: 1, minWidth: 0, zIndex: 2 },
   historyTitle: {
     fontFamily: fonts.display,
     color: colors.ink,
@@ -1487,17 +1599,20 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1.25,
     borderColor: '#F4FFA6',
-    backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   sheetPrimaryText: {
     fontFamily: fonts.display,
     color: colors.ink,
     fontSize: 15.5,
     textAlign: 'center',
+    zIndex: 2,
   },
   sheetDangerBtn: {
     minHeight: 46,

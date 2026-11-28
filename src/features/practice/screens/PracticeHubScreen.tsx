@@ -230,7 +230,19 @@ export function PracticeHubScreen({ navigation }: Props) {
                   onPress={openStreakSheet}
                   style={({ pressed }) => [styles.streakPill, pressed && styles.pressed]}
                 >
-                  <AppIcon name="streak" size={15} />
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor="rgba(18, 10, 48, 0.32)"
+                    borderWidth={1}
+                    borderColor="rgba(216, 255, 62, 0.44)"
+                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
+                  <View style={styles.frontLayer}>
+                    <AppIcon name="streak" size={15} />
+                  </View>
                   <Text maxFontSizeMultiplier={1.1} style={styles.streakText}>
                     {streakDays > 0
                       ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} la rând`
@@ -239,6 +251,16 @@ export function PracticeHubScreen({ navigation }: Props) {
                 </Pressable>
                 {accuracyPercent !== null ? (
                   <View style={styles.accuracyPill}>
+                    <CachedSurface
+                      borderRadius={radii.pill}
+                      backgroundColor="rgba(255, 255, 255, 0.18)"
+                      borderWidth={1}
+                      borderColor="rgba(255, 255, 255, 0.34)"
+                      shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                      padTop={5}
+                      padX={7}
+                      padBottom={9}
+                    />
                     <Text maxFontSizeMultiplier={1.1} style={styles.accuracyText}>
                       ★ {accuracyPercent}%
                     </Text>
@@ -267,6 +289,18 @@ export function PracticeHubScreen({ navigation }: Props) {
 
             <View style={styles.heroMascotWrap}>
               <SpotlightAura size={76} tone="onViolet" active={motionActive} />
+              <View pointerEvents="none" style={styles.mascotGlassDisc}>
+                <CachedSurface
+                  borderRadius={33}
+                  backgroundColor="rgba(255, 255, 255, 0.14)"
+                  borderWidth={1.15}
+                  borderColor="rgba(255, 255, 255, 0.30)"
+                  shadow={LIQUID_SHADOWS.mascotStageSurface}
+                  padTop={9}
+                  padX={11}
+                  padBottom={14}
+                />
+              </View>
               <Mascot pose="point" size={78} active={motionActive} />
             </View>
           </View>
@@ -295,13 +329,31 @@ export function PracticeHubScreen({ navigation }: Props) {
               <CachedInsetRelief borderRadius={27} shadow={LIQUID_SHADOWS.cardInset} zIndex={1} />
               <View style={styles.questHeaderRow}>
                 <View style={styles.questStatusPill}>
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor="#F4EEFF"
+                    shadow={LIQUID_SHADOWS.chipSurface}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
                   <Text accessible={false} style={styles.questSpark}>✦</Text>
                   <Text maxFontSizeMultiplier={1.15} style={styles.questStatusLabel}>
                     ANTRENAMENT RAPID
                   </Text>
                 </View>
                 <View style={styles.questOfflinePill}>
-                  <AppIcon name="offline" size={14} />
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor={colors.cyanSoft}
+                    shadow={LIQUID_SHADOWS.orbCyanSurface}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
+                  <View style={styles.frontLayer}>
+                    <AppIcon name="offline" size={14} />
+                  </View>
                   <Text maxFontSizeMultiplier={1.1} style={styles.questOfflineText}>
                     Offline · Instant
                   </Text>
@@ -738,29 +790,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(18, 10, 48, 0.3)',
-    borderWidth: 1,
-    borderColor: 'rgba(216, 255, 62, 0.34)',
+    position: 'relative',
   },
   streakText: {
     fontFamily: fonts.bodyBold,
     color: colors.lime,
     fontSize: 11,
     includeFontPadding: false,
+    zIndex: 2,
   },
   accuracyPill: {
     paddingHorizontal: 10,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    position: 'relative',
   },
   accuracyText: {
     fontFamily: fonts.bodyBold,
     color: colors.paper,
     fontSize: 11,
     includeFontPadding: false,
+    zIndex: 2,
   },
   canopyProgressWrap: {
     gap: 5,
@@ -787,6 +837,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
+  },
+  mascotGlassDisc: {
+    position: 'absolute',
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   scrollContent: { flexGrow: 1, paddingTop: 14 },
@@ -819,12 +877,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radii.pill,
-    backgroundColor: colors.violetSoft,
+    position: 'relative',
   },
   questSpark: {
     fontFamily: fonts.display,
     color: colors.violet,
     fontSize: 11,
+    zIndex: 2,
   },
   questStatusLabel: {
     fontFamily: fonts.bodyBold,
@@ -832,6 +891,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 0.75,
     includeFontPadding: false,
+    zIndex: 2,
   },
   questOfflinePill: {
     flexDirection: 'row',
@@ -840,13 +900,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 3.5,
     borderRadius: radii.pill,
-    backgroundColor: colors.cyanSoft,
+    position: 'relative',
   },
   questOfflineText: {
     fontFamily: fonts.bodyBold,
     color: colors.cyanDeep,
     fontSize: 10.5,
     includeFontPadding: false,
+    zIndex: 2,
   },
   questTitle: {
     fontFamily: fonts.display,

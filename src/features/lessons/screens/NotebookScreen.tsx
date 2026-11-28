@@ -423,6 +423,16 @@ const LessonRow = memo(function LessonRow({
                   pressed && styles.actionPressed,
                 ]}
               >
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor="#FFF4C8"
+                  borderWidth={1}
+                  borderColor="#FFE48E"
+                  shadow={LIQUID_SHADOWS.orbGoldSurface}
+                  padTop={4}
+                  padX={6}
+                  padBottom={7}
+                />
                 <Text style={styles.summaryActionText}>★ Rezultat</Text>
               </Pressable>
 
@@ -439,6 +449,16 @@ const LessonRow = memo(function LessonRow({
                   pressed && styles.actionPressed,
                 ]}
               >
+                <CachedSurface
+                  borderRadius={16}
+                  backgroundColor={colors.violetSoft}
+                  borderWidth={1}
+                  borderColor="#FFFFFF"
+                  shadow={LIQUID_SHADOWS.orbSurface}
+                  padTop={4}
+                  padX={6}
+                  padBottom={7}
+                />
                 <Text style={styles.shareIconGlyph}>↗</Text>
               </Pressable>
 
@@ -455,7 +475,19 @@ const LessonRow = memo(function LessonRow({
                   pressed && styles.actionPressed,
                 ]}
               >
-                <MiniGlyph name="close" size={12} color={colors.berryDeep} />
+                <CachedSurface
+                  borderRadius={16}
+                  backgroundColor="#FFF0F3"
+                  borderWidth={1}
+                  borderColor="#FFFFFF"
+                  shadow={LIQUID_SHADOWS.orbRoseSurface}
+                  padTop={4}
+                  padX={6}
+                  padBottom={7}
+                />
+                <View style={styles.frontLayer}>
+                  <MiniGlyph name="close" size={12} color={colors.berryDeep} />
+                </View>
               </Pressable>
             </View>
           </View>
@@ -1511,12 +1543,18 @@ export function NotebookScreen({
                 accessibilityRole="button"
                 accessibilityState={{ selected: effectiveTopic === null }}
                 onPress={() => chooseTopic(null)}
-                style={({ pressed }) => [
-                  styles.topicFilterPill,
-                  effectiveTopic === null && styles.topicFilterPillActive,
-                  pressed && styles.actionPressed,
-                ]}
+                style={({ pressed }) => [styles.topicFilterPill, pressed && styles.actionPressed]}
               >
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor={effectiveTopic === null ? colors.violet : '#FFFFFF'}
+                  shadow={effectiveTopic === null ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                  borderWidth={1.1}
+                  borderColor={effectiveTopic === null ? 'rgba(255, 255, 255, 0.34)' : '#FFFFFF'}
+                  padTop={5}
+                  padX={7}
+                  padBottom={9}
+                />
                 <View collapsable={false} style={styles.topicFilterPillInner}>
                   <Text style={[styles.topicFilterText, effectiveTopic === null && styles.topicFilterTextActive]}>
                     Toate capitolele
@@ -1533,12 +1571,18 @@ export function NotebookScreen({
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     onPress={() => chooseTopic(item.topic)}
-                    style={({ pressed }) => [
-                      styles.topicFilterPill,
-                      active && styles.topicFilterPillActive,
-                      pressed && styles.actionPressed,
-                    ]}
+                    style={({ pressed }) => [styles.topicFilterPill, pressed && styles.actionPressed]}
                   >
+                    <CachedSurface
+                      borderRadius={radii.pill}
+                      backgroundColor={active ? colors.violet : '#FFFFFF'}
+                      shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                      borderWidth={1.1}
+                      borderColor={active ? 'rgba(255, 255, 255, 0.34)' : '#FFFFFF'}
+                      padTop={5}
+                      padX={7}
+                      padBottom={9}
+                    />
                     <View collapsable={false} style={styles.topicFilterPillInner}>
                       <View style={[styles.topicFilterDot, { backgroundColor: active ? colors.lime : dotColor }]} />
                       <Text numberOfLines={1} style={[styles.topicFilterText, active && styles.topicFilterTextActive]}>
@@ -1602,12 +1646,32 @@ export function NotebookScreen({
                 }}
                 style={({ pressed }) => [styles.resetFilterPill, pressed && styles.actionPressed]}
               >
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor="#FFF4C8"
+                  borderWidth={1}
+                  borderColor="#FFE48E"
+                  shadow={LIQUID_SHADOWS.orbGoldSurface}
+                  padTop={4}
+                  padX={6}
+                  padBottom={7}
+                />
                 <View collapsable={false} style={styles.resetFilterInner}>
                   <Text style={styles.resetFilterText}>× Resetează</Text>
                 </View>
               </Pressable>
             ) : null}
             <View collapsable={false} style={styles.visibleCountPill}>
+              <CachedSurface
+                borderRadius={radii.pill}
+                backgroundColor="#F4EEFF"
+                borderWidth={1}
+                borderColor="#FFFFFF"
+                shadow={LIQUID_SHADOWS.chipSurface}
+                padTop={4}
+                padX={6}
+                padBottom={7}
+              />
               <Text style={styles.visibleCount}>
                 ★ {visibleNotes.length} {visibleNotes.length === 1 ? 'lecție' : 'lecții'}
               </Text>
@@ -1860,18 +1924,12 @@ const styles = StyleSheet.create({
   controls: { paddingTop: 2, gap: 9 },
 
   topicStripWrap: { marginTop: 8 },
-  topicStripContent: { gap: 7, paddingVertical: 2, alignItems: 'center' },
+  topicStripContent: { gap: 8, paddingVertical: 5, alignItems: 'center' },
   topicFilterPill: {
     minHeight: 34,
     borderRadius: radii.pill,
-    borderWidth: 1.2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
-  },
-  topicFilterPillActive: {
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    backgroundColor: colors.violet,
+    position: 'relative',
   },
   topicFilterPillInner: {
     flexDirection: 'row',
@@ -1879,6 +1937,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 11,
     paddingVertical: 5,
+    zIndex: 2,
   },
   topicFilterDot: {
     width: 6.5,
@@ -2003,15 +2062,16 @@ const styles = StyleSheet.create({
   resetFilterPill: {
     minHeight: 28,
     borderRadius: radii.pill,
-    backgroundColor: colors.goldSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   resetFilterInner: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
   },
   resetFilterText: {
     fontFamily: fonts.bodyBold,
@@ -2025,11 +2085,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 4,
     borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: '#E1D3FE',
-    backgroundColor: '#F4EEFF',
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   visibleCount: {
     fontFamily: fonts.bodyBold,
@@ -2038,6 +2096,7 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     paddingHorizontal: 1,
     includeFontPadding: false,
+    zIndex: 2,
   },
 
   listMotion: { flex: 1, minHeight: 0 },
@@ -2197,10 +2256,10 @@ const styles = StyleSheet.create({
   summaryAction: {
     height: 32,
     borderRadius: radii.pill,
-    backgroundColor: colors.goldSoft,
     paddingHorizontal: 11,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   summaryActionNarrow: {
     paddingHorizontal: 9,
@@ -2211,14 +2270,15 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 15,
     includeFontPadding: false,
+    zIndex: 2,
   },
   shareIconAction: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.violetSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   shareIconGlyph: {
     fontFamily: fonts.display,
@@ -2226,14 +2286,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 17,
     includeFontPadding: false,
+    zIndex: 2,
   },
   removeIconAction: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FFF0F3',
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
 
   loadingState: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, paddingBottom: 34 },

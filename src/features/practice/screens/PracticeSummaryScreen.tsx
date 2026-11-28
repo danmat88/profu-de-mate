@@ -12,7 +12,7 @@ import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../shared/types';
 import { AppIcon } from '../../../shared/ui/AppIcon';
-import { CachedInsetRelief, CachedOutsetShadow, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
+import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
 import { ConfettiBurst } from '../../../shared/ui/ConfettiBurst';
@@ -137,13 +137,35 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
             </View>
 
             <View accessible={false} style={styles.canopyTrophyBadge}>
-              <AppIcon name="trophy" size={24} />
+              <CachedSurface
+                borderRadius={21}
+                backgroundColor="#FFFFFF"
+                borderWidth={1.8}
+                borderColor={colors.lime}
+                shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                padTop={6}
+                padX={8}
+                padBottom={10}
+              />
+              <View style={styles.frontLayer}>
+                <AppIcon name="trophy" size={24} />
+              </View>
             </View>
           </View>
 
           <View style={styles.canopyHeroRow}>
             <View style={styles.canopyHeroCopy}>
               <View style={styles.scorePercentPill}>
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor={colors.lime}
+                  borderWidth={1.1}
+                  borderColor="#FFFFFF"
+                  shadow={LIQUID_SHADOWS.limeOutset}
+                  padTop={5}
+                  padX={7}
+                  padBottom={9}
+                />
                 <Text maxFontSizeMultiplier={1.15} style={styles.scorePercentText}>
                   {celebrate ? '★' : '✦'} {percent}% acuratețe
                 </Text>
@@ -155,6 +177,18 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
 
             <View style={styles.mascotStage}>
               <SpotlightAura size={92} tone="onViolet" active={motionActive} />
+              <View pointerEvents="none" style={styles.mascotGlassDisc}>
+                <CachedSurface
+                  borderRadius={38}
+                  backgroundColor="rgba(255, 255, 255, 0.14)"
+                  borderWidth={1.15}
+                  borderColor="rgba(255, 255, 255, 0.30)"
+                  shadow={LIQUID_SHADOWS.mascotStageSurface}
+                  padTop={10}
+                  padX={12}
+                  padBottom={16}
+                />
+              </View>
               {celebrate ? <ConfettiBurst /> : null}
               <Mascot pose={celebrate ? 'cheer' : 'wave'} size={86} active={motionActive} interactive />
             </View>
@@ -162,26 +196,41 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
         </View>
       </View>
 
-      {/* Straddling 3D porcelain stats strip */}
+      {/* Straddling 3D Liquid-Glass porcelain stats strip */}
       <View style={[styles.statsWrap, { paddingHorizontal: gutter }]}>
         <View style={[styles.statsRow, { maxWidth: contentWidth }]}>
-          <View style={styles.statChip}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.statValue}>
-              {correctCount}/{totalCount}
-            </Text>
-            <Text style={styles.statLabel}>Corecte ({percent}%)</Text>
+          <View style={styles.statChipWrap}>
+            <CachedOutsetShadow borderRadius={20} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={8} padX={12} padBottom={16} />
+            <View style={styles.statChip}>
+              <LinearGradient pointerEvents="none" colors={['#FFFFFF', '#FBF8FF']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.fill} />
+              <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.statValue}>
+                {correctCount}/{totalCount}
+              </Text>
+              <Text style={styles.statLabel}>Corecte ({percent}%)</Text>
+            </View>
           </View>
-          <View style={styles.statChip}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.statValue}>
-              {formatDuration(elapsedSeconds)}
-            </Text>
-            <Text style={styles.statLabel}>Timp</Text>
+          <View style={styles.statChipWrap}>
+            <CachedOutsetShadow borderRadius={20} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={8} padX={12} padBottom={16} />
+            <View style={styles.statChip}>
+              <LinearGradient pointerEvents="none" colors={['#FFFFFF', '#FBF8FF']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.fill} />
+              <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.statValue}>
+                {formatDuration(elapsedSeconds)}
+              </Text>
+              <Text style={styles.statLabel}>Timp</Text>
+            </View>
           </View>
-          <View style={[styles.statChip, styles.statChipLime]}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.statValue}>
-              🔥 {displayStreak}
-            </Text>
-            <Text style={styles.statLabel}>{displayStreak === 1 ? 'Zi serie' : 'Zile serie'}</Text>
+          <View style={styles.statChipWrap}>
+            <CachedOutsetShadow borderRadius={20} shadow={LIQUID_SHADOWS.mintSoftOutset} padTop={8} padX={12} padBottom={16} />
+            <View style={[styles.statChip, styles.statChipLime]}>
+              <LinearGradient pointerEvents="none" colors={['#FAFFE6', '#ECFFB9']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.fill} />
+              <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.mintSoftInset} zIndex={1} />
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.statValue}>
+                🔥 {displayStreak}
+              </Text>
+              <Text style={styles.statLabel}>{displayStreak === 1 ? 'Zi serie' : 'Zile serie'}</Text>
+            </View>
           </View>
         </View>
       </View>
@@ -196,6 +245,16 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
         <View style={[styles.page, { maxWidth: contentWidth }]}>
           {savedMissedCount > 0 ? (
             <View style={styles.mistakesNotePill}>
+              <CachedSurface
+                borderRadius={18}
+                backgroundColor="#FFF2F5"
+                borderWidth={1.1}
+                borderColor="#FFFFFF"
+                shadow={LIQUID_SHADOWS.roseSoftOutset}
+                padTop={6}
+                padX={10}
+                padBottom={12}
+              />
               <Text style={styles.mistakesNoteText}>
                 {savedMissedCount} {savedMissedCount === 1 ? 'întrebare a intrat' : 'întrebări au intrat'} în Caiet → De repetat
               </Text>
@@ -211,52 +270,59 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
                 const canOpenFormula = !curated && Boolean(item.formulaId);
                 const tappable = Boolean(curated || canOpenFormula);
                 return (
-                  <Pressable
-                    key={`${item.questionId}-${idx}`}
-                    accessibilityRole="button"
-                    disabled={!tappable}
-                    onPress={() => {
-                      if (curated) {
-                        Haptics.selection();
-                        setInspectQuestion(curated);
-                        setSheetOpen(true);
-                        return;
-                      }
-                      if (item.formulaId) {
-                        Haptics.selection();
-                        beginAppTransition();
-                        navigation.navigate('FormulaDetail', { formulaId: item.formulaId });
-                      }
-                    }}
-                    style={({ pressed }) => [styles.reviewCard, pressed && tappable && styles.pressed]}
-                  >
-                    <View style={[styles.reviewMark, item.correct ? styles.reviewMarkOk : styles.reviewMarkBad]}>
-                      <MiniGlyph
-                        name={item.correct ? 'check' : 'wrong'}
-                        size={13}
-                        color={item.correct ? colors.ink : colors.paper}
-                      />
-                    </View>
-                    <View style={styles.reviewCopy}>
-                      <Text numberOfLines={2} style={styles.reviewTitle}>
-                        {idx + 1}. {item.title}
-                      </Text>
-                      <StudyInlineText
-                        text={item.correct
-                          ? `${!curated ? '✦ AI · ' : ''}${cat.shortLabel} · Răspuns: ${item.correctAnswerLabel}`
-                          : `${!curated ? '✦ AI · ' : ''}${cat.shortLabel} · Ai ales ${item.userAnswerLabel} · Corect: ${item.correctAnswerLabel}`}
-                        scale={0.86}
-                        color={colors.inkSoft}
-                        textStyle={styles.reviewMeta}
-                        maxMathWidth={180}
-                      />
-                    </View>
-                    {tappable ? (
-                      <View style={styles.reviewOpenBtn}>
-                        <MiniGlyph name="next" size={14} color={colors.violetDeep} />
+                  <View key={`${item.questionId}-${idx}`} style={styles.reviewCardWrap}>
+                    <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={8} padX={12} padBottom={16} />
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={!tappable}
+                      onPress={() => {
+                        if (curated) {
+                          Haptics.selection();
+                          setInspectQuestion(curated);
+                          setSheetOpen(true);
+                          return;
+                        }
+                        if (item.formulaId) {
+                          Haptics.selection();
+                          beginAppTransition();
+                          navigation.navigate('FormulaDetail', { formulaId: item.formulaId });
+                        }
+                      }}
+                      style={({ pressed }) => [styles.reviewCard, pressed && tappable && styles.pressed]}
+                    >
+                      <LinearGradient pointerEvents="none" colors={['#FFFFFF', '#FBF8FF']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.fill} />
+                      <CachedInsetRelief borderRadius={21} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+                      <View style={[styles.reviewMark, item.correct ? styles.reviewMarkOk : styles.reviewMarkBad]}>
+                        <MiniGlyph
+                          name={item.correct ? 'check' : 'wrong'}
+                          size={13}
+                          color={item.correct ? colors.ink : colors.paper}
+                        />
                       </View>
-                    ) : null}
-                  </Pressable>
+                      <View style={styles.reviewCopy}>
+                        <Text numberOfLines={2} style={styles.reviewTitle}>
+                          {idx + 1}. {item.title}
+                        </Text>
+                        <StudyInlineText
+                          text={item.correct
+                            ? `${!curated ? '✦ AI · ' : ''}${cat.shortLabel} · Răspuns: ${item.correctAnswerLabel}`
+                            : `${!curated ? '✦ AI · ' : ''}${cat.shortLabel} · Ai ales ${item.userAnswerLabel} · Corect: ${item.correctAnswerLabel}`}
+                          scale={0.86}
+                          color={colors.inkSoft}
+                          textStyle={styles.reviewMeta}
+                          maxMathWidth={180}
+                        />
+                      </View>
+                      {tappable ? (
+                        <View style={styles.reviewOpenBtn}>
+                          <CachedSurface borderRadius={15} backgroundColor={colors.violetSoft} shadow={LIQUID_SHADOWS.orbSurface} padTop={4} padX={6} padBottom={8} />
+                          <View style={styles.frontLayer}>
+                            <MiniGlyph name="next" size={14} color={colors.violetDeep} />
+                          </View>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  </View>
                 );
               })}
             </View>
@@ -270,9 +336,22 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
                 pressedScale={0.97}
                 haptic="medium"
                 onPress={startMistakesNow}
+                backdrop={(
+                  <CachedOutsetShadow
+                    borderRadius={radii.pill}
+                    shadow={LIQUID_SHADOWS.roseSoftOutset}
+                    padTop={8}
+                    padX={14}
+                    padBottom={16}
+                  />
+                )}
                 contentStyle={styles.repeatMistakesBtn}
               >
-                <AppIcon name="retake" size={22} />
+                <LinearGradient pointerEvents="none" colors={['#FFF7F9', '#FFE3EA']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.fill} />
+                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.roseSoftInset} zIndex={1} />
+                <View style={styles.frontLayer}>
+                  <AppIcon name="retake" size={22} />
+                </View>
                 <Text style={styles.repeatMistakesText}>Repetă greșelile acum</Text>
               </PressableScale>
             ) : null}
@@ -523,15 +602,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.85,
     includeFontPadding: false,
   },
+  frontLayer: {
+    zIndex: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   canopyTrophyBadge: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
     flexShrink: 0,
   },
   canopyHeroRow: {
@@ -549,13 +631,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
-    backgroundColor: colors.lime,
+    position: 'relative',
   },
   scorePercentText: {
     fontFamily: fonts.bodyBold,
     color: colors.ink,
     fontSize: 11.5,
     includeFontPadding: false,
+    zIndex: 2,
   },
   mascotStage: {
     width: 96,
@@ -564,6 +647,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
+  },
+  mascotGlassDisc: {
+    position: 'absolute',
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headline: {
     fontFamily: fonts.display,
@@ -586,9 +677,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
-  statChip: {
+  statChipWrap: {
     flex: 1,
     minWidth: 0,
+    position: 'relative',
+  },
+  statChip: {
+    flex: 1,
     borderRadius: 20,
     borderWidth: 1.25,
     borderColor: '#FFFFFF',
@@ -596,7 +691,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 8,
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   statChipLime: {
     backgroundColor: '#F6FFD4',
@@ -607,12 +706,14 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 18,
     lineHeight: 22,
+    zIndex: 2,
   },
   statLabel: {
     fontFamily: fonts.bodyBold,
     color: colors.inkSoft,
     fontSize: 10.5,
     textAlign: 'center',
+    zIndex: 2,
   },
 
   scrollContent: { flexGrow: 1, paddingTop: 4 },
@@ -620,17 +721,16 @@ const styles = StyleSheet.create({
 
   mistakesNotePill: {
     borderRadius: 18,
-    borderWidth: 1.2,
-    borderColor: '#FFD1DA',
-    backgroundColor: '#FFF2F5',
     paddingHorizontal: 14,
     paddingVertical: 9,
+    position: 'relative',
   },
   mistakesNoteText: {
     fontFamily: fonts.bodyBold,
     color: colors.berryDeep,
     fontSize: 12.5,
     textAlign: 'center',
+    zIndex: 2,
   },
 
   reviewSection: { gap: 9 },
@@ -640,6 +740,9 @@ const styles = StyleSheet.create({
     color: colors.violetDeep,
   },
   reviewList: { gap: 9 },
+  reviewCardWrap: {
+    position: 'relative',
+  },
   reviewCard: {
     borderRadius: 22,
     borderWidth: 1.25,
@@ -650,6 +753,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 12,
     gap: 10,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   reviewMark: {
     width: 30,
@@ -657,10 +763,11 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
   },
   reviewMarkOk: { backgroundColor: colors.lime },
   reviewMarkBad: { backgroundColor: colors.rose },
-  reviewCopy: { flex: 1, minWidth: 0 },
+  reviewCopy: { flex: 1, minWidth: 0, zIndex: 2 },
   reviewTitle: {
     fontFamily: fonts.display,
     color: colors.ink,
@@ -677,11 +784,10 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    borderWidth: 1,
-    borderColor: '#E2D6FF',
-    backgroundColor: colors.violetSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+    zIndex: 2,
   },
 
   actionsStack: { gap: 10 },
@@ -689,14 +795,16 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: radii.pill,
     borderWidth: 1.25,
-    borderColor: '#FFC5D0',
-    backgroundColor: colors.roseSoft,
+    borderColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 9,
     gap: 8,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   repeatMistakesText: {
     flexShrink: 1,
@@ -704,6 +812,7 @@ const styles = StyleSheet.create({
     color: colors.berryDeep,
     fontSize: 16,
     textAlign: 'center',
+    zIndex: 2,
   },
   primaryBtn: {
     minHeight: 54,

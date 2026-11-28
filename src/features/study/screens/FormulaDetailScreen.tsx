@@ -21,7 +21,7 @@ import { colors, fonts, radii } from '../../../shared/theme';
 import type { AiPracticeExercisePayload, RootStackParamList } from '../../../shared/types';
 import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
-import { CachedInsetRelief, CachedOutsetShadow, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
+import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { FavoriteStarButton } from '../../../shared/ui/FavoriteStarButton';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
@@ -273,11 +273,21 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
         </View>
       </View>
 
-      {/* Straddling 3D formula metadata & zoom bar */}
+      {/* Straddling 3D Liquid-Glass formula metadata & zoom bar */}
       <View style={[styles.toolbarWrap, { paddingHorizontal: gutter }]}>
         <View style={[styles.toolbar, { maxWidth: contentWidth }]}>
           <View style={styles.toolbarLeft}>
             <View style={styles.categoryPill}>
+              <CachedSurface
+                borderRadius={radii.pill}
+                backgroundColor="#FFFFFF"
+                borderWidth={1.15}
+                borderColor="#FFFFFF"
+                shadow={LIQUID_SHADOWS.chipSurface}
+                padTop={6}
+                padX={8}
+                padBottom={10}
+              />
               <View style={[styles.catDot, { backgroundColor: categoryMeta.accent }]} />
               <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.categoryPillText}>
                 {formula.examTag ?? categoryMeta.label}
@@ -285,6 +295,16 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
             </View>
             {isFavorite ? (
               <View style={styles.savedPill}>
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor="#FFF4C8"
+                  borderWidth={1.15}
+                  borderColor="#FFE48E"
+                  shadow={LIQUID_SHADOWS.orbGoldSurface}
+                  padTop={6}
+                  padX={8}
+                  padBottom={10}
+                />
                 <Text maxFontSizeMultiplier={1.15} style={styles.savedPillText}>★ Favorită</Text>
               </View>
             ) : null}
@@ -297,6 +317,16 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
             onPress={cycleScale}
             style={({ pressed }) => [styles.scaleButton, pressed && styles.pressed]}
           >
+            <CachedSurface
+              borderRadius={radii.pill}
+              backgroundColor="#FFFFFF"
+              borderWidth={1.15}
+              borderColor="#FFFFFF"
+              shadow={LIQUID_SHADOWS.chipSurface}
+              padTop={6}
+              padX={8}
+              padBottom={10}
+            />
             <Text maxFontSizeMultiplier={1.15} style={styles.scaleButtonText}>
               {mathReadingScaleBadge(readingScale)}
             </Text>
@@ -340,6 +370,14 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
           </View>
 
           <View style={styles.formulaHeroBox}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#F9F6FF', '#EFE6FF']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.fill}
+            />
+            <CachedInsetRelief borderRadius={21} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
             <Text style={styles.formulaHeroEyebrow}>FORMULE ESENȚIALE</Text>
             <View style={styles.formulaRows}>
               {keyFormulas.map((expr, idx) => {
@@ -407,16 +445,26 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
           </View>
 
           <View style={styles.pitfallBox}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#FFF9F6', '#FFEBE3']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.fill}
+            />
+            <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.peachSoftInset} zIndex={1} />
             <View style={styles.pitfallHeader}>
               <View style={styles.pitfallDot} />
               <Text style={styles.pitfallEyebrow}>ATENȚIE LA CAPCANĂ!</Text>
             </View>
-            <StudyInlineText
-              text={formula.pitfall}
-              scale={readingScale * 0.97}
-              maxMathWidth={innerMathWidth - 16}
-              textStyle={styles.pitfallText}
-            />
+            <View style={styles.frontContent}>
+              <StudyInlineText
+                text={formula.pitfall}
+                scale={readingScale * 0.97}
+                maxMathWidth={innerMathWidth - 16}
+                textStyle={styles.pitfallText}
+              />
+            </View>
           </View>
 
           <Pressable
@@ -425,14 +473,34 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
             onPress={openFormulaAiGenerator}
             style={({ pressed }) => [styles.aiFormulaCard, pressed && styles.pressed]}
           >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#FAF7FF', '#EFE5FF']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.fill}
+            />
+            <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
             <View style={styles.aiFormulaIcon}>
-              <MiniGlyph name="spark" size={16} color={colors.violetDeep} />
+              <CachedSurface
+                borderRadius={13}
+                backgroundColor="#FFFFFF"
+                shadow={LIQUID_SHADOWS.orbSurface}
+                padTop={5}
+                padX={7}
+                padBottom={9}
+              />
+              <View style={styles.frontLayer}>
+                <MiniGlyph name="spark" size={16} color={colors.violetDeep} />
+              </View>
             </View>
             <View style={styles.aiFormulaCopy}>
               <Text style={styles.aiFormulaEyebrow}>✦ EXERCIȚIU ORIGINAL · PROFU’ AI</Text>
               <Text style={styles.aiFormulaTitle}>Generează o problemă pe această formulă</Text>
             </View>
-            <MiniGlyph name="next" size={15} color={colors.violetDeep} />
+            <View style={styles.frontLayer}>
+              <MiniGlyph name="next" size={15} color={colors.violetDeep} />
+            </View>
           </Pressable>
           </View>
         </StepTransitionStage>
@@ -458,7 +526,19 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
             pressed && prevId && styles.pressed,
           ]}
         >
-          <MiniGlyph name="back" size={18} color={prevId ? colors.ink : colors.inkMuted} />
+          <CachedSurface
+            borderRadius={18}
+            backgroundColor="#FFFFFF"
+            borderWidth={1.15}
+            borderColor="#FFFFFF"
+            shadow={LIQUID_SHADOWS.orbSurface}
+            padTop={6}
+            padX={8}
+            padBottom={10}
+          />
+          <View style={styles.frontLayer}>
+            <MiniGlyph name="back" size={18} color={prevId ? colors.ink : colors.inkMuted} />
+          </View>
         </Pressable>
 
         <PressableScale
@@ -520,7 +600,19 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
             pressed && nextId && styles.pressed,
           ]}
         >
-          <MiniGlyph name="next" size={18} color={nextId ? colors.ink : colors.inkMuted} />
+          <CachedSurface
+            borderRadius={18}
+            backgroundColor="#FFFFFF"
+            borderWidth={1.15}
+            borderColor="#FFFFFF"
+            shadow={LIQUID_SHADOWS.orbSurface}
+            padTop={6}
+            padX={8}
+            padBottom={10}
+          />
+          <View style={styles.frontLayer}>
+            <MiniGlyph name="next" size={18} color={nextId ? colors.ink : colors.inkMuted} />
+          </View>
         </Pressable>
       </View>
 
@@ -684,15 +776,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 6,
     borderRadius: radii.pill,
-    borderWidth: 1.25,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
+    position: 'relative',
   },
   catDot: {
     width: 7.5,
     height: 7.5,
     borderRadius: 4,
     flexShrink: 0,
+    zIndex: 2,
   },
   categoryPillText: {
     flexShrink: 1,
@@ -700,39 +791,46 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: colors.ink,
     letterSpacing: 0.25,
+    zIndex: 2,
   },
   savedPill: {
     minHeight: 36,
     paddingHorizontal: 11,
     borderRadius: radii.pill,
-    borderWidth: 1.2,
-    borderColor: '#FFE58A',
-    backgroundColor: '#FFF5C4',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    position: 'relative',
   },
   savedPillText: {
     fontFamily: fonts.bodyBold,
     fontSize: 11.5,
     color: '#8C5600',
+    zIndex: 2,
   },
   scaleButton: {
     minWidth: 48,
     minHeight: 38,
     paddingHorizontal: 13,
     borderRadius: radii.pill,
-    borderWidth: 1.25,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    position: 'relative',
   },
   scaleButtonText: {
     fontFamily: fonts.display,
     fontSize: 13.5,
     color: colors.violetDeep,
+    zIndex: 2,
+  },
+  frontLayer: {
+    zIndex: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  frontContent: {
+    zIndex: 2,
   },
   scrollContent: {
     paddingTop: 2,
@@ -779,11 +877,13 @@ const styles = StyleSheet.create({
   formulaHeroBox: {
     borderRadius: 22,
     borderWidth: 1.2,
-    borderColor: '#E5DCFF',
+    borderColor: '#FFFFFF',
     backgroundColor: '#F7F2FF',
     paddingHorizontal: 10,
     paddingVertical: 13,
     gap: 10,
+    overflow: 'hidden',
+    position: 'relative',
     zIndex: 2,
   },
   formulaHeroEyebrow: {
@@ -792,9 +892,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.9,
     color: colors.violetDeep,
     paddingHorizontal: 2,
+    zIndex: 2,
   },
   formulaRows: {
     gap: 11,
+    zIndex: 2,
   },
   formulaRow: {
     gap: 7,
@@ -840,16 +942,19 @@ const styles = StyleSheet.create({
   pitfallBox: {
     borderRadius: 20,
     borderWidth: 1.2,
-    borderColor: '#FFD6C4',
+    borderColor: '#FFFFFF',
     backgroundColor: '#FFF5F0',
     padding: 14,
     gap: 6,
+    overflow: 'hidden',
+    position: 'relative',
     zIndex: 2,
   },
   pitfallHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
+    zIndex: 2,
   },
   pitfallDot: {
     width: 8,
@@ -872,30 +977,32 @@ const styles = StyleSheet.create({
   aiFormulaCard: {
     borderRadius: 20,
     borderWidth: 1.2,
-    borderColor: '#E2D4FF',
+    borderColor: '#FFFFFF',
     backgroundColor: '#F7F2FF',
     paddingHorizontal: 13,
     paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    overflow: 'hidden',
+    position: 'relative',
     zIndex: 2,
   },
   aiFormulaIcon: {
     width: 38,
     height: 38,
     borderRadius: 13,
-    borderWidth: 1.2,
-    borderColor: '#E5DCFF',
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    position: 'relative',
+    zIndex: 2,
   },
   aiFormulaCopy: {
     flex: 1,
     minWidth: 0,
     gap: 2,
+    zIndex: 2,
   },
   aiFormulaEyebrow: {
     fontFamily: fonts.bodyBold,
@@ -919,12 +1026,10 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 18,
-    borderWidth: 1.25,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    position: 'relative',
   },
   stepBtnDisabled: {
     opacity: 0.42,

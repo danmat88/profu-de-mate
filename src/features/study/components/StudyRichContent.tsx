@@ -1,7 +1,9 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { colors, fonts, radii } from '../../../shared/theme';
 import type { RichContent } from '../../../shared/types';
+import { CachedInsetRelief, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { Text } from '../../../shared/ui/Typography';
 import { NativeMathFormula } from '../../math/components/NativeMathFormula';
 import { getRenderedStudyMath } from '../data/renderedMath.generated';
@@ -17,10 +19,10 @@ type StudyBlocksProps = {
 };
 
 const NOTE_PALETTE = {
-  violet: { bg: '#F4EEFF', border: '#D9C8FF', label: colors.violetDeep },
-  cyan: { bg: '#EAFBFF', border: '#BDECF3', label: colors.cyanDeep },
-  lime: { bg: '#F5FFD6', border: '#D7F28B', label: colors.limeDeep },
-  peach: { bg: '#FFF4EE', border: '#FFD4C2', label: colors.peachDeep },
+  violet: { bg: '#F4EEFF', grad: ['#FAF7FF', '#EFE5FF'] as readonly [string, string], border: '#FFFFFF', inset: LIQUID_SHADOWS.cardInsetSoft, label: colors.violetDeep },
+  cyan: { bg: '#EAFBFF', grad: ['#F4FEFF', '#DEF7FD'] as readonly [string, string], border: '#FFFFFF', inset: LIQUID_SHADOWS.cyanSoftInset, label: colors.cyanDeep },
+  lime: { bg: '#F5FFD6', grad: ['#FAFFE8', '#ECFFB9'] as readonly [string, string], border: '#FFFFFF', inset: LIQUID_SHADOWS.mintSoftInset, label: colors.limeDeep },
+  peach: { bg: '#FFF4EE', grad: ['#FFF9F6', '#FFEBE3'] as readonly [string, string], border: '#FFFFFF', inset: LIQUID_SHADOWS.peachSoftInset, label: colors.peachDeep },
 } as const;
 
 const ACCENT_PALETTE = {
@@ -75,23 +77,35 @@ export const StudyBlocksView = memo(function StudyBlocksView({
               key={`math-${index}-${block.latex}`}
               style={[styles.mathBand, { borderLeftColor: tone.rail }]}
             >
-              {block.caption ? (
-                <StudyInlineText
-                  text={block.caption}
-                  scale={scale * 0.9}
-                  color={colors.violetDeep}
-                  textStyle={styles.mathCaption}
-                  maxMathWidth={maxWidth - 22}
-                />
-              ) : null}
-              <NativeMathFormula
-                rendered={rendered}
-                size="display"
-                scale={scale}
-                maxWidth={maxWidth - 22}
-                fadeColor="#FAF8FF"
-                accessibilityLabel={block.spoken}
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFFFFF', '#F7F2FF']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.fill}
               />
+              <CachedInsetRelief borderRadius={15} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+              {block.caption ? (
+                <View style={styles.frontContent}>
+                  <StudyInlineText
+                    text={block.caption}
+                    scale={scale * 0.9}
+                    color={colors.violetDeep}
+                    textStyle={styles.mathCaption}
+                    maxMathWidth={maxWidth - 22}
+                  />
+                </View>
+              ) : null}
+              <View style={styles.frontMath}>
+                <NativeMathFormula
+                  rendered={rendered}
+                  size="display"
+                  scale={scale}
+                  maxWidth={maxWidth - 22}
+                  fadeColor="#FAF8FF"
+                  accessibilityLabel={block.spoken}
+                />
+              </View>
             </View>
           );
         }
@@ -102,6 +116,14 @@ export const StudyBlocksView = memo(function StudyBlocksView({
             : undefined;
           return (
             <View key={`sub-${index}`} style={styles.subpointCard}>
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFFFFF', '#F8F4FF']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.fill}
+              />
+              <CachedInsetRelief borderRadius={16} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
               <View style={styles.subpointHeader}>
                 <View style={[styles.subpointBadge, { backgroundColor: tone.badgeBg }]}>
                   <Text style={[styles.subpointBadgeText, { color: tone.badgeText }]}>
@@ -148,6 +170,14 @@ export const StudyBlocksView = memo(function StudyBlocksView({
               key={`step-${index}`}
               style={[styles.stepCard, { borderLeftColor: tone.rail }]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFFFFF', '#FAF7FF']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.fill}
+              />
+              <CachedInsetRelief borderRadius={16} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
               <View style={styles.stepHeaderRow}>
                 <View style={[styles.stepIndexPill, { backgroundColor: tone.badgeBg }]}>
                   <Text style={[styles.stepIndexText, { color: tone.badgeText }]}>
@@ -166,12 +196,14 @@ export const StudyBlocksView = memo(function StudyBlocksView({
                   </View>
                 ) : null}
               </View>
-              <StudyInlineText
-                text={block.text}
-                scale={scale}
-                maxMathWidth={maxWidth - 24}
-                textStyle={styles.stepText}
-              />
+              <View style={styles.frontContent}>
+                <StudyInlineText
+                  text={block.text}
+                  scale={scale}
+                  maxMathWidth={maxWidth - 24}
+                  textStyle={styles.stepText}
+                />
+              </View>
               {mathRendered ? (
                 <View style={styles.stepMathBand}>
                   <NativeMathFormula
@@ -198,14 +230,24 @@ export const StudyBlocksView = memo(function StudyBlocksView({
                 { backgroundColor: palette.bg, borderColor: palette.border },
               ]}
             >
-              <Text style={[styles.noteLabel, { color: palette.label }]}>{block.label}</Text>
-              <StudyInlineText
-                text={block.text}
-                scale={scale * 0.96}
-                color={colors.ink}
-                maxMathWidth={maxWidth - 26}
-                textStyle={styles.noteText}
+              <LinearGradient
+                pointerEvents="none"
+                colors={palette.grad}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.fill}
               />
+              <CachedInsetRelief borderRadius={15} shadow={palette.inset} zIndex={1} />
+              <Text style={[styles.noteLabel, { color: palette.label }]}>{block.label}</Text>
+              <View style={styles.frontContent}>
+                <StudyInlineText
+                  text={block.text}
+                  scale={scale * 0.96}
+                  color={colors.ink}
+                  maxMathWidth={maxWidth - 26}
+                  textStyle={styles.noteText}
+                />
+              </View>
             </View>
           );
         }
@@ -260,14 +302,24 @@ export const LiveRichContentView = memo(function LiveRichContentView({
         if (block.type === 'math') {
           return (
             <View key={`lm-${index}`} style={[styles.mathBand, { borderLeftColor: colors.violet }]}>
-              <NativeMathFormula
-                rendered={block.rendered}
-                size="display"
-                scale={scale}
-                maxWidth={maxWidth - 22}
-                fadeColor="#FAF8FF"
-                accessibilityLabel={block.spoken}
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFFFFF', '#F7F2FF']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.fill}
               />
+              <CachedInsetRelief borderRadius={15} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+              <View style={styles.frontMath}>
+                <NativeMathFormula
+                  rendered={block.rendered}
+                  size="display"
+                  scale={scale}
+                  maxWidth={maxWidth - 22}
+                  fadeColor="#FAF8FF"
+                  accessibilityLabel={block.spoken}
+                />
+              </View>
             </View>
           );
         }
@@ -291,6 +343,21 @@ const styles = StyleSheet.create({
   stack: {
     gap: 11,
   },
+  fill: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  frontContent: {
+    zIndex: 2,
+  },
+  frontMath: {
+    width: '100%',
+    alignItems: 'center',
+    zIndex: 2,
+  },
   bodyText: {
     fontFamily: fonts.body,
     fontSize: 15,
@@ -300,15 +367,16 @@ const styles = StyleSheet.create({
   mathBand: {
     width: '100%',
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: 1.1,
     borderLeftWidth: 3.5,
-    borderColor: '#E5DCFA',
+    borderColor: '#FFFFFF',
     backgroundColor: '#FAF8FF',
     paddingVertical: 12,
     paddingHorizontal: 10,
     gap: 6,
     alignItems: 'center',
     overflow: 'hidden',
+    position: 'relative',
   },
   mathCaption: {
     fontFamily: fonts.bodyBold,
@@ -320,18 +388,20 @@ const styles = StyleSheet.create({
   subpointCard: {
     width: '100%',
     borderRadius: 17,
-    borderWidth: 1.1,
-    borderColor: '#E8DFF9',
+    borderWidth: 1.15,
+    borderColor: '#FFFFFF',
     backgroundColor: '#FCF9FF',
     paddingVertical: 11,
     paddingHorizontal: 11,
     gap: 9,
     overflow: 'hidden',
+    position: 'relative',
   },
   subpointHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 9,
+    zIndex: 2,
   },
   subpointBadge: {
     minWidth: 28,
@@ -383,24 +453,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     alignItems: 'center',
     overflow: 'hidden',
+    zIndex: 2,
   },
   stepCard: {
     width: '100%',
     borderRadius: 17,
-    borderWidth: 1.1,
+    borderWidth: 1.15,
     borderLeftWidth: 3.5,
-    borderColor: '#EAE2FA',
+    borderColor: '#FFFFFF',
     backgroundColor: '#FFFFFF',
     paddingVertical: 11,
     paddingHorizontal: 12,
     gap: 7,
     overflow: 'hidden',
+    position: 'relative',
   },
   stepHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 7,
+    zIndex: 2,
   },
   stepIndexPill: {
     paddingHorizontal: 8,
@@ -443,18 +516,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     alignItems: 'center',
     overflow: 'hidden',
+    zIndex: 2,
   },
   noteBox: {
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: 1.15,
     paddingVertical: 11,
     paddingHorizontal: 13,
     gap: 4,
+    overflow: 'hidden',
+    position: 'relative',
   },
   noteLabel: {
     fontFamily: fonts.bodyBold,
     fontSize: 11,
     letterSpacing: 0.7,
+    zIndex: 2,
   },
   noteText: {
     fontFamily: fonts.body,

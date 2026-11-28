@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -13,7 +14,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import * as Haptics from '../services/haptics';
 import { colors, fonts } from '../theme';
 import { AppIcon } from './AppIcon';
-import { CachedInsetRelief, CachedOutsetShadow, LIQUID_SHADOWS } from './CachedRelief';
+import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from './CachedRelief';
 import { Text } from './Typography';
 
 const CARD_ORB_INSET = 'inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -2.5px 4px rgba(102, 58, 214, 0.14)';
@@ -262,10 +263,19 @@ export const FavoriteStarButton = memo(function FavoriteStarButton({
           pressed && styles.pressed,
         ]}
       >
+        {active ? (
+          <LinearGradient
+            pointerEvents="none"
+            colors={['#FFF9D6', '#FFE684']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.fill}
+          />
+        ) : null}
         <CachedInsetRelief
           borderRadius={boxSize / 2}
           shadow={active ? GOLD_ORB_INSET : CARD_ORB_INSET}
-          zIndex={0}
+          zIndex={1}
         />
         <Animated.View style={[styles.iconInner, iconTransformStyle]}>
           {icon === 'bookmark' ? (
@@ -281,12 +291,22 @@ export const FavoriteStarButton = memo(function FavoriteStarButton({
             </Text>
           )}
         </Animated.View>
-        {icon === 'bookmark' && active ? (
-          <View pointerEvents="none" style={styles.bookmarkStarDot}>
-            <Text style={styles.bookmarkStarText}>★</Text>
-          </View>
-        ) : null}
       </Pressable>
+      {icon === 'bookmark' && active ? (
+        <View pointerEvents="none" style={styles.bookmarkStarDot}>
+          <CachedSurface
+            borderRadius={9}
+            backgroundColor={colors.gold}
+            borderWidth={1.6}
+            borderColor="#FFFFFF"
+            shadow={LIQUID_SHADOWS.goldOrbBadge}
+            padTop={5}
+            padX={6}
+            padBottom={8}
+          />
+          <Text style={styles.bookmarkStarText}>★</Text>
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -297,6 +317,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     overflow: 'visible',
+    zIndex: 6,
+  },
+  fill: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   burstLayer: {
     position: 'absolute',
@@ -307,6 +335,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'visible',
+    zIndex: 14,
   },
   burstRing: {
     position: 'absolute',
@@ -374,23 +403,22 @@ const styles = StyleSheet.create({
   },
   bookmarkStarDot: {
     position: 'absolute',
-    top: -3,
-    right: -3,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: colors.gold,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    top: -4,
+    right: -4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 10,
   },
   bookmarkStarText: {
     fontFamily: fonts.display,
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: 10,
+    lineHeight: 12,
     color: colors.ink,
     includeFontPadding: false,
+    zIndex: 2,
   },
   pressed: { opacity: 0.78 },
 });

@@ -1087,10 +1087,19 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                       onPress={toggleCurrentFlag}
                       style={({ pressed }) => [
                         styles.flagPill,
-                        isCurrentFlagged && styles.flagPillActive,
                         pressed && styles.pressed,
                       ]}
                     >
+                      <CachedSurface
+                        borderRadius={radii.pill}
+                        backgroundColor={isCurrentFlagged ? '#FFF7CE' : '#FAF8FF'}
+                        borderWidth={1.1}
+                        borderColor={isCurrentFlagged ? 'rgba(220, 168, 22, 0.55)' : '#FFFFFF'}
+                        shadow={LIQUID_SHADOWS.chipSurface}
+                        padTop={3}
+                        padX={5}
+                        padBottom={7}
+                      />
                       <Text style={[styles.flagPillText, isCurrentFlagged && styles.flagPillTextActive]}>
                         {isCurrentFlagged ? '★ De revizuit' : '☆ Revizuiește'}
                       </Text>
@@ -1162,37 +1171,41 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
             </View>
           ) : currentItem.kind === 'short_answer' ? (
             <View style={styles.shortAnswerBox}>
-              <View style={[styles.inputWrap, Boolean(currentTextValue.trim()) && styles.inputWrapFilled]}>
-                <TextInput
-                  editable={!gradingBusy}
-                  autoCorrect={false}
-                  autoCapitalize="none"
-                  returnKeyType={currentIndex + 1 < items.length ? 'next' : 'done'}
-                  value={currentTextValue}
-                  onSubmitEditing={() => {
-                    if (currentTextValue.trim() && currentIndex + 1 < items.length) {
-                      jumpToIndex(currentIndex + 1);
-                    } else {
-                      Keyboard.dismiss();
-                    }
-                  }}
-                  onChangeText={(value) => setTextAnswers((map) => ({ ...map, [currentItem.id]: value }))}
-                  placeholder={currentItem.inputHint ?? 'Scrie răspunsul final'}
-                  placeholderTextColor={colors.inkMuted}
-                  selectionColor={colors.violet}
-                  style={styles.shortInput}
-                />
-                {currentTextValue ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Șterge răspunsul"
-                    hitSlop={8}
-                    onPress={() => setTextAnswers((map) => ({ ...map, [currentItem.id]: '' }))}
-                    style={styles.clearInputBtn}
-                  >
-                    <MiniGlyph name="close" size={14} color={colors.ink} />
-                  </Pressable>
-                ) : null}
+              <View style={styles.cardWrap}>
+                <CachedOutsetShadow borderRadius={20} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={6} padX={10} padBottom={14} />
+                <View style={[styles.inputWrap, Boolean(currentTextValue.trim()) && styles.inputWrapFilled]}>
+                  <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.trackRecess} zIndex={0} />
+                  <TextInput
+                    editable={!gradingBusy}
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    returnKeyType={currentIndex + 1 < items.length ? 'next' : 'done'}
+                    value={currentTextValue}
+                    onSubmitEditing={() => {
+                      if (currentTextValue.trim() && currentIndex + 1 < items.length) {
+                        jumpToIndex(currentIndex + 1);
+                      } else {
+                        Keyboard.dismiss();
+                      }
+                    }}
+                    onChangeText={(value) => setTextAnswers((map) => ({ ...map, [currentItem.id]: value }))}
+                    placeholder={currentItem.inputHint ?? 'Scrie răspunsul final'}
+                    placeholderTextColor={colors.inkMuted}
+                    selectionColor={colors.violet}
+                    style={styles.shortInput}
+                  />
+                  {currentTextValue ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Șterge răspunsul"
+                      hitSlop={8}
+                      onPress={() => setTextAnswers((map) => ({ ...map, [currentItem.id]: '' }))}
+                      style={styles.clearInputBtn}
+                    >
+                      <MiniGlyph name="close" size={14} color={colors.ink} />
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
 
               {!showShortKeyboardDock ? (
@@ -1212,6 +1225,16 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                         }}
                         style={({ pressed }) => [styles.symbolChip, pressed && styles.pressed]}
                       >
+                        <CachedSurface
+                          borderRadius={13}
+                          backgroundColor="#FFFFFF"
+                          borderWidth={1.1}
+                          borderColor="#FFFFFF"
+                          shadow={LIQUID_SHADOWS.chipSurface}
+                          padTop={4}
+                          padX={5}
+                          padBottom={8}
+                        />
                         <Text style={styles.symbolChipText}>{sym}</Text>
                       </Pressable>
                     ))}
@@ -1315,6 +1338,14 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
 
                 {currentAiResult ? (
                   <View style={styles.aiResultCard}>
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={['#FFFFFF', '#F6F0FF']}
+                      start={{ x: 0.5, y: 0 }}
+                      end={{ x: 0.5, y: 1 }}
+                      style={styles.fill}
+                    />
+                    <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={0} />
                     <View style={styles.aiResultTop}>
                       <Text style={styles.aiResultTag}>✦ CORECTARE PE BAREM · PROFU’ AI</Text>
                       <Text style={styles.aiResultPts}>
@@ -1358,6 +1389,16 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                   }}
                   style={({ pressed }) => [styles.manualRubricBtn, pressed && styles.pressed]}
                 >
+                  <CachedSurface
+                    borderRadius={16}
+                    backgroundColor={colors.violetSoft}
+                    borderWidth={1.1}
+                    borderColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.chipSurface}
+                    padTop={4}
+                    padX={6}
+                    padBottom={8}
+                  />
                   <AppIcon name="explain" size={20} />
                   <Text numberOfLines={2} style={styles.manualRubricText}>
                     Vezi baremul model & notează-te offline
@@ -2154,20 +2195,15 @@ const styles = StyleSheet.create({
   },
   flagPill: {
     borderRadius: radii.pill,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.16)',
-    backgroundColor: '#FAF8FF',
     paddingHorizontal: 10,
     paddingVertical: 3,
-  },
-  flagPillActive: {
-    borderColor: 'rgba(220, 168, 22, 0.55)',
-    backgroundColor: '#FFF7CE',
+    position: 'relative',
   },
   flagPillText: {
     fontFamily: fonts.bodyBold,
     fontSize: 11,
     color: colors.inkSoft,
+    zIndex: 2,
   },
   flagPillTextActive: {
     color: '#734A00',
@@ -2251,6 +2287,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   inputWrapFilled: {
     borderColor: colors.violet,
@@ -2261,6 +2300,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 19,
     paddingVertical: 9,
+    zIndex: 2,
   },
   clearInputBtn: {
     width: 28,
@@ -2269,22 +2309,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.violetSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
   },
   symbolChipsRow: { flexDirection: 'row', gap: 7 },
   symbolChip: {
     flex: 1,
     minHeight: 40,
     borderRadius: 13,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.16)',
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   symbolChipText: {
     fontFamily: fonts.display,
     color: colors.violetDeep,
     fontSize: 17.5,
+    zIndex: 2,
   },
   keyboardActionRow: {
     flexDirection: 'row',
@@ -2475,17 +2515,20 @@ const styles = StyleSheet.create({
 
   aiResultCard: {
     borderRadius: 20,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.16)',
+    borderWidth: 1.25,
+    borderColor: '#FFFFFF',
     backgroundColor: '#F8F4FF',
     padding: 12,
     gap: 8,
+    overflow: 'hidden',
+    position: 'relative',
   },
   aiResultTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    zIndex: 2,
   },
   aiResultTag: {
     flexShrink: 1,
@@ -2505,6 +2548,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 13,
     lineHeight: 18,
+    zIndex: 2,
   },
   aiCritRow: {
     flexDirection: 'row',
@@ -2513,6 +2557,7 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     borderTopWidth: 1,
     borderTopColor: 'rgba(124, 60, 255, 0.08)',
+    zIndex: 2,
   },
   aiCritPts: {
     minWidth: 42,
@@ -2544,6 +2589,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.paper,
     padding: 9,
+    zIndex: 2,
   },
   aiTipText: {
     fontFamily: fonts.bodyMedium,
@@ -2555,14 +2601,12 @@ const styles = StyleSheet.create({
   manualRubricBtn: {
     minHeight: 48,
     borderRadius: 16,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.18)',
-    backgroundColor: colors.violetSoft,
     paddingHorizontal: 13,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
+    position: 'relative',
   },
   manualRubricText: {
     flex: 1,
@@ -2571,6 +2615,7 @@ const styles = StyleSheet.create({
     color: colors.violetDeep,
     fontSize: 12.5,
     lineHeight: 17,
+    zIndex: 2,
   },
 
   bottomBar: {

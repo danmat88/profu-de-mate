@@ -16,7 +16,7 @@ import { bundledImageSource } from '../../../shared/services/bundledImages';
 import { colors, fonts, radii } from '../../../shared/theme';
 import type { FlowMode } from '../../../shared/types';
 import { AppIcon } from '../../../shared/ui/AppIcon';
-import { CachedInsetRelief, CachedOutsetShadow, CachedSurface } from '../../../shared/ui/CachedRelief';
+import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { Enter } from '../../../shared/ui/Enter';
 import { IconButton } from '../../../shared/ui/IconButton';
@@ -1142,6 +1142,28 @@ export const HomeSurface = memo(function HomeSurface({
             >
               <View style={[styles.tutorMascotStage, { width: mascotSize + 4, height: mascotSize + 2 }]}>
                 <SpotlightAura size={spotlightSize} tone={auraTone} active={ambientReady} />
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.mascotGlassDisc,
+                    {
+                      width: Math.round(mascotSize * 0.84),
+                      height: Math.round(mascotSize * 0.84),
+                      borderRadius: Math.round(mascotSize * 0.42),
+                    },
+                  ]}
+                >
+                  <CachedSurface
+                    borderRadius={Math.round(mascotSize * 0.42)}
+                    backgroundColor="rgba(255, 255, 255, 0.14)"
+                    borderWidth={1.15}
+                    borderColor="rgba(255, 255, 255, 0.30)"
+                    shadow={LIQUID_SHADOWS.mascotStageSurface}
+                    padTop={10}
+                    padX={12}
+                    padBottom={16}
+                  />
+                </View>
                 <View pointerEvents="none" style={[styles.mascotFloorGlow, compact && styles.mascotFloorGlowCompact]} />
                 <Animated.View pointerEvents="none" style={[styles.tapSpark, styles.tapSparkTop, sparkTopStyle]}>
                   <Text accessible={false} style={styles.tapSparkLime}>✦</Text>
@@ -2031,38 +2053,54 @@ export const HomeSurface = memo(function HomeSurface({
         </View>
       </View>
 
-      {/* Permanent, rock-solid curved hero canopy — NEVER mutates height or transform on cold splash handoff */}
+      {/* Permanent, rock-solid curved 3D Liquid-Glass hero canopy — NEVER mutates height or transform on cold splash handoff */}
       <Animated.View
         pointerEvents="none"
         style={[
-          styles.skyDome,
-          {
-            height: skyDomeHeight,
-            borderBottomLeftRadius: hero.canopyRadius,
-            borderBottomRightRadius: hero.canopyRadius,
-          },
+          styles.skyDomeShadow,
+          { height: skyDomeHeight },
           skyDomeAnimatedStyle,
         ]}
       >
-        <LinearGradient
-          colors={ROYAL_HERO_GRADIENT}
-          start={{ x: 0.08, y: 0 }}
-          end={{ x: 0.92, y: 1 }}
-          style={styles.fill}
+        <CachedOutsetShadow
+          topFlat
+          borderRadius={hero.canopyRadius}
+          shadow={LIQUID_SHADOWS.canopyArchOutset}
+          padTop={0}
+          padX={0}
+          padBottom={24}
         />
-        <Animated.View style={[styles.fill, checkGradientStyle]}>
+        <View
+          style={[
+            styles.skyDomeInner,
+            {
+              height: skyDomeHeight,
+              borderBottomLeftRadius: hero.canopyRadius,
+              borderBottomRightRadius: hero.canopyRadius,
+            },
+          ]}
+        >
           <LinearGradient
-            colors={['#FF8764', '#EE457C', '#C42064', '#94144F']}
+            colors={ROYAL_HERO_GRADIENT}
             start={{ x: 0.08, y: 0 }}
             end={{ x: 0.92, y: 1 }}
             style={styles.fill}
           />
-        </Animated.View>
-        <RoyalHeroCanopyBackdrop
-          width={hero.width}
-          height={skyDomeHeight}
-          showGradient={false}
-        />
+          <Animated.View style={[styles.fill, checkGradientStyle]}>
+            <LinearGradient
+              colors={['#FF8764', '#EE457C', '#C42064', '#94144F']}
+              start={{ x: 0.08, y: 0 }}
+              end={{ x: 0.92, y: 1 }}
+              style={styles.fill}
+            />
+          </Animated.View>
+          <RoyalHeroCanopyBackdrop
+            width={hero.width}
+            height={skyDomeHeight}
+            rimRadius={hero.canopyRadius}
+            showGradient={false}
+          />
+        </View>
       </Animated.View>
 
       {/* Temporary full-screen counter-translated curtain (zIndex: 1, strictly behind Home header & Mascot).
@@ -2106,6 +2144,7 @@ export const HomeSurface = memo(function HomeSurface({
                 width={hero.width}
                 height={skyDomeHeight}
                 showGradient={false}
+                showRim={false}
               />
             </Animated.View>
             {/* Full-screen Splash studio gradient + grid pinned at screen y = 0, softly melting away into the destination canopy */}
@@ -2120,9 +2159,16 @@ export const HomeSurface = memo(function HomeSurface({
                 width={hero.width}
                 height={fullCurtainHeight}
                 showGradient={false}
+                showRim={false}
               />
             </Animated.View>
           </Animated.View>
+          <CachedInsetRelief
+            topFlat
+            borderRadius={hero.canopyRadius}
+            shadow={LIQUID_SHADOWS.canopyArchInset}
+            zIndex={2}
+          />
         </Animated.View>
       ) : null}
     </View>
@@ -2139,7 +2185,20 @@ const styles = StyleSheet.create({
   page: { flex: 1, minHeight: 0, maxWidth: 560, alignSelf: 'center', gap: 10, paddingTop: 4, paddingBottom: 8 },
   pageCompact: { gap: 6, paddingTop: 2 },
 
-  // Full-bleed curved sky dome canopy (smooth gradient arch matching LaunchSplash curtain)
+  // Full-bleed curved 3D Liquid-Glass sky dome canopy (smooth gradient arch matching LaunchSplash curtain)
+  skyDomeShadow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1,
+  },
+  skyDomeInner: {
+    width: '100%',
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
+  },
   skyDome: {
     position: 'absolute',
     top: 0,
@@ -2362,6 +2421,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
+  },
+  mascotGlassDisc: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mascotFloorGlow: {
     position: 'absolute',

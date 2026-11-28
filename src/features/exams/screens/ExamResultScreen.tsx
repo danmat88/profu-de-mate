@@ -12,7 +12,7 @@ import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { ExamResultItemSummary, RootStackParamList } from '../../../shared/types';
 import { AppIcon } from '../../../shared/ui/AppIcon';
-import { CachedInsetRelief, CachedOutsetShadow, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
+import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
 import { ConfettiBurst } from '../../../shared/ui/ConfettiBurst';
@@ -141,13 +141,35 @@ export function ExamResultScreen({ navigation, route }: Props) {
             </View>
 
             <View accessible={false} style={styles.canopyTrophyBadge}>
-              <AppIcon name="trophy" size={24} />
+              <CachedSurface
+                borderRadius={21}
+                backgroundColor="#FFFFFF"
+                borderWidth={1.8}
+                borderColor={colors.lime}
+                shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                padTop={6}
+                padX={8}
+                padBottom={10}
+              />
+              <View style={styles.frontLayer}>
+                <AppIcon name="trophy" size={24} />
+              </View>
             </View>
           </View>
 
           <View style={styles.canopyHeroRow}>
             <View style={styles.canopyHeroCopy}>
               <View style={styles.gradeBadge}>
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor={colors.lime}
+                  borderWidth={1.2}
+                  borderColor="#FFFFFF"
+                  shadow={LIQUID_SHADOWS.limeOutset}
+                  padTop={6}
+                  padX={8}
+                  padBottom={10}
+                />
                 <Text style={styles.gradeBadgeText}>
                   {grade !== null ? `Nota ${formatRomanianGrade(grade)}` : `${awardedPoints} / ${maxPoints}p`}
                 </Text>
@@ -158,7 +180,17 @@ export function ExamResultScreen({ navigation, route }: Props) {
               <Text numberOfLines={2} style={styles.subSummary}>
                 {awardedPoints} din {maxPoints} puncte ({percent}%) · Timp: {formatElapsed(elapsedSeconds)}
               </Text>
-              <View style={[styles.conditionPill, pauseCount === 0 ? styles.conditionPillReal : styles.conditionPillPaused]}>
+              <View style={styles.conditionPill}>
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor={pauseCount === 0 ? 'rgba(216, 255, 62, 0.22)' : 'rgba(255, 255, 255, 0.16)'}
+                  borderWidth={1}
+                  borderColor={pauseCount === 0 ? 'rgba(216, 255, 62, 0.56)' : 'rgba(255, 255, 255, 0.30)'}
+                  shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                  padTop={5}
+                  padX={7}
+                  padBottom={9}
+                />
                 <Text style={[styles.conditionPillText, pauseCount === 0 && styles.conditionPillTextReal]}>
                   {pauseCount === 0
                     ? '✓ Condiții reale de examen'
@@ -171,6 +203,18 @@ export function ExamResultScreen({ navigation, route }: Props) {
 
             <View style={styles.mascotStage}>
               <SpotlightAura size={94} tone="onViolet" active={motionActive} />
+              <View pointerEvents="none" style={styles.mascotGlassDisc}>
+                <CachedSurface
+                  borderRadius={39}
+                  backgroundColor="rgba(255, 255, 255, 0.14)"
+                  borderWidth={1.15}
+                  borderColor="rgba(255, 255, 255, 0.30)"
+                  shadow={LIQUID_SHADOWS.mascotStageSurface}
+                  padTop={10}
+                  padX={12}
+                  padBottom={16}
+                />
+              </View>
               {celebrate ? <ConfettiBurst /> : null}
               <Mascot pose={celebrate ? 'cheer' : 'wave'} size={88} active={motionActive} interactive />
             </View>
@@ -243,40 +287,47 @@ export function ExamResultScreen({ navigation, route }: Props) {
                 const partialScore = entry.awardedPoints > 0 && !fullScore;
                 const fullItem = variant?.items.find((it) => it.id === entry.itemId);
                 return (
-                  <Pressable
-                    key={entry.itemId}
-                    accessibilityRole="button"
-                    disabled={!fullItem}
-                    onPress={() => {
-                      if (!fullItem) return;
-                      Haptics.selection();
-                      setInspectItem(fullItem);
-                      setInspectEntry(entry);
-                      setSheetOpen(true);
-                    }}
-                    style={({ pressed }) => [styles.itemRow, pressed && styles.pressed]}
-                  >
-                    <View style={[
-                      styles.scorePill,
-                      fullScore && styles.scorePillFull,
-                      partialScore && styles.scorePillPartial,
-                    ]}>
-                      <Text style={[
-                        styles.scorePillText,
-                        fullScore && styles.scorePillTextFull,
-                        partialScore && styles.scorePillTextPartial,
+                  <View key={entry.itemId} style={styles.itemRowWrap}>
+                    <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={8} padX={12} padBottom={16} />
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={!fullItem}
+                      onPress={() => {
+                        if (!fullItem) return;
+                        Haptics.selection();
+                        setInspectItem(fullItem);
+                        setInspectEntry(entry);
+                        setSheetOpen(true);
+                      }}
+                      style={({ pressed }) => [styles.itemRow, pressed && styles.pressed]}
+                    >
+                      <LinearGradient pointerEvents="none" colors={['#FFFFFF', '#FBF8FF']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.fill} />
+                      <CachedInsetRelief borderRadius={21} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+                      <View style={[
+                        styles.scorePill,
+                        fullScore && styles.scorePillFull,
+                        partialScore && styles.scorePillPartial,
                       ]}>
-                        {entry.awardedPoints}/{entry.maxPoints}p
-                      </Text>
-                    </View>
-                    <View style={styles.itemCopy}>
-                      <Text numberOfLines={1} style={styles.itemLabel}>{entry.numberLabel}</Text>
-                      <Text numberOfLines={1} style={styles.itemTitle}>{entry.title}</Text>
-                    </View>
-                    <View style={styles.itemArrow}>
-                      <MiniGlyph name="next" size={14} color={colors.violetDeep} />
-                    </View>
-                  </Pressable>
+                        <Text style={[
+                          styles.scorePillText,
+                          fullScore && styles.scorePillTextFull,
+                          partialScore && styles.scorePillTextPartial,
+                        ]}>
+                          {entry.awardedPoints}/{entry.maxPoints}p
+                        </Text>
+                      </View>
+                      <View style={styles.itemCopy}>
+                        <Text numberOfLines={1} style={styles.itemLabel}>{entry.numberLabel}</Text>
+                        <Text numberOfLines={1} style={styles.itemTitle}>{entry.title}</Text>
+                      </View>
+                      <View style={styles.itemArrow}>
+                        <CachedSurface borderRadius={15} backgroundColor={colors.violetSoft} shadow={LIQUID_SHADOWS.orbSurface} padTop={4} padX={6} padBottom={8} />
+                        <View style={styles.frontLayer}>
+                          <MiniGlyph name="next" size={14} color={colors.violetDeep} />
+                        </View>
+                      </View>
+                    </Pressable>
+                  </View>
                 );
               })}
             </View>
@@ -553,15 +604,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.85,
     includeFontPadding: false,
   },
+  frontLayer: {
+    zIndex: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   canopyTrophyBadge: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
     flexShrink: 0,
   },
   canopyHeroRow: {
@@ -580,22 +634,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radii.pill,
-    borderWidth: 1,
     marginTop: 1,
-  },
-  conditionPillReal: {
-    backgroundColor: 'rgba(216, 255, 62, 0.2)',
-    borderColor: 'rgba(216, 255, 62, 0.55)',
-  },
-  conditionPillPaused: {
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderColor: 'rgba(255, 255, 255, 0.28)',
+    position: 'relative',
   },
   conditionPillText: {
     fontFamily: fonts.bodyBold,
     color: 'rgba(244, 240, 255, 0.94)',
     fontSize: 11,
     includeFontPadding: false,
+    zIndex: 2,
   },
   conditionPillTextReal: {
     color: colors.lime,
@@ -608,19 +655,26 @@ const styles = StyleSheet.create({
     position: 'relative',
     flexShrink: 0,
   },
+  mascotGlassDisc: {
+    position: 'absolute',
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   gradeBadge: {
     paddingHorizontal: 16,
     paddingVertical: 6,
     borderRadius: radii.pill,
-    borderWidth: 1.25,
-    borderColor: '#F4FFA6',
-    backgroundColor: colors.lime,
+    position: 'relative',
   },
   gradeBadgeText: {
     fontFamily: fonts.display,
     color: colors.ink,
     fontSize: 21,
     lineHeight: 25,
+    zIndex: 2,
   },
   headline: {
     fontFamily: fonts.display,
@@ -689,6 +743,9 @@ const styles = StyleSheet.create({
     color: colors.violetDeep,
   },
   itemsList: { gap: 9 },
+  itemRowWrap: {
+    position: 'relative',
+  },
   itemRow: {
     borderRadius: 22,
     borderWidth: 1.25,
@@ -698,6 +755,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     gap: 11,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   scorePill: {
     minWidth: 56,
@@ -709,6 +769,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 9,
+    zIndex: 2,
   },
   scorePillFull: {
     backgroundColor: colors.lime,
@@ -726,7 +787,7 @@ const styles = StyleSheet.create({
   },
   scorePillTextFull: { color: colors.ink },
   scorePillTextPartial: { color: '#7D4E00' },
-  itemCopy: { flex: 1, minWidth: 0 },
+  itemCopy: { flex: 1, minWidth: 0, zIndex: 2 },
   itemLabel: {
     fontFamily: fonts.bodyBold,
     color: colors.inkMuted,
@@ -742,11 +803,10 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    borderWidth: 1,
-    borderColor: '#E2D6FF',
-    backgroundColor: colors.violetSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+    zIndex: 2,
   },
 
   actionsStack: { gap: 10 },

@@ -91,10 +91,14 @@ export function SpeechBubble({
       ? colors.rose
       : colors.lime;
 
+  const skyGlassRadius = compact ? 16 : 20;
+
   const cardInner = isSky && !isSkyError ? (
     <View style={styles.skyCopy}>
       <View style={styles.skyTitleRow}>
-        {compact ? <View style={[styles.skyDot, { backgroundColor: skyDotColor }]} /> : null}
+        <View style={[styles.skyDotHalo, { backgroundColor: tone === 'peachSoft' ? 'rgba(255, 212, 71, 0.28)' : 'rgba(216, 255, 62, 0.26)' }]}>
+          <View style={[styles.skyDot, { backgroundColor: skyDotColor }]} />
+        </View>
         <Text
           maxFontSizeMultiplier={1.3}
           numberOfLines={1}
@@ -160,19 +164,32 @@ export function SpeechBubble({
       />
       <CachedInsetRelief borderRadius={Math.max(4, cardRadius - 1)} shadow={inset} zIndex={1} />
     </>
-  ) : null;
+  ) : (
+    <>
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(255, 255, 255, 0.28)', 'rgba(255, 255, 255, 0.10)']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={styles.fill}
+      />
+      <CachedInsetRelief
+        borderRadius={Math.max(4, skyGlassRadius - 1)}
+        shadow={LIQUID_SHADOWS.canopyHeroGlassInset}
+        zIndex={1}
+      />
+    </>
+  );
 
   return (
     <Animated.View style={[styles.outer, animatedStyle, style]}>
-      {cardMode ? (
-        <CachedOutsetShadow
-          borderRadius={cardRadius}
-          shadow={outset}
-          padTop={10}
-          padX={14}
-          padBottom={18}
-        />
-      ) : null}
+      <CachedOutsetShadow
+        borderRadius={cardMode ? cardRadius : skyGlassRadius}
+        shadow={cardMode ? outset : LIQUID_SHADOWS.canopyGlassOutset}
+        padTop={8}
+        padX={12}
+        padBottom={14}
+      />
       {onPress ? (
         <Pressable
           accessibilityRole="button"
@@ -197,7 +214,7 @@ export function SpeechBubble({
 }
 
 const styles = StyleSheet.create({
-  outer: { flex: 1, minWidth: 0, position: 'relative' },
+  outer: { width: '100%', minWidth: 0, position: 'relative' },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   card: {
     borderRadius: 20,
@@ -218,21 +235,39 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
   },
   skyShell: {
-    paddingVertical: 2,
-    paddingRight: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   skyShellCompact: {
-    paddingVertical: 1,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   skyCopy: {
     minWidth: 0,
     alignItems: 'flex-start',
+    zIndex: 2,
   },
   skyTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
     width: '100%',
+  },
+  skyDotHalo: {
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   skyDot: {
     width: 7,
@@ -245,31 +280,31 @@ const styles = StyleSheet.create({
     minWidth: 0,
     fontFamily: fonts.display,
     color: colors.paper,
-    fontSize: 24.5,
-    lineHeight: 28,
-    letterSpacing: -0.4,
-    textShadowColor: 'rgba(24, 6, 68, 0.28)',
+    fontSize: 21.5,
+    lineHeight: 25,
+    letterSpacing: -0.35,
+    textShadowColor: 'rgba(20, 4, 62, 0.28)',
     textShadowOffset: { width: 0, height: 1.5 },
-    textShadowRadius: 4,
+    textShadowRadius: 3,
   },
   skyTitleCompact: {
-    fontSize: 17.5,
-    lineHeight: 21,
+    fontSize: 16.5,
+    lineHeight: 20,
   },
   skyBody: {
     marginTop: 3,
-    minHeight: 33,
+    minHeight: 31,
     fontFamily: fonts.bodyMedium,
     color: 'rgba(248, 243, 255, 0.94)',
-    fontSize: 13,
-    lineHeight: 16.5,
+    fontSize: 12.5,
+    lineHeight: 16,
   },
   skyBodyCompact: {
     marginTop: 1.5,
-    paddingLeft: 14,
-    minHeight: 16,
-    fontSize: 11.5,
-    lineHeight: 15,
+    paddingLeft: 22,
+    minHeight: 15,
+    fontSize: 11,
+    lineHeight: 14.5,
   },
   innerRow: {
     flexDirection: 'row',

@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useId, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient as SvgLinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { CachedInsetRelief, LIQUID_SHADOWS } from './CachedRelief';
 
 export const ROYAL_HERO_GRADIENT = ['#9B58FF', '#732CF4', '#5218D2', '#3B0EA4'] as const;
 
@@ -20,6 +21,10 @@ type Props = {
   spotlightCenterY?: number;
   /** Render the fine architectural math coordinate grid and subtle optical star glints. */
   showGrid?: boolean;
+  /** Bottom corner radius of the curved canopy arch for the sculpted 3D Liquid-Glass rim. */
+  rimRadius?: number;
+  /** Render the 3D Liquid-Glass inner arch bevel along the curved bottom edge (set false on inner layers of a retracting full-screen curtain). */
+  showRim?: boolean;
 };
 
 function diamondSpark(cx: number, cy: number, r: number): string {
@@ -28,10 +33,10 @@ function diamondSpark(cx: number, cy: number, r: number): string {
 }
 
 /**
- * Unified Royal-Violet Hero Canopy backdrop shared identically across
- * LaunchSplash's retracting curtain, WelcomeOnboardingScreen, HomeSurface,
- * and every hero canopy across the app — pure static SVG optical
- * RadialGradients + whisper-soft optical glints with zero flat CSS circles.
+ * Unified 3D Liquid-Glass Royal-Violet Hero Canopy backdrop shared identically
+ * across LaunchSplash's retracting curtain, WelcomeOnboardingScreen, HomeSurface,
+ * and every hero canopy across the app — studio skylight bloom, translucent
+ * crystalline sheen, whisper-soft optical glints, and curved 3D glass arch bevel.
  */
 export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
   width,
@@ -42,6 +47,8 @@ export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
   bottomRightAccent = '#D8FF3E',
   spotlightCenterY,
   showGrid = true,
+  rimRadius = 28,
+  showRim = true,
 }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const responsive = width === undefined || height === undefined;
@@ -71,15 +78,18 @@ export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
         diamondSpark(Math.round(safeWidth * 0.72), Math.round(safeHeight * 0.66), 4.5),
       ].join('')
       : [
-        diamondSpark(Math.round(safeWidth * 0.52), Math.round(safeHeight * 0.46), 4.4),
-        diamondSpark(Math.round(safeWidth * 0.9), Math.round(safeHeight * 0.58), 3.8),
+        diamondSpark(Math.round(safeWidth * 0.52), Math.round(safeHeight * 0.42), 4.8),
+        diamondSpark(Math.round(safeWidth * 0.9), Math.round(safeHeight * 0.56), 4),
+        diamondSpark(Math.round(safeWidth * 0.14), Math.round(safeHeight * 0.74), 3.4),
       ].join('');
 
     return { gridPath: lines.join(''), sparklePath: sparks };
   }, [safeHeight, safeWidth, showGrid]);
 
   const topId = `rhTop_${uid}`;
+  const skyId = `rhSky_${uid}`;
   const bottomId = `rhBot_${uid}`;
+  const sheenId = `rhShn_${uid}`;
   const spotId = `rhSpot_${uid}`;
   const floorId = `rhFloor_${uid}`;
   const spotCyPercent = spotlightCenterY !== undefined
@@ -109,17 +119,30 @@ export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
         style={StyleSheet.absoluteFill}
       >
         <Defs>
-          <RadialGradient id={topId} cx="8%" cy="8%" rx="58%" ry="64%">
-            <Stop offset="0%" stopColor={topLeftAccent} stopOpacity="0.3" />
-            <Stop offset="55%" stopColor={topLeftAccent} stopOpacity="0.085" />
+          <RadialGradient id={skyId} cx="48%" cy="-6%" rx="78%" ry="52%">
+            <Stop offset="0%" stopColor="#F4EBFF" stopOpacity="0.26" />
+            <Stop offset="48%" stopColor="#B88CFF" stopOpacity="0.09" />
+            <Stop offset="100%" stopColor="#732CF4" stopOpacity="0" />
+          </RadialGradient>
+
+          <RadialGradient id={topId} cx="8%" cy="10%" rx="58%" ry="64%">
+            <Stop offset="0%" stopColor={topLeftAccent} stopOpacity="0.34" />
+            <Stop offset="55%" stopColor={topLeftAccent} stopOpacity="0.095" />
             <Stop offset="100%" stopColor={topLeftAccent} stopOpacity="0" />
           </RadialGradient>
 
-          <RadialGradient id={bottomId} cx="92%" cy="92%" rx="56%" ry="62%">
-            <Stop offset="0%" stopColor={bottomRightAccent} stopOpacity="0.24" />
-            <Stop offset="52%" stopColor={bottomRightAccent} stopOpacity="0.065" />
+          <RadialGradient id={bottomId} cx="92%" cy="92%" rx="58%" ry="66%">
+            <Stop offset="0%" stopColor={bottomRightAccent} stopOpacity="0.28" />
+            <Stop offset="52%" stopColor={bottomRightAccent} stopOpacity="0.075" />
             <Stop offset="100%" stopColor={bottomRightAccent} stopOpacity="0" />
           </RadialGradient>
+
+          <SvgLinearGradient id={sheenId} x1="0%" y1="0%" x2="88%" y2="100%">
+            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.14" />
+            <Stop offset="34%" stopColor="#FFFFFF" stopOpacity="0.03" />
+            <Stop offset="66%" stopColor="#FFFFFF" stopOpacity="0" />
+            <Stop offset="100%" stopColor="#D8FF3E" stopOpacity="0.06" />
+          </SvgLinearGradient>
 
           {spotlightCenterY !== undefined ? (
             <>
@@ -138,12 +161,14 @@ export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
           ) : null}
         </Defs>
 
+        <Rect x={0} y={0} width={safeWidth} height={safeHeight} fill={`url(#${skyId})`} />
         <Rect x={0} y={0} width={safeWidth} height={safeHeight} fill={`url(#${topId})`} />
         <Rect x={0} y={0} width={safeWidth} height={safeHeight} fill={`url(#${bottomId})`} />
+        <Rect x={0} y={0} width={safeWidth} height={safeHeight} fill={`url(#${sheenId})`} />
         {showGrid ? (
           <>
-            <Path d={gridPath} stroke="#FFFFFF" strokeWidth={0.75} strokeOpacity={0.05} fill="none" />
-            <Path d={sparklePath} fill="#FFFFFF" fillOpacity={0.4} />
+            <Path d={gridPath} stroke="#FFFFFF" strokeWidth={0.75} strokeOpacity={0.055} fill="none" />
+            <Path d={sparklePath} fill="#FFFFFF" fillOpacity={0.46} />
           </>
         ) : null}
         {spotlightCenterY !== undefined ? (
@@ -153,6 +178,15 @@ export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
           </>
         ) : null}
       </Svg>
+
+      {showRim ? (
+        <CachedInsetRelief
+          topFlat
+          borderRadius={rimRadius}
+          shadow={LIQUID_SHADOWS.canopyArchInset}
+          zIndex={1}
+        />
+      ) : null}
     </View>
   );
 });

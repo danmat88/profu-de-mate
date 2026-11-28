@@ -41,6 +41,12 @@ export const LIQUID_SHADOWS = {
   // Interactive pills, icon orbs, canopy glass badges, recessed tracks
   canopyGlassOutset: '0 4px 8px -1px rgba(20, 4, 66, 0.24), 0 1px 3px rgba(20, 4, 66, 0.16)',
   canopyGlassInset: 'inset 0 2px 4px rgba(255, 255, 255, 0.46), inset 0 -3px 5px rgba(22, 5, 72, 0.26)',
+  canopyArchInset: 'inset 0 2px 5px rgba(255, 255, 255, 0.22), inset 0 -7px 14px rgba(14, 3, 56, 0.36), inset 0 -1.5px 2px rgba(232, 218, 255, 0.34)',
+  canopyArchOutset: '0 10px 20px -6px rgba(38, 10, 118, 0.24), 0 3px 8px -2px rgba(38, 10, 118, 0.14)',
+  canopyHeroGlassOutset: '0 6px 14px -3px rgba(16, 4, 62, 0.24), 0 2px 5px rgba(16, 4, 62, 0.14)',
+  canopyHeroGlassInset: 'inset 0 2px 4px rgba(255, 255, 255, 0.34), inset 0 -4px 8px rgba(18, 4, 68, 0.24)',
+  mascotStageSurface: '0 6px 14px -3px rgba(18, 4, 66, 0.28), inset 0 2.5px 5px rgba(255, 255, 255, 0.42), inset 0 -4px 8px rgba(20, 4, 72, 0.28)',
+  goldOrbBadge: '0 2px 5px rgba(140, 82, 0, 0.32), inset 0 1.5px 2.5px rgba(255, 255, 240, 0.94), inset 0 -2px 3.5px rgba(176, 102, 0, 0.34)',
   orbSurface: '0 3px 6px -1px rgba(58, 18, 168, 0.14), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(108, 66, 216, 0.13)',
   orbGoldSurface: '0 3px 6px -1px rgba(181, 116, 0, 0.16), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(212, 144, 0, 0.16)',
   orbCyanSurface: '0 3px 6px -1px rgba(11, 128, 156, 0.14), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(14, 146, 178, 0.14)',
@@ -55,6 +61,7 @@ export const LIQUID_SHADOWS = {
 type OutsetProps = {
   borderRadius: number;
   shadow: string;
+  topFlat?: boolean;
   padTop?: number;
   padX?: number;
   padBottom?: number;
@@ -64,6 +71,7 @@ type OutsetProps = {
 type InsetProps = {
   borderRadius: number;
   shadow: string;
+  topFlat?: boolean;
   zIndex?: number;
 };
 
@@ -92,6 +100,7 @@ type SurfaceProps = {
 export const CachedOutsetShadow = memo(function CachedOutsetShadow({
   borderRadius,
   shadow,
+  topFlat = false,
   padTop = 8,
   padX = 12,
   padBottom = 16,
@@ -111,9 +120,16 @@ export const CachedOutsetShadow = memo(function CachedOutsetShadow({
 
   const innerStyle = useMemo<ViewStyle>(() => ({
     flex: 1,
-    borderRadius,
+    ...(topFlat
+      ? {
+          borderTopLeftRadius: 0,
+          borderTopRightRadius: 0,
+          borderBottomLeftRadius: borderRadius,
+          borderBottomRightRadius: borderRadius,
+        }
+      : { borderRadius }),
     boxShadow: shadow,
-  }), [borderRadius, shadow]);
+  }), [borderRadius, shadow, topFlat]);
 
   return (
     <View
@@ -134,13 +150,21 @@ export const CachedOutsetShadow = memo(function CachedOutsetShadow({
 export const CachedInsetRelief = memo(function CachedInsetRelief({
   borderRadius,
   shadow,
+  topFlat = false,
   zIndex = 1,
 }: InsetProps) {
   const style = useMemo<ViewStyle>(() => ({
-    borderRadius,
+    ...(topFlat
+      ? {
+          borderTopLeftRadius: 0,
+          borderTopRightRadius: 0,
+          borderBottomLeftRadius: borderRadius,
+          borderBottomRightRadius: borderRadius,
+        }
+      : { borderRadius }),
     boxShadow: shadow,
     zIndex,
-  }), [borderRadius, shadow, zIndex]);
+  }), [borderRadius, shadow, topFlat, zIndex]);
 
   return (
     <View

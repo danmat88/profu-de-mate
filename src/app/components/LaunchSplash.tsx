@@ -1293,6 +1293,7 @@ export function LaunchSplash({
                   width={hero.width}
                   height={targetCanopyHeight}
                   showGradient={false}
+                  showRim={false}
                 />
               </Animated.View>
             ) : null}
@@ -1313,6 +1314,7 @@ export function LaunchSplash({
                     width={hero.width}
                     height={curtainHeight}
                     showGradient={false}
+                    showRim={false}
                   />
                 </Animated.View>
               ) : null}

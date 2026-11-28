@@ -26,7 +26,7 @@ import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackd
 import type { RootStackParamList } from '../../../shared/types';
 import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
-import { CachedInsetRelief, CachedOutsetShadow, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
+import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { Mascot } from '../../../shared/ui/Mascot';
@@ -425,12 +425,18 @@ export function FormulasScreen({ navigation, route }: Props) {
                   setTrackOnly((value) => !value);
                   listRef.current?.scrollToOffset({ offset: 0, animated: false });
                 }}
-                style={({ pressed }) => [
-                  styles.scopeChip,
-                  trackOnly && profile.hasChosenTrack && styles.scopeChipActive,
-                  pressed && styles.pressed,
-                ]}
+                style={({ pressed }) => [styles.scopeChip, pressed && styles.pressed]}
               >
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor={trackOnly && profile.hasChosenTrack ? colors.violetSoft : '#FFFFFF'}
+                  shadow={LIQUID_SHADOWS.chipSurface}
+                  borderWidth={1.15}
+                  borderColor={trackOnly && profile.hasChosenTrack ? 'rgba(124, 60, 255, 0.36)' : '#FFFFFF'}
+                  padTop={5}
+                  padX={7}
+                  padBottom={9}
+                />
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
@@ -450,12 +456,18 @@ export function FormulasScreen({ navigation, route }: Props) {
                   setFavoritesOnly((value) => !value);
                   listRef.current?.scrollToOffset({ offset: 0, animated: false });
                 }}
-                style={({ pressed }) => [
-                  styles.scopeChip,
-                  favoritesOnly && styles.favChipActive,
-                  pressed && styles.pressed,
-                ]}
+                style={({ pressed }) => [styles.scopeChip, pressed && styles.pressed]}
               >
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor={favoritesOnly ? '#FFF4C8' : '#FFFFFF'}
+                  shadow={favoritesOnly ? LIQUID_SHADOWS.orbGoldSurface : LIQUID_SHADOWS.chipSurface}
+                  borderWidth={1.15}
+                  borderColor={favoritesOnly ? '#FFE084' : '#FFFFFF'}
+                  padTop={5}
+                  padX={7}
+                  padBottom={9}
+                />
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
@@ -485,12 +497,18 @@ export function FormulasScreen({ navigation, route }: Props) {
                 setSelectedCategory('all');
                 listRef.current?.scrollToOffset({ offset: 0, animated: false });
               }}
-              style={({ pressed }) => [
-                styles.catPill,
-                selectedCategory === 'all' && styles.catPillActive,
-                pressed && styles.pressed,
-              ]}
+              style={({ pressed }) => [styles.catPill, pressed && styles.pressed]}
             >
+              <CachedSurface
+                borderRadius={radii.pill}
+                backgroundColor={selectedCategory === 'all' ? colors.violet : '#FFFFFF'}
+                shadow={selectedCategory === 'all' ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                borderWidth={1.1}
+                borderColor={selectedCategory === 'all' ? 'rgba(255, 255, 255, 0.34)' : '#FFFFFF'}
+                padTop={5}
+                padX={7}
+                padBottom={9}
+              />
               <Text style={[styles.catPillText, selectedCategory === 'all' && styles.catPillTextActive]}>
                 Toate
               </Text>
@@ -509,12 +527,18 @@ export function FormulasScreen({ navigation, route }: Props) {
                     setSelectedCategory(active ? 'all' : category.id);
                     listRef.current?.scrollToOffset({ offset: 0, animated: false });
                   }}
-                  style={({ pressed }) => [
-                    styles.catPill,
-                    active && styles.catPillActive,
-                    pressed && styles.pressed,
-                  ]}
+                  style={({ pressed }) => [styles.catPill, pressed && styles.pressed]}
                 >
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor={active ? colors.violet : '#FFFFFF'}
+                    shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                    borderWidth={1.1}
+                    borderColor={active ? 'rgba(255, 255, 255, 0.34)' : '#FFFFFF'}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
                   <View style={[styles.catDot, { backgroundColor: active ? colors.lime : category.accent }]} />
                   <Text style={[styles.catPillText, active && styles.catPillTextActive]}>
                     {category.shortLabel}
@@ -550,13 +574,34 @@ export function FormulasScreen({ navigation, route }: Props) {
                     : 'Nu ai favorite pentru filtrul curent. Afișează toată programa ca să vezi toate formulele salvate.'
                   : 'Încearcă un alt cuvânt-cheie sau afișează toate formulele din programă.'}
               </Text>
-              <Pressable
+              <PressableScale
                 accessibilityRole="button"
+                accessibilityLabel="Arată toate formulele"
+                pressedScale={0.97}
+                haptic="selection"
                 onPress={resetFilters}
-                style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}
+                backdrop={(
+                  <CachedOutsetShadow
+                    borderRadius={radii.pill}
+                    shadow={LIQUID_SHADOWS.limeOutset}
+                    padTop={8}
+                    padX={14}
+                    padBottom={16}
+                  />
+                )}
+                style={styles.resetButtonWrap}
+                contentStyle={styles.resetButton}
               >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['#F2FF82', '#D8FF3E', '#B4EC0C']}
+                  start={{ x: 0.08, y: 0 }}
+                  end={{ x: 0.92, y: 1 }}
+                  style={styles.fill}
+                />
+                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
                 <Text style={styles.resetButtonText}>Arată toate formulele</Text>
-              </Pressable>
+              </PressableScale>
             </Pressable>
           )}
           keyboardDismissMode="on-drag"
@@ -800,20 +845,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 38,
     borderRadius: radii.pill,
-    borderWidth: 1.2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  scopeChipActive: {
-    borderColor: 'rgba(124, 60, 255, 0.35)',
-    backgroundColor: colors.violetSoft,
-  },
-  favChipActive: {
-    borderColor: '#F3C84B',
-    backgroundColor: colors.goldSoft,
+    position: 'relative',
   },
   scopeChipText: {
     fontFamily: fonts.bodyBold,
@@ -821,6 +856,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 15,
     includeFontPadding: false,
+    zIndex: 2,
   },
   scopeChipTextActive: {
     color: colors.violetDeep,
@@ -833,30 +869,25 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   categoryStrip: {
-    gap: 7,
-    paddingVertical: 2,
+    gap: 8,
+    paddingVertical: 5,
     alignItems: 'center',
   },
   catPill: {
     minHeight: 35,
     borderRadius: radii.pill,
-    borderWidth: 1.2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 6,
-  },
-  catPillActive: {
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    backgroundColor: colors.violet,
+    position: 'relative',
   },
   catDot: {
     width: 7,
     height: 7,
     borderRadius: 4,
+    zIndex: 2,
   },
   catPillText: {
     fontFamily: fonts.bodyBold,
@@ -864,6 +895,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 15,
     includeFontPadding: false,
+    zIndex: 2,
   },
   catPillTextActive: {
     color: colors.paper,
@@ -897,8 +929,10 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     textAlign: 'center',
   },
-  resetButton: {
+  resetButtonWrap: {
     marginTop: 16,
+  },
+  resetButton: {
     minHeight: 46,
     paddingHorizontal: 22,
     borderRadius: radii.pill,
@@ -907,11 +941,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   resetButtonText: {
     fontFamily: fonts.bodyBold,
     color: colors.ink,
     fontSize: 13.5,
+    zIndex: 2,
   },
   pressed: { opacity: 0.82 },
 });

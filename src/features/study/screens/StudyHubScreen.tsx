@@ -358,6 +358,16 @@ export const StudyHubScreen = memo(function StudyHubScreen({
             <View style={styles.heroCopy}>
               <View style={styles.heroEyebrowRow}>
                 <View style={styles.heroEyebrowPill}>
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor="rgba(255, 255, 255, 0.16)"
+                    borderWidth={1}
+                    borderColor="rgba(255, 255, 255, 0.3)"
+                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
                   <View style={styles.heroEyebrowDot} />
                   <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.heroEyebrowText}>
                     {profile.hasChosenTrack ? trackMeta.eyebrow : 'EN & BAC · RECAPITULARE V–XII'}
@@ -371,6 +381,16 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                     onPress={openTrackPicker}
                     style={({ pressed }) => [styles.heroSwitchPill, pressed && styles.pressed]}
                   >
+                    <CachedSurface
+                      borderRadius={radii.pill}
+                      backgroundColor="rgba(255, 255, 255, 0.24)"
+                      borderWidth={1}
+                      borderColor="rgba(255, 255, 255, 0.4)"
+                      shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                      padTop={5}
+                      padX={7}
+                      padBottom={9}
+                    />
                     <Text maxFontSizeMultiplier={1.1} style={styles.heroSwitchText}>
                       Schimbă ▾
                     </Text>
@@ -403,6 +423,18 @@ export const StudyHubScreen = memo(function StudyHubScreen({
 
             <View style={styles.heroMascotStage}>
               <SpotlightAura size={84} tone="onViolet" active={motionActive} />
+              <View pointerEvents="none" style={styles.mascotGlassDisc}>
+                <CachedSurface
+                  borderRadius={36}
+                  backgroundColor="rgba(255, 255, 255, 0.14)"
+                  borderWidth={1.15}
+                  borderColor="rgba(255, 255, 255, 0.30)"
+                  shadow={LIQUID_SHADOWS.mascotStageSurface}
+                  padTop={10}
+                  padX={12}
+                  padBottom={16}
+                />
+              </View>
               <View pointerEvents="none" style={styles.mascotFloorGlow} />
               <Mascot pose="cheer" size={86} active={motionActive} interactive />
             </View>
@@ -848,6 +880,16 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   }}
                   style={({ pressed }) => [styles.categoryPill, pressed && styles.pressed]}
                 >
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor="#FFFFFF"
+                    borderWidth={1.15}
+                    borderColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.chipSurface}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
                   <View style={[styles.categoryDot, { backgroundColor: category.accent }]} />
                   <Text style={styles.categoryLabel}>{category.shortLabel}</Text>
                 </Pressable>
@@ -873,6 +915,16 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                 }}
                 style={({ pressed }) => [styles.seeAllPill, pressed && styles.pressed]}
               >
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor="#FFFFFF"
+                  borderWidth={1.15}
+                  borderColor="#FFFFFF"
+                  shadow={LIQUID_SHADOWS.chipSurface}
+                  padTop={5}
+                  padX={7}
+                  padBottom={9}
+                />
                 <Text style={styles.seeAllText}>Toate ({trackFormulas.length})</Text>
               </Pressable>
             </View>
@@ -1133,21 +1185,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5.5,
     paddingHorizontal: 9,
-    paddingVertical: 3.5,
+    paddingVertical: 4,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
+    position: 'relative',
   },
   heroSwitchPill: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 9,
-    paddingVertical: 3.5,
+    paddingVertical: 4,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.34)',
+    position: 'relative',
   },
   heroSwitchText: {
     fontFamily: fonts.bodyBold,
@@ -1155,12 +1203,14 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     lineHeight: 13,
     includeFontPadding: false,
+    zIndex: 2,
   },
   heroEyebrowDot: {
     width: 6.5,
     height: 6.5,
     borderRadius: 3.5,
     backgroundColor: colors.lime,
+    zIndex: 2,
   },
   heroEyebrowText: {
     fontFamily: fonts.bodyBold,
@@ -1168,6 +1218,7 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     letterSpacing: 0.9,
     includeFontPadding: false,
+    zIndex: 2,
   },
   heroTitle: {
     fontFamily: fonts.display,
@@ -1206,6 +1257,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
+  },
+  mascotGlassDisc: {
+    position: 'absolute',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mascotFloorGlow: {
     position: 'absolute',
@@ -1554,43 +1613,42 @@ const styles = StyleSheet.create({
     minHeight: 30,
     paddingHorizontal: 12,
     borderRadius: radii.pill,
-    borderWidth: 1.2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   seeAllText: {
     fontFamily: fonts.bodyBold,
     color: colors.violetDeep,
     fontSize: 11.5,
     includeFontPadding: false,
+    zIndex: 2,
   },
   categoriesRow: {
     gap: 8,
-    paddingVertical: 2,
+    paddingVertical: 5,
   },
   categoryPill: {
     minHeight: 38,
     borderRadius: radii.pill,
-    borderWidth: 1.2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
     paddingHorizontal: 13,
+    position: 'relative',
   },
   categoryDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
+    zIndex: 2,
   },
   categoryLabel: {
     fontFamily: fonts.bodyBold,
     color: colors.ink,
     fontSize: 12.5,
     includeFontPadding: false,
+    zIndex: 2,
   },
 
   featuredStack: {

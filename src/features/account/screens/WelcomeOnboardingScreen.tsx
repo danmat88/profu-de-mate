@@ -1158,23 +1158,42 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       {statusBarReady ? <StatusBar style="light" /> : null}
       <ComicBackdrop />
 
-      {/* Permanent, rock-solid curved Royal-Violet canopy backdrop (zIndex: 3, strictly behind live header & above scrolled body) */}
+      {/* Permanent, rock-solid curved Royal-Violet 3D Liquid-Glass canopy backdrop (zIndex: 3, strictly behind live header & above scrolled body) */}
       <Animated.View
         pointerEvents="none"
         style={[styles.canopyBackdropWrap, canopyExitStyle]}
       >
         <Animated.View
           style={[
-            styles.canopyBackdrop,
-            {
-              height: canopyHeight,
-              borderBottomLeftRadius: hero.canopyRadius,
-              borderBottomRightRadius: hero.canopyRadius,
-            },
+            styles.canopyBackdropShadow,
+            { height: canopyHeight },
             canopyEnterStyle,
           ]}
         >
-          <RoyalHeroCanopyBackdrop width={hero.width} height={canopyHeight} />
+          <CachedOutsetShadow
+            topFlat
+            borderRadius={hero.canopyRadius}
+            shadow={LIQUID_SHADOWS.canopyArchOutset}
+            padTop={0}
+            padX={0}
+            padBottom={24}
+          />
+          <View
+            style={[
+              styles.canopyBackdrop,
+              {
+                height: canopyHeight,
+                borderBottomLeftRadius: hero.canopyRadius,
+                borderBottomRightRadius: hero.canopyRadius,
+              },
+            ]}
+          >
+            <RoyalHeroCanopyBackdrop
+              width={hero.width}
+              height={canopyHeight}
+              rimRadius={hero.canopyRadius}
+            />
+          </View>
         </Animated.View>
       </Animated.View>
 
@@ -1217,6 +1236,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                 width={hero.width}
                 height={canopyHeight}
                 showGradient={false}
+                showRim={false}
               />
             </Animated.View>
             <Animated.View style={[styles.fill, curtainSplashBlendStyle]}>
@@ -1230,9 +1250,16 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                 width={hero.width}
                 height={fullCurtainHeight}
                 showGradient={false}
+                showRim={false}
               />
             </Animated.View>
           </Animated.View>
+          <CachedInsetRelief
+            topFlat
+            borderRadius={hero.canopyRadius}
+            shadow={LIQUID_SHADOWS.canopyArchInset}
+            zIndex={2}
+          />
         </Animated.View>
       ) : null}
 
@@ -1302,10 +1329,19 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                 <Animated.View
                   style={[
                     styles.statusBadge,
-                    canProceed && styles.statusBadgeReady,
                     badgePopStyle,
                   ]}
                 >
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor={canProceed ? colors.lime : 'rgba(255, 255, 255, 0.16)'}
+                    borderWidth={1.1}
+                    borderColor={canProceed ? '#FFFFFF' : 'rgba(216, 255, 62, 0.56)'}
+                    shadow={canProceed ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={6}
+                    padX={8}
+                    padBottom={10}
+                  />
                   <Text
                     maxFontSizeMultiplier={1.08}
                     style={[styles.statusBadgeText, canProceed && styles.statusBadgeTextReady]}
@@ -1339,6 +1375,28 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                 ]}
               >
                 <SpotlightAura size={spotlightSize} tone="onViolet" active={active && entranceSettled && !exiting} />
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.mascotGlassDisc,
+                    {
+                      width: Math.round(mascotSize * 0.84),
+                      height: Math.round(mascotSize * 0.84),
+                      borderRadius: Math.round(mascotSize * 0.42),
+                    },
+                  ]}
+                >
+                  <CachedSurface
+                    borderRadius={Math.round(mascotSize * 0.42)}
+                    backgroundColor="rgba(255, 255, 255, 0.14)"
+                    borderWidth={1.15}
+                    borderColor="rgba(255, 255, 255, 0.30)"
+                    shadow={LIQUID_SHADOWS.mascotStageSurface}
+                    padTop={10}
+                    padX={12}
+                    padBottom={16}
+                  />
+                </View>
                 <View pointerEvents="none" style={styles.mascotFloorGlow} />
                 <Animated.View
                   pointerEvents="none"
@@ -1680,10 +1738,15 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 3,
   },
+  canopyBackdropShadow: {
+    width: '100%',
+    position: 'relative',
+  },
   canopyBackdrop: {
     width: '100%',
     overflow: 'hidden',
     position: 'relative',
+    zIndex: 1,
   },
   splashCurtainOuter: {
     position: 'absolute',
@@ -1773,16 +1836,10 @@ const styles = StyleSheet.create({
   },
   statusBadge: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 4.5,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(216, 255, 62, 0.18)',
-    borderWidth: 1.2,
-    borderColor: 'rgba(216, 255, 62, 0.5)',
+    position: 'relative',
     flexShrink: 0,
-  },
-  statusBadgeReady: {
-    backgroundColor: colors.lime,
-    borderColor: '#FFFFFF',
   },
   statusBadgeText: {
     ...typography.kicker,
@@ -1790,6 +1847,7 @@ const styles = StyleSheet.create({
     lineHeight: 12,
     color: colors.lime,
     includeFontPadding: false,
+    zIndex: 2,
   },
   statusBadgeTextReady: {
     color: colors.ink,
@@ -1813,6 +1871,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
+  },
+  mascotGlassDisc: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mascotFloorGlow: {
     position: 'absolute',

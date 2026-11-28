@@ -1019,36 +1019,40 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
             </View>
           ) : (
             <View style={styles.shortAnswerBox}>
-              <View
-                style={[
-                  styles.inputWrap,
-                  submitted && (lastCorrect ? styles.inputCorrect : styles.inputWrong),
-                ]}
-              >
-                <TextInput
-                  editable={!submitted && !aiBusy}
-                  autoCorrect={false}
-                  autoCapitalize="none"
-                  returnKeyType="done"
-                  value={shortInput}
-                  onChangeText={setShortInput}
-                  onSubmitEditing={handleSubmitShortAnswer}
-                  placeholder={currentQuestion.inputHint ?? 'Scrie răspunsul tău'}
-                  placeholderTextColor={colors.inkMuted}
-                  selectionColor={colors.violet}
-                  style={styles.shortInput}
-                />
-                {shortInput && !submitted && !submittingShort ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Șterge răspunsul"
-                    hitSlop={8}
-                    onPress={() => setShortInput('')}
-                    style={styles.clearInputBtn}
-                  >
-                    <MiniGlyph name="close" size={14} color={colors.ink} />
-                  </Pressable>
-                ) : null}
+              <View style={styles.cardWrap}>
+                <CachedOutsetShadow borderRadius={20} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={6} padX={10} padBottom={14} />
+                <View
+                  style={[
+                    styles.inputWrap,
+                    submitted && (lastCorrect ? styles.inputCorrect : styles.inputWrong),
+                  ]}
+                >
+                  <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.trackRecess} zIndex={0} />
+                  <TextInput
+                    editable={!submitted && !aiBusy}
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    returnKeyType="done"
+                    value={shortInput}
+                    onChangeText={setShortInput}
+                    onSubmitEditing={handleSubmitShortAnswer}
+                    placeholder={currentQuestion.inputHint ?? 'Scrie răspunsul tău'}
+                    placeholderTextColor={colors.inkMuted}
+                    selectionColor={colors.violet}
+                    style={styles.shortInput}
+                  />
+                  {shortInput && !submitted && !submittingShort ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Șterge răspunsul"
+                      hitSlop={8}
+                      onPress={() => setShortInput('')}
+                      style={styles.clearInputBtn}
+                    >
+                      <MiniGlyph name="close" size={14} color={colors.ink} />
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
 
               {!submitted && !submittingShort && !showShortKeyboardDock ? (
@@ -1065,6 +1069,16 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                         }}
                         style={({ pressed }) => [styles.symbolChip, pressed && styles.pressed]}
                       >
+                        <CachedSurface
+                          borderRadius={14}
+                          backgroundColor="#FFFFFF"
+                          borderWidth={1.1}
+                          borderColor="#FFFFFF"
+                          shadow={LIQUID_SHADOWS.chipSurface}
+                          padTop={4}
+                          padX={5}
+                          padBottom={8}
+                        />
                         <Text style={styles.symbolChipText}>{sym}</Text>
                       </Pressable>
                     ))}
@@ -1119,38 +1133,59 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
               }}
               style={[styles.feedbackSection, feedbackRevealStyle]}
             >
-              <View style={[styles.verdictBanner, lastCorrect ? styles.verdictCorrect : styles.verdictWrong]}>
-                <View style={[styles.verdictIcon, lastCorrect ? styles.verdictIconCorrect : styles.verdictIconWrong]}>
-                  <MiniGlyph
-                    name={lastCorrect ? 'check' : 'wrong'}
-                    size={14}
-                    color={lastCorrect ? colors.ink : colors.paper}
+              <View style={styles.cardWrap}>
+                <CachedOutsetShadow
+                  borderRadius={22}
+                  shadow={lastCorrect ? LIQUID_SHADOWS.mintSoftOutset : LIQUID_SHADOWS.roseSoftOutset}
+                  padTop={8}
+                  padX={12}
+                  padBottom={16}
+                />
+                <View style={[styles.verdictBanner, lastCorrect ? styles.verdictCorrect : styles.verdictWrong]}>
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={lastCorrect ? ['#FAFFE6', '#ECFFB9'] : ['#FFF6F8', '#FFE3EA']}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
+                    style={styles.fill}
                   />
-                </View>
-                <View style={styles.verdictCopy}>
-                  {lastCorrect ? (
-                    <Text style={styles.verdictTitle}>
-                      {mode === 'mistakes' && !currentQuestion.aiGenerated
-                        ? remainingOtherMistakeIds.length === 0
-                          ? 'Corect! Lista De repetat e acum curată ★'
-                          : 'Corect! Eliminată din De repetat'
-                        : 'Corect! Foarte bine!'}
-                    </Text>
-                  ) : (
-                    <StudyInlineText
-                      text={`Răspuns corect: ${currentQuestion.answerDisplay}`}
-                      scale={readingScale * 0.96}
-                      textStyle={styles.verdictTitle}
-                      maxMathWidth={innerMathWidth - 64}
+                  <CachedInsetRelief
+                    borderRadius={21}
+                    shadow={lastCorrect ? LIQUID_SHADOWS.mintSoftInset : LIQUID_SHADOWS.roseSoftInset}
+                    zIndex={1}
+                  />
+                  <View style={[styles.verdictIcon, lastCorrect ? styles.verdictIconCorrect : styles.verdictIconWrong]}>
+                    <MiniGlyph
+                      name={lastCorrect ? 'check' : 'wrong'}
+                      size={14}
+                      color={lastCorrect ? colors.ink : colors.paper}
                     />
-                  )}
-                  {!lastCorrect && !currentQuestion.aiGenerated ? (
-                    <Text style={styles.verdictSub}>
-                      {mode === 'mistakes'
-                        ? 'A rămas în Caiet → De repetat. Verifică explicația și încearcă din nou.'
-                        : 'Am salvat întrebarea în Caiet → De repetat ca să o reiei ușor.'}
-                    </Text>
-                  ) : null}
+                  </View>
+                  <View style={styles.verdictCopy}>
+                    {lastCorrect ? (
+                      <Text style={styles.verdictTitle}>
+                        {mode === 'mistakes' && !currentQuestion.aiGenerated
+                          ? remainingOtherMistakeIds.length === 0
+                            ? 'Corect! Lista De repetat e acum curată ★'
+                            : 'Corect! Eliminată din De repetat'
+                          : 'Corect! Foarte bine!'}
+                      </Text>
+                    ) : (
+                      <StudyInlineText
+                        text={`Răspuns corect: ${currentQuestion.answerDisplay}`}
+                        scale={readingScale * 0.96}
+                        textStyle={styles.verdictTitle}
+                        maxMathWidth={innerMathWidth - 64}
+                      />
+                    )}
+                    {!lastCorrect && !currentQuestion.aiGenerated ? (
+                      <Text style={styles.verdictSub}>
+                        {mode === 'mistakes'
+                          ? 'A rămas în Caiet → De repetat. Verifică explicația și încearcă din nou.'
+                          : 'Am salvat întrebarea în Caiet → De repetat ca să o reiei ușor.'}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
               </View>
 
@@ -1162,6 +1197,16 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                   onPress={handleOpenFormula}
                   style={({ pressed }) => [styles.quickFormulaPill, pressed && styles.pressed]}
                 >
+                  <CachedSurface
+                    borderRadius={18}
+                    backgroundColor="#FAF7FF"
+                    borderWidth={1.1}
+                    borderColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.chipSurface}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
                   <AppIcon name="bookmark" size={18} />
                   <Text numberOfLines={2} style={styles.quickFormulaText}>
                     Recitește formula: {linkedFormula.title}
@@ -1178,6 +1223,16 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                   onPress={handleOpenExplanation}
                   style={({ pressed }) => [styles.secondaryActionPill, styles.explainActionPill, pressed && styles.pressed]}
                 >
+                  <CachedSurface
+                    borderRadius={18}
+                    backgroundColor="#FFFFFF"
+                    borderWidth={1.1}
+                    borderColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.chipSurface}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
                   <AppIcon name="explain" size={18} />
                   <Text numberOfLines={2} style={styles.secondaryActionText}>
                     Explicație pas cu pas
@@ -1190,8 +1245,18 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                     accessibilityLabel="Deschide lecția completă cu Profu AI"
                     disabled={aiBusy}
                     onPress={() => void handleExplainWithAiLesson()}
-                    style={({ pressed }) => [styles.secondaryActionPill, styles.aiPillTint, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.secondaryActionPill, pressed && styles.pressed]}
                   >
+                    <CachedSurface
+                      borderRadius={18}
+                      backgroundColor={colors.violetSoft}
+                      borderWidth={1.1}
+                      borderColor="#FFFFFF"
+                      shadow={LIQUID_SHADOWS.chipSurface}
+                      padTop={5}
+                      padX={7}
+                      padBottom={9}
+                    />
                     <MiniGlyph name="spark" size={13} color={colors.violet} />
                     <Text numberOfLines={2} style={styles.secondaryActionText}>
                       Lecție AI
@@ -1207,6 +1272,16 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                 onPress={() => void handleGenerateSimilar()}
                 style={({ pressed }) => [styles.similarAiBtn, pressed && styles.pressed]}
               >
+                <CachedSurface
+                  borderRadius={18}
+                  backgroundColor="#F6F1FF"
+                  borderWidth={1.1}
+                  borderColor="#FFFFFF"
+                  shadow={LIQUID_SHADOWS.chipSurface}
+                  padTop={5}
+                  padX={7}
+                  padBottom={9}
+                />
                 <MiniGlyph name="spark" size={14} color={colors.violetDeep} />
                 <Text numberOfLines={2} style={styles.similarAiText}>
                   Dă-mi unul asemănător (Profu’ AI)
@@ -1809,6 +1884,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   inputCorrect: {
     borderColor: '#90C418',
@@ -1824,6 +1902,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 19,
     paddingVertical: 10,
+    zIndex: 2,
   },
   clearInputBtn: {
     width: 28,
@@ -1832,6 +1911,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.violetSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
   },
   symbolChipsRow: {
     flexDirection: 'row',
@@ -1841,16 +1921,15 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 42,
     borderRadius: 14,
-    borderWidth: 1.2,
-    borderColor: 'rgba(124, 60, 255, 0.16)',
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   symbolChipText: {
     fontFamily: fonts.display,
     color: colors.violetDeep,
     fontSize: 18,
+    zIndex: 2,
   },
   verifyBtn: {
     minHeight: 54,
@@ -1930,19 +2009,23 @@ const styles = StyleSheet.create({
   feedbackSection: { gap: 10, marginTop: 2 },
   verdictBanner: {
     borderRadius: 22,
-    borderWidth: 1.2,
+    borderWidth: 1.25,
+    borderColor: '#FFFFFF',
     padding: 13,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   verdictCorrect: {
     backgroundColor: '#F2FFC7',
-    borderColor: 'rgba(130, 184, 16, 0.36)',
+    borderColor: '#E5FA9E',
   },
   verdictWrong: {
     backgroundColor: colors.roseSoft,
-    borderColor: 'rgba(214, 34, 92, 0.28)',
+    borderColor: '#FFD1DA',
   },
   verdictIcon: {
     width: 30,
@@ -1951,10 +2034,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    zIndex: 2,
   },
   verdictIconCorrect: { backgroundColor: colors.lime },
   verdictIconWrong: { backgroundColor: colors.rose },
-  verdictCopy: { flex: 1, minWidth: 0, gap: 2 },
+  verdictCopy: { flex: 1, minWidth: 0, gap: 2, zIndex: 2 },
   verdictTitle: {
     fontFamily: fonts.display,
     color: colors.ink,
@@ -1970,14 +2054,12 @@ const styles = StyleSheet.create({
   quickFormulaPill: {
     minHeight: 48,
     borderRadius: 18,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.16)',
-    backgroundColor: '#FAF7FF',
     paddingHorizontal: 13,
     paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
+    position: 'relative',
   },
   quickFormulaText: {
     flex: 1,
@@ -1986,6 +2068,7 @@ const styles = StyleSheet.create({
     color: colors.violetDeep,
     fontSize: 12.5,
     lineHeight: 17,
+    zIndex: 2,
   },
   postActionsRow: {
     flexDirection: 'row',
@@ -1996,22 +2079,16 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 48,
     borderRadius: 18,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.16)',
-    backgroundColor: '#FFFFFF',
     paddingHorizontal: 11,
     paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    position: 'relative',
   },
   explainActionPill: {
     flex: 1.35,
-  },
-  aiPillTint: {
-    backgroundColor: colors.violetSoft,
-    borderColor: 'rgba(124, 60, 255, 0.22)',
   },
   secondaryActionText: {
     flexShrink: 1,
@@ -2020,19 +2097,18 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 16,
     textAlign: 'center',
+    zIndex: 2,
   },
   similarAiBtn: {
     minHeight: 48,
     borderRadius: 18,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.2)',
-    backgroundColor: '#F6F1FF',
     paddingHorizontal: 14,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    position: 'relative',
   },
   similarAiText: {
     flexShrink: 1,
@@ -2041,6 +2117,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 17,
     textAlign: 'center',
+    zIndex: 2,
   },
   similarErrorText: {
     fontFamily: fonts.bodyMedium,
