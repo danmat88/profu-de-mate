@@ -186,7 +186,7 @@ export function ComicBottomSheet({
           />
           <CachedInsetRelief borderRadius={32} shadow={LIQUID_SHADOWS.sheetInset} zIndex={0} />
           {showHandle ? <View pointerEvents="none" style={styles.handle} /> : null}
-          <View style={styles.sheetBody}>{children}</View>
+          {children}
         </Animated.View>
       </View>
     </Modal>
@@ -224,10 +224,6 @@ const styles = StyleSheet.create({
   },
   sheetPaper: {
     backgroundColor: '#FFFFFF',
-  },
-  sheetBody: {
-    zIndex: 2,
-    flexShrink: 1,
   },
   handle: {
     width: 44,

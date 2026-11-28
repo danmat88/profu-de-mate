@@ -61,13 +61,30 @@ export function RemoveFromNotebookModal({
       <Text style={styles.title}>Scoți problema din Caiet?</Text>
 
       {lessonTitle ? (
-        <View style={styles.lessonPreview}>
-          <View style={styles.lessonPreviewIcon}>
-            <AppIcon name="notebook" size={24} />
+        <View style={styles.lessonPreviewWrap}>
+          <CachedOutsetShadow
+            borderRadius={20}
+            shadow={LIQUID_SHADOWS.cardOutsetSoft}
+            padTop={6}
+            padX={10}
+            padBottom={14}
+          />
+          <View style={styles.lessonPreview}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#FFFFFF', '#FBF8FF']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.fill}
+            />
+            <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+            <View style={styles.lessonPreviewIcon}>
+              <AppIcon name="notebook" size={24} />
+            </View>
+            <Text numberOfLines={2} style={styles.lessonTitle}>
+              {lessonTitle}
+            </Text>
           </View>
-          <Text numberOfLines={2} style={styles.lessonTitle}>
-            {lessonTitle}
-          </Text>
         </View>
       ) : null}
 
@@ -108,8 +125,10 @@ export function RemoveFromNotebookModal({
           end={{ x: 0.92, y: 1 }}
           style={styles.fill}
         />
-        <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.peachInset} />
-        {removing ? <PlayfulLoader micro inverse /> : <MiniGlyph name="wrong" size={17} color={colors.paper} />}
+        <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.peachInset} zIndex={1} />
+        <View style={styles.frontLayer}>
+          {removing ? <PlayfulLoader micro inverse /> : <MiniGlyph name="wrong" size={17} color={colors.paper} />}
+        </View>
         <Text style={styles.confirmText}>
           {removing ? 'Actualizez Caietul…' : 'Da, scoate problema'}
         </Text>
@@ -135,7 +154,14 @@ export function RemoveFromNotebookModal({
         }
         contentStyle={styles.keepButton}
       >
-        <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['#FFFFFF', '#FBF8FF']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.fill}
+        />
+        <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
         <Text style={styles.keepText}>Păstreaz-o în Caiet</Text>
       </PressableScale>
     </ComicBottomSheet>
@@ -146,6 +172,11 @@ const styles = StyleSheet.create({
   sheet: {
     paddingHorizontal: 22,
     alignItems: 'center',
+  },
+  frontLayer: {
+    zIndex: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mascotStage: {
     width: 108,
@@ -187,18 +218,25 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  lessonPreview: {
+  lessonPreviewWrap: {
     width: '100%',
     marginTop: 12,
+    position: 'relative',
+  },
+  lessonPreview: {
+    width: '100%',
     borderRadius: 20,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.14)',
+    borderWidth: 1.25,
+    borderColor: '#FFFFFF',
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
     paddingHorizontal: 13,
     paddingVertical: 11,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   lessonPreviewIcon: {
     width: 36,
@@ -208,6 +246,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    zIndex: 2,
   },
   lessonTitle: {
     flex: 1,
@@ -216,6 +255,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 13.5,
     lineHeight: 18.5,
+    zIndex: 2,
   },
   description: {
     maxWidth: 330,
@@ -256,14 +296,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 18,
     gap: 8,
     overflow: 'hidden',
     position: 'relative',
+    zIndex: 1,
   },
   confirmText: {
+    flexShrink: 1,
     fontFamily: fonts.display,
     color: colors.paper,
     fontSize: 16.5,
+    textAlign: 'center',
+    zIndex: 2,
   },
   keepWrap: { width: '100%', marginTop: 9 },
   keepButton: {
@@ -278,10 +323,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     overflow: 'hidden',
     position: 'relative',
+    zIndex: 1,
   },
   keepText: {
     fontFamily: fonts.bodyBold,
     color: colors.ink,
     fontSize: 14,
+    zIndex: 2,
   },
 });

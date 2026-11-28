@@ -683,7 +683,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   statChip: {
-    flex: 1,
+    flexGrow: 1,
     borderRadius: 20,
     borderWidth: 1.25,
     borderColor: '#FFFFFF',
