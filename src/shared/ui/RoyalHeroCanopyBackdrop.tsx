@@ -250,7 +250,7 @@ export const StudioCardBackdrop = memo(function StudioCardBackdrop({
   );
 });
 
-export type MissionCardTone = 'quiz' | 'setup' | 'mistakes';
+export type MissionCardTone = 'quiz' | 'setup' | 'mistakes' | 'exam';
 
 const MISSION_PALETTES: Record<MissionCardTone, {
   gradient: readonly [string, string, string];
@@ -271,6 +271,11 @@ const MISSION_PALETTES: Record<MissionCardTone, {
     gradient: ['#FFFFFF', '#FFF3F6', '#FFDDE8'],
     leftGlow: '#FF7598',
     rightGlow: '#FFB46E',
+  },
+  exam: {
+    gradient: ['#FFFFFF', '#F3EEFF', '#E3D5FF'],
+    leftGlow: '#8D52FF',
+    rightGlow: '#32D2E8',
   },
 };
 

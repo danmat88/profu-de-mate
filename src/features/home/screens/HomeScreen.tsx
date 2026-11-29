@@ -2,7 +2,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { HomeSurface } from '../components/HomeSurface';
+import { HomeSurface, type HomePausedExamBanner } from '../components/HomeSurface';
 import { ReadinessScreen } from '../../../shared/ui/ReadinessScreen';
 import { useCommercial } from '../../access/context/CommercialContext';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
@@ -52,6 +52,7 @@ export type HomeScreenProps = {
   studyTrackChosen?: boolean;
   streakDays?: number;
   wrongCount?: number;
+  pausedExam?: HomePausedExamBanner | null;
   captureActionRef?: MutableRefObject<(() => void) | null>;
   onOpenStudy?: () => void;
   onChooseStudyTrack?: () => void;
@@ -69,6 +70,7 @@ export function HomeScreen(props?: HomeScreenProps) {
     studyTrackChosen = true,
     streakDays = 0,
     wrongCount = 0,
+    pausedExam = null,
     captureActionRef,
     onOpenStudy,
     onChooseStudyTrack,
@@ -279,6 +281,16 @@ export function HomeScreen(props?: HomeScreenProps) {
     navigation.navigate('PracticeSession', { mode: wrongCount > 0 ? 'mistakes' : 'quick' });
   }, [navigation, wrongCount]);
 
+  const openPausedExam = useCallback(() => {
+    if (!pausedExam || navigationLocked.current || galleryLocked.current) return;
+    navigationLocked.current = true;
+    beginAppTransition();
+    navigation.navigate('ExamSimulation', {
+      variantId: pausedExam.variantId,
+      scope: pausedExam.scope,
+    });
+  }, [navigation, pausedExam]);
+
   if (!access) {
     return <ReadinessScreen
       busy={commercialStatus === 'resolving'}
@@ -314,6 +326,7 @@ export function HomeScreen(props?: HomeScreenProps) {
       studyTrackChosen={studyTrackChosen}
       streakDays={streakDays}
       wrongCount={wrongCount}
+      pausedExam={pausedExam}
       showGuide={!guideDismissed}
       embedded={embedded}
       animateSkyDome={animateSkyDome}
@@ -330,6 +343,7 @@ export function HomeScreen(props?: HomeScreenProps) {
       onStudy={onOpenStudy}
       onChooseStudyTrack={onChooseStudyTrack}
       onQuickPractice={openQuickPractice}
+      onResumeExam={pausedExam ? openPausedExam : undefined}
       onSettings={openSettings}
       onAllowance={openAllowance}
     />

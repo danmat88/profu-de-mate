@@ -200,6 +200,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
 
   const mountedRef = useRef(true);
   const aiLockRef = useRef(false);
+  const similarRequestSeqRef = useRef(0);
   const submittingShortRef = useRef(false);
   const feedbackScrolledRef = useRef(false);
   const leavingAllowedRef = useRef(false);
@@ -603,6 +604,15 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     }
   };
 
+  const handleCancelSimilar = useCallback(() => {
+    if (!similarBusy) return;
+    similarRequestSeqRef.current += 1;
+    aiLockRef.current = false;
+    setSimilarBusy(false);
+    setSimilarError('Generarea a fost anulată. Dacă serverul a procesat deja cererea, acțiunea AI poate rămâne consumată.');
+    void refreshAccess();
+  }, [refreshAccess, similarBusy]);
+
   const handleGenerateSimilar = async () => {
     if (!currentQuestion || aiLockRef.current || aiBusy) return;
     Keyboard.dismiss();
@@ -611,6 +621,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       navigation.navigate('Paywall', { source: 'quota', access });
       return;
     }
+    const requestSeq = ++similarRequestSeqRef.current;
     aiLockRef.current = true;
     setSimilarBusy(true);
     setSimilarError(null);
@@ -624,7 +635,10 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
         formulaTitle: linkedFormula?.title ?? currentQuestion.title,
         seedProblemText: seedText,
       });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || similarRequestSeqRef.current !== requestSeq) {
+        void refreshAccess();
+        return;
+      }
       void refreshAccess();
       const enriched = currentQuestion.formulaId && !generated.formulaId
         ? { ...generated, formulaId: currentQuestion.formulaId }
@@ -639,7 +653,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       setSimilarBusy(false);
       advanceToIndex(nextIdx);
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || similarRequestSeqRef.current !== requestSeq) return;
       aiLockRef.current = false;
       setSimilarBusy(false);
       const gate = commercialGateFromError(error);
@@ -1612,6 +1626,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
         eyebrow={similarBusy ? `PROFU’ AI · ${categoryMeta.shortLabel.toUpperCase()}` : 'PROFU’ AI · LECȚIE COMPLETĂ'}
         title={similarBusy ? 'Compunem un exercițiu asemănător' : 'Pregătim lecția detaliată'}
         stages={similarBusy ? SIMILAR_AI_STAGES : LESSON_AI_STAGES}
+        onCancel={similarBusy ? handleCancelSimilar : undefined}
       />
     </View>
   );

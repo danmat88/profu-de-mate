@@ -130,6 +130,8 @@ export function friendlyAiPracticeError(error: unknown): string {
   return 'Nu am putut genera exercițiul AI acum. Încearcă din nou sau folosește testele rapide.';
 }
 
+export const AI_PRACTICE_TIMEOUT_MS = 45_000;
+
 export async function generateAiPracticeExercise(
   params: GenerateAiExerciseRequest,
 ): Promise<AiPracticeExercisePayload> {
@@ -142,7 +144,7 @@ export async function generateAiPracticeExercise(
   const callable = httpsCallable<WireRequest, WireResponse>(
     functions,
     'generatePracticeExercise',
-    { timeout: 85_000 },
+    { timeout: AI_PRACTICE_TIMEOUT_MS },
   );
 
   const response = await callable({

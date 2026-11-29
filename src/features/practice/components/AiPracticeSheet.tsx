@@ -13,6 +13,7 @@ import type {
   RootStackParamList,
   StudyFormulaCategoryParam,
 } from '../../../shared/types';
+import { AI_OVERLAY_CANCEL_REVEAL_MS } from '../../../shared/ui/AiBlockingOverlay';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import {
   CachedInsetRelief,
@@ -108,7 +109,9 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
         : 'en';
 
   const busyRef = useRef(false);
+  const requestSeqRef = useRef(0);
   const mountedRef = useRef(true);
+  const [cancelReady, setCancelReady] = useState(false);
 
   useEffect(() => () => {
     mountedRef.current = false;
@@ -128,13 +131,31 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
   useEffect(() => {
     if (!busy) {
       setStageIndex(0);
+      setCancelReady(false);
       return undefined;
     }
     const timer = setInterval(() => {
       setStageIndex((prev) => (prev + 1) % GENERATING_STAGES.length);
     }, 2_600);
-    return () => clearInterval(timer);
+    const cancelTimer = setTimeout(() => {
+      setCancelReady(true);
+    }, AI_OVERLAY_CANCEL_REVEAL_MS);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(cancelTimer);
+    };
   }, [busy]);
+
+  const handleCancelGenerate = () => {
+    if (!busyRef.current && !busy) return;
+    Haptics.selection();
+    requestSeqRef.current += 1;
+    busyRef.current = false;
+    setBusy(false);
+    setCancelReady(false);
+    setErrorText('Generarea a fost anulată. Dacă serverul a procesat deja cererea, acțiunea AI poate rămâne consumată.');
+    void refreshAccess();
+  };
 
   const handleGenerate = async () => {
     if (busyRef.current || busy) return;
@@ -145,8 +166,10 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
       navigation.navigate('Paywall', { source: 'quota', access });
       return;
     }
+    const requestSeq = ++requestSeqRef.current;
     busyRef.current = true;
     setBusy(true);
+    setCancelReady(false);
     setErrorText(null);
     Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
     try {
@@ -156,7 +179,10 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
         difficulty,
         ...(formulaTitle ? { formulaTitle } : {}),
       });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || requestSeqRef.current !== requestSeq) {
+        void refreshAccess();
+        return;
+      }
       void refreshAccess();
       const enriched: AiPracticeExercisePayload = formulaId && !exercise.formulaId
         ? { ...exercise, formulaId }
@@ -166,7 +192,7 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
       onClose();
       onGenerated(enriched);
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || requestSeqRef.current !== requestSeq) return;
       busyRef.current = false;
       setBusy(false);
       const gate = commercialGateFromError(error);
@@ -232,9 +258,35 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
             <PlayfulLoader compact />
           </View>
 
-          <Text style={styles.busyLockNote}>
-            Nu închide fereastra — exercițiul se deschide automat în câteva secunde.
-          </Text>
+          {cancelReady ? (
+            <View style={styles.busyCancelWrap}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Anulează și revino"
+                onPress={handleCancelGenerate}
+                style={({ pressed }) => [styles.busyCancelBtn, pressed && styles.pressed]}
+              >
+                <CachedSurface
+                  borderRadius={radii.pill}
+                  backgroundColor="#FFFFFF"
+                  shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                  borderWidth={1.1}
+                  borderColor="#DFD3FA"
+                  padTop={6}
+                  padX={10}
+                  padBottom={10}
+                />
+                <Text style={styles.busyCancelBtnText}>Anulează și revino</Text>
+              </Pressable>
+              <Text style={styles.busyLockNote}>
+                Durează mai mult decât de obicei. Dacă serverul a procesat deja cererea, acțiunea AI poate rămâne consumată.
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.busyLockNote}>
+              Nu închide fereastra — exercițiul se deschide automat în câteva secunde.
+            </Text>
+          )}
         </View>
       ) : (
         <>
@@ -651,6 +703,28 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyMedium,
     color: colors.inkMuted,
     fontSize: 11.5,
+  },
+  busyCancelWrap: {
+    marginTop: 10,
+    width: '100%',
+    alignItems: 'center',
+    gap: 8,
+  },
+  busyCancelBtn: {
+    minHeight: 40,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  busyCancelBtnText: {
+    fontFamily: fonts.bodyBold,
+    color: colors.violetDeep,
+    fontSize: 13,
+    lineHeight: 16,
+    zIndex: 2,
   },
   pressed: { opacity: 0.78 },
 });

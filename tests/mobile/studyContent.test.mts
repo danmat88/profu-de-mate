@@ -38,11 +38,13 @@ import {
   buildWeeklyStreakCalendar,
   computeCategoryStats,
   computeNextStreak,
+  computeStreakMilestoneProgress,
   evaluatePracticeAnswer,
   normalizeShortAnswer,
   reconstructStreakDateKeys,
   selectPracticeQuestions,
   shuffleQuestionChoices,
+  STREAK_MILESTONES,
 } from '../../src/features/practice/utils/practiceEngine.ts';
 import { FORMULAS_CATALOG } from '../../src/features/study/data/formulasCatalog.ts';
 import { getRenderedStudyMath, RENDERED_STUDY_MATH } from '../../src/features/study/data/renderedMath.generated.ts';
@@ -862,4 +864,50 @@ test('AI study actions lock all concurrent user interaction and soft-keyboard sc
   const mathDocSource = await readFile(path.resolve('src/features/math/utils/mathDocument.ts'), 'utf8');
   assert.match(mathDocSource, /Glisează formula →/);
   assert.match(mathDocSource, /Glisează tabelul →/);
+});
+
+test('Streak milestones, StatusBar root lock, and delayed AI cancel stay intact', async () => {
+  assert.deepEqual(STREAK_MILESTONES.map((m) => m.days), [3, 7, 14, 30]);
+
+  const zero = computeStreakMilestoneProgress(0);
+  assert.equal(zero.unlockedCount, 0);
+  assert.equal(zero.nextMilestone?.days, 3);
+  assert.equal(zero.daysRemaining, 3);
+  assert.equal(zero.progressRatio, 0);
+  assert.equal(zero.milestones[0]?.isNextTarget, true);
+
+  const day2 = computeStreakMilestoneProgress(2);
+  assert.equal(day2.unlockedCount, 0);
+  assert.equal(day2.daysRemaining, 1);
+  assert.ok(Math.abs(day2.progressRatio - 2 / 3) < 1e-6);
+
+  const day7 = computeStreakMilestoneProgress(7);
+  assert.equal(day7.unlockedCount, 2);
+  assert.equal(day7.nextMilestone?.days, 14);
+  assert.equal(day7.daysRemaining, 7);
+  assert.equal(day7.milestones[0]?.unlocked, true);
+  assert.equal(day7.milestones[1]?.unlocked, true);
+  assert.equal(day7.milestones[2]?.isNextTarget, true);
+
+  const day35 = computeStreakMilestoneProgress(35);
+  assert.equal(day35.unlockedCount, 4);
+  assert.equal(day35.nextMilestone, null);
+  assert.equal(day35.daysRemaining, 0);
+  assert.equal(day35.progressRatio, 1);
+  assert.equal(day35.milestones.every((m) => m.unlocked), true);
+
+  // Root App StatusBar must stay light so closing/popping screens never flashes dark icons.
+  const appSource = await readFile(path.resolve('src/app/App.tsx'), 'utf8');
+  assert.match(appSource, /<StatusBar style="light" \/>/);
+  assert.doesNotMatch(appSource, /<StatusBar style=\{dark \? 'light' : 'dark'\} \/>/);
+
+  // Delayed escape-hatch cancel and 45s client timeout exist for AI practice generation.
+  const aiPracticeSource = await readFile(path.resolve('src/features/practice/services/aiPractice.ts'), 'utf8');
+  assert.match(aiPracticeSource, /AI_PRACTICE_TIMEOUT_MS\s*=\s*45_000/);
+  const overlaySource = await readFile(path.resolve('src/shared/ui/AiBlockingOverlay.tsx'), 'utf8');
+  assert.match(overlaySource, /AI_OVERLAY_CANCEL_REVEAL_MS\s*=\s*12_000/);
+  assert.match(overlaySource, /onCancel\?:\s*\(\)\s*=>\s*void/);
+  const practiceSessionSource = await readFile(path.resolve('src/features/practice/screens/PracticeSessionScreen.tsx'), 'utf8');
+  assert.match(practiceSessionSource, /onCancel=\{similarBusy \? handleCancelSimilar : undefined\}/);
+  assert.match(practiceSessionSource, /similarRequestSeqRef/);
 });

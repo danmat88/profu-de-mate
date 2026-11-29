@@ -1,13 +1,16 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useState } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import * as Haptics from '../services/haptics';
 import { colors, fonts, radii, typography } from '../theme';
 import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from './CachedRelief';
 import { Mascot } from './Mascot';
 import { PlayfulLoader } from './PlayfulLoader';
 import { SpotlightAura } from './SpotlightAura';
 import { Text } from './Typography';
+
+export const AI_OVERLAY_CANCEL_REVEAL_MS = 12_000;
 
 type Props = {
   visible: boolean;
@@ -16,6 +19,15 @@ type Props = {
   /** Cycling reassuring status messages while the AI request is in flight. */
   stages?: readonly string[];
   subtitle?: string;
+  /**
+   * Optional escape-hatch callback revealed strictly after `cancelRevealDelayMs`
+   * so brief normal generations remain locked against accidental taps/Back while
+   * slow networks never trap the user.
+   */
+  onCancel?: () => void;
+  cancelRevealDelayMs?: number;
+  cancelLabel?: string;
+  cancelHint?: string;
 };
 
 const DEFAULT_STAGES: readonly string[] = [
@@ -27,7 +39,8 @@ const DEFAULT_STAGES: readonly string[] = [
 /**
  * Full-screen native Modal shield that completely locks all touches, gestures,
  * and Android hardware Back while an AI request is actively running, preventing
- * duplicate calls, accidental exits, or state drift.
+ * duplicate calls, accidental exits, or state drift. When `onCancel` is provided,
+ * an explicit recovery button appears gently after `cancelRevealDelayMs`.
  */
 export const AiBlockingOverlay = memo(function AiBlockingOverlay({
   visible,
@@ -35,9 +48,14 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
   title,
   stages = DEFAULT_STAGES,
   subtitle = 'Așteaptă câteva secunde — te ducem direct la rezultat.',
+  onCancel,
+  cancelRevealDelayMs = AI_OVERLAY_CANCEL_REVEAL_MS,
+  cancelLabel = 'Anulează și revino',
+  cancelHint = 'Durează mai mult decât de obicei. Dacă serverul a procesat deja cererea, acțiunea AI poate rămâne consumată.',
 }: Props) {
   const reducedMotion = useReducedMotion();
   const [stageIndex, setStageIndex] = useState(0);
+  const [cancelReady, setCancelReady] = useState(false);
 
   useEffect(() => {
     if (!visible) {
@@ -50,6 +68,19 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
     }, 2_600);
     return () => clearInterval(timer);
   }, [stages.length, visible]);
+
+  useEffect(() => {
+    if (!visible || !onCancel) {
+      setCancelReady(false);
+      return undefined;
+    }
+    setCancelReady(false);
+    const delay = Math.max(0, Math.floor(cancelRevealDelayMs));
+    const timer = setTimeout(() => {
+      setCancelReady(true);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [cancelRevealDelayMs, onCancel, visible]);
 
   if (!visible) return null;
 
@@ -113,7 +144,34 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
               <PlayfulLoader compact />
             </View>
 
-            <Text style={styles.footerNote}>{subtitle}</Text>
+            {cancelReady && onCancel ? (
+              <View style={styles.cancelWrap}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={cancelLabel}
+                  onPress={() => {
+                    Haptics.selection();
+                    onCancel();
+                  }}
+                  style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]}
+                >
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                    borderWidth={1.1}
+                    borderColor="#DFD3FA"
+                    padTop={6}
+                    padX={10}
+                    padBottom={10}
+                  />
+                  <Text style={styles.cancelBtnText}>{cancelLabel}</Text>
+                </Pressable>
+                <Text style={styles.cancelHint}>{cancelHint}</Text>
+              </View>
+            ) : (
+              <Text style={styles.footerNote}>{subtitle}</Text>
+            )}
           </View>
         </View>
       </View>
@@ -204,4 +262,36 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     zIndex: 2,
   },
+  cancelWrap: {
+    marginTop: 14,
+    width: '100%',
+    alignItems: 'center',
+    gap: 8,
+    zIndex: 2,
+  },
+  cancelBtn: {
+    minHeight: 40,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  cancelBtnText: {
+    fontFamily: fonts.bodyBold,
+    color: colors.violetDeep,
+    fontSize: 13,
+    lineHeight: 16,
+    zIndex: 2,
+  },
+  cancelHint: {
+    fontFamily: fonts.bodyMedium,
+    color: colors.inkMuted,
+    fontSize: 11,
+    lineHeight: 15.5,
+    textAlign: 'center',
+    paddingHorizontal: 6,
+  },
+  pressed: { opacity: 0.78 },
 });

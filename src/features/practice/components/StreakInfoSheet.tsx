@@ -1,14 +1,23 @@
 import { memo, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from '../../../shared/services/haptics';
-import { colors, fonts } from '../../../shared/theme';
+import { colors, fonts, radii } from '../../../shared/theme';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
 import { ComicButton } from '../../../shared/ui/ComicButton';
+import { LiquidProgressBar } from '../../../shared/ui/LiquidProgressBar';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { Text } from '../../../shared/ui/Typography';
-import { getActiveStreakDays, type PracticeState } from '../services/practiceStorage';
-import { buildWeeklyStreakCalendar, getLocalDateKey } from '../utils/practiceEngine';
+import {
+  getActiveStreakDays,
+  isStreakCompletedToday,
+  type PracticeState,
+} from '../services/practiceStorage';
+import {
+  buildWeeklyStreakCalendar,
+  computeStreakMilestoneProgress,
+  getLocalDateKey,
+} from '../utils/practiceEngine';
 
 type Props = {
   visible: boolean;
@@ -30,9 +39,12 @@ export const StreakInfoSheet = memo(function StreakInfoSheet({
 }: Props) {
   const todayKey = getLocalDateKey();
   const activeStreak = getActiveStreakDays(practiceState, todayKey);
-  const doneToday = practiceState.lastPracticeDateKey === todayKey
-    || practiceState.activeDateKeys.includes(todayKey);
+  const doneToday = isStreakCompletedToday(practiceState, todayKey);
   const bestStreak = Math.max(practiceState.bestStreakDays, activeStreak);
+  const milestoneProgress = useMemo(
+    () => computeStreakMilestoneProgress(activeStreak),
+    [activeStreak],
+  );
   const weekDays = useMemo(
     () => buildWeeklyStreakCalendar(
       practiceState.activeDateKeys,
@@ -129,6 +141,68 @@ export const StreakInfoSheet = memo(function StreakInfoSheet({
                   ]}
                 >
                   {day.shortLabel}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.milestoneCard}>
+          <View style={styles.weekHeader}>
+            <Text style={styles.weekKicker}>ETAPE DE CONSTANȚĂ</Text>
+            <Text style={styles.weekCount}>
+              {milestoneProgress.nextMilestone
+                ? `${activeStreak} / ${milestoneProgress.nextMilestone.days} zile`
+                : 'Toate atinse ★'}
+            </Text>
+          </View>
+          <Text style={styles.milestoneHint}>
+            {milestoneProgress.nextMilestone
+              ? `Mai ai ${milestoneProgress.daysRemaining} ${milestoneProgress.daysRemaining === 1 ? 'zi' : 'zile'} până la pragul „${milestoneProgress.nextMilestone.title}”.`
+              : 'Ai depășit toate pragurile — ritm excelent de pregătire!'}
+          </Text>
+          <LiquidProgressBar
+            progress={milestoneProgress.progressRatio}
+            tone={milestoneProgress.nextMilestone ? 'studio' : 'lime'}
+            height={8}
+            active={visible}
+          />
+          <View style={styles.milestoneRow}>
+            {milestoneProgress.milestones.map((tier) => (
+              <View
+                key={tier.days}
+                accessibilityLabel={`${tier.title} (${tier.days} zile): ${tier.unlocked ? 'atins' : tier.isNextTarget ? 'următorul prag' : 'blocat'}`}
+                style={styles.milestoneCol}
+              >
+                <View
+                  style={[
+                    styles.milestoneBadge,
+                    tier.unlocked && styles.milestoneBadgeUnlocked,
+                    tier.isNextTarget && !tier.unlocked && styles.milestoneBadgeTarget,
+                  ]}
+                >
+                  {tier.unlocked ? (
+                    <MiniGlyph name="check" size={12} color={colors.ink} />
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.milestoneDays,
+                      tier.unlocked && styles.milestoneDaysUnlocked,
+                      tier.isNextTarget && !tier.unlocked && styles.milestoneDaysTarget,
+                    ]}
+                  >
+                    {tier.shortLabel}
+                  </Text>
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.milestoneCaption,
+                    tier.unlocked && styles.milestoneCaptionUnlocked,
+                    tier.isNextTarget && !tier.unlocked && styles.milestoneCaptionTarget,
+                  ]}
+                >
+                  {tier.caption}
                 </Text>
               </View>
             ))}
@@ -340,6 +414,77 @@ const styles = StyleSheet.create({
   },
   dayLabelDone: {
     color: colors.ink,
+  },
+
+  milestoneCard: {
+    borderRadius: 20,
+    borderWidth: 1.2,
+    borderColor: '#E4D8FA',
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    gap: 10,
+  },
+  milestoneHint: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 12.2,
+    lineHeight: 17,
+    color: colors.inkSoft,
+  },
+  milestoneRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginTop: 2,
+  },
+  milestoneCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  milestoneBadge: {
+    width: '100%',
+    minHeight: 32,
+    paddingHorizontal: 6,
+    borderRadius: radii.pill,
+    borderWidth: 1.2,
+    borderColor: '#E6DEFA',
+    backgroundColor: '#F8F5FF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  milestoneBadgeUnlocked: {
+    backgroundColor: colors.lime,
+    borderColor: '#98C40E',
+  },
+  milestoneBadgeTarget: {
+    borderWidth: 1.8,
+    borderColor: colors.violet,
+    backgroundColor: colors.violetSoft,
+  },
+  milestoneDays: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11.5,
+    color: colors.inkMuted,
+    includeFontPadding: false,
+  },
+  milestoneDaysUnlocked: {
+    color: colors.ink,
+  },
+  milestoneDaysTarget: {
+    color: colors.violetDeep,
+  },
+  milestoneCaption: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 10,
+    color: colors.inkMuted,
+  },
+  milestoneCaptionUnlocked: {
+    color: colors.ink,
+  },
+  milestoneCaptionTarget: {
+    color: colors.violetDeep,
   },
 
   statsRow: {

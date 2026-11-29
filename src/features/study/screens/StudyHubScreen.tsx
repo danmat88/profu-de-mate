@@ -31,7 +31,7 @@ import { getBestGradeForExam, useExamHistory } from '../../exams/services/examSt
 import { countDraftAnsweredItems, formatExamCountdown } from '../../exams/utils/examDraft';
 import { formatRomanianGrade, getScopeItems, getScopeTitle } from '../../exams/utils/examEngine';
 import { StreakInfoSheet } from '../../practice/components/StreakInfoSheet';
-import { getActiveStreakDays, usePracticeState } from '../../practice/services/practiceStorage';
+import { getActiveStreakDays, isStreakCompletedToday, usePracticeState } from '../../practice/services/practiceStorage';
 import { FormulaCard } from '../components/FormulaCard';
 import { StudyTrackSheet } from '../components/StudyTrackSheet';
 import { FORMULAS_CATALOG } from '../data/formulasCatalog';
@@ -72,6 +72,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
   const examHistory = useExamHistory();
   const examDraft = useExamDraft();
   const streakDays = getActiveStreakDays(practiceState);
+  const streakDoneToday = isStreakCompletedToday(practiceState);
   const wrongCount = practiceState.wrongQuestionIds.length;
 
   const [trackSheetOpen, setTrackSheetOpen] = useState(false);
@@ -311,16 +312,24 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   accessibilityRole="button"
                   accessibilityLabel={
                     streakDays > 0
-                      ? `Seria zilnică: ${streakDays} zile. Apasă pentru detalii`
-                      : 'Seria zilnică. Apasă pentru detalii'
+                      ? `Seria zilnică: ${streakDays} ${streakDays === 1 ? 'zi' : 'zile'}, ${streakDoneToday ? 'obiectivul de azi e bifat' : 'azi încă nebifat'}. Apasă pentru detalii`
+                      : 'Seria zilnică, azi încă nebifat. Apasă pentru detalii'
                   }
                   hitSlop={6}
                   onPress={openStreakSheet}
-                  style={({ pressed }) => [styles.headerStreakPill, pressed && styles.pressed]}
+                  style={({ pressed }) => [
+                    styles.headerStreakPill,
+                    streakDoneToday ? styles.headerStreakPillDone : styles.headerStreakPillTodo,
+                    pressed && styles.pressed,
+                  ]}
                 >
                   <LinearGradient
                     pointerEvents="none"
-                    colors={['rgba(255, 226, 114, 0.34)', 'rgba(216, 255, 62, 0.16)']}
+                    colors={
+                      streakDoneToday
+                        ? ['rgba(216, 255, 62, 0.34)', 'rgba(255, 226, 114, 0.20)']
+                        : ['rgba(255, 255, 255, 0.16)', 'rgba(255, 255, 255, 0.06)']
+                    }
                     start={{ x: 0.5, y: 0 }}
                     end={{ x: 0.5, y: 1 }}
                     style={styles.fill}
@@ -329,9 +338,25 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   <View style={styles.frontLayer}>
                     <AppIcon name="streak" size={16} />
                   </View>
-                  <Text maxFontSizeMultiplier={1.1} style={styles.headerStreakText}>
+                  <Text
+                    maxFontSizeMultiplier={1.1}
+                    style={[
+                      styles.headerStreakText,
+                      !streakDoneToday && styles.headerStreakTextTodo,
+                    ]}
+                  >
                     {streakDays > 0 ? `${streakDays}z` : 'Seria'}
                   </Text>
+                  <View
+                    style={[
+                      styles.headerStreakStateBadge,
+                      streakDoneToday ? styles.headerStreakStateDone : styles.headerStreakStateTodo,
+                    ]}
+                  >
+                    {streakDoneToday ? (
+                      <MiniGlyph name="check" size={9} color={colors.ink} />
+                    ) : null}
+                  </View>
                 </Pressable>
               </View>
 
@@ -1154,13 +1179,41 @@ const styles = StyleSheet.create({
     position: 'relative',
     zIndex: 1,
   },
+  headerStreakPillDone: {
+    backgroundColor: 'rgba(216, 255, 62, 0.18)',
+    borderColor: 'rgba(216, 255, 62, 0.72)',
+  },
+  headerStreakPillTodo: {
+    backgroundColor: 'rgba(18, 10, 48, 0.30)',
+    borderColor: 'rgba(255, 255, 255, 0.30)',
+  },
   headerStreakText: {
     fontFamily: fonts.bodyBold,
-    color: colors.gold,
+    color: colors.lime,
     fontSize: 12,
     lineHeight: 15,
     includeFontPadding: false,
     zIndex: 2,
+  },
+  headerStreakTextTodo: {
+    color: 'rgba(255, 255, 255, 0.94)',
+  },
+  headerStreakStateBadge: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  headerStreakStateDone: {
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    backgroundColor: colors.lime,
+  },
+  headerStreakStateTodo: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#FFB84D',
   },
 
   heroRow: {

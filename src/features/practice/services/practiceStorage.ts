@@ -168,6 +168,10 @@ export function getActiveStreakDays(state: PracticeState, todayKey = getLocalDat
   return isStreakActiveTodayOrYesterday(state.lastPracticeDateKey, todayKey) ? state.streakDays : 0;
 }
 
+export function isStreakCompletedToday(state: PracticeState, todayKey = getLocalDateKey()): boolean {
+  return state.lastPracticeDateKey === todayKey || state.activeDateKeys.includes(todayKey);
+}
+
 export function recordPracticeAnswer(
   questionId: string,
   correct: boolean,

@@ -167,6 +167,53 @@ export function buildWeeklyStreakCalendar(
   });
 }
 
+export type StreakMilestone = {
+  days: number;
+  title: string;
+  shortLabel: string;
+  caption: string;
+};
+
+export const STREAK_MILESTONES: readonly StreakMilestone[] = [
+  { days: 3, title: 'Încălzire', shortLabel: '3z', caption: 'Start' },
+  { days: 7, title: 'O săptămână completă', shortLabel: '7z', caption: '7 zile' },
+  { days: 14, title: 'Ritm de examen', shortLabel: '14z', caption: 'Examen' },
+  { days: 30, title: 'Constanță de top', shortLabel: '30z', caption: 'Top' },
+] as const;
+
+export type StreakMilestoneProgress = {
+  milestones: readonly (StreakMilestone & { unlocked: boolean; isNextTarget: boolean })[];
+  unlockedCount: number;
+  nextMilestone: StreakMilestone | null;
+  daysRemaining: number;
+  progressRatio: number;
+};
+
+export function computeStreakMilestoneProgress(activeStreakDays: number): StreakMilestoneProgress {
+  const safeActive = Number.isFinite(activeStreakDays) && activeStreakDays > 0
+    ? Math.floor(activeStreakDays)
+    : 0;
+  const nextIndex = STREAK_MILESTONES.findIndex((item) => item.days > safeActive);
+  const nextMilestone = nextIndex >= 0 ? STREAK_MILESTONES[nextIndex] : null;
+  const unlockedCount = nextIndex >= 0 ? nextIndex : STREAK_MILESTONES.length;
+  const daysRemaining = nextMilestone ? Math.max(0, nextMilestone.days - safeActive) : 0;
+  const progressRatio = nextMilestone
+    ? Math.min(1, Math.max(0, safeActive / nextMilestone.days))
+    : 1;
+
+  return {
+    milestones: STREAK_MILESTONES.map((item, idx) => ({
+      ...item,
+      unlocked: safeActive >= item.days,
+      isNextTarget: idx === nextIndex,
+    })),
+    unlockedCount,
+    nextMilestone,
+    daysRemaining,
+    progressRatio,
+  };
+}
+
 function parseSimpleNumeric(value: string): number | null {
   const fractionMatch = /^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/.exec(value);
   if (fractionMatch) {

@@ -24,14 +24,25 @@ import { Mascot, type MascotPose } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
-import { MissionCardBackdrop, ROYAL_HERO_GRADIENT, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { MissionCardBackdrop, type MissionCardTone, ROYAL_HERO_GRADIENT, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { SegmentedToggle, type SegmentedOption } from '../../../shared/ui/SegmentedToggle';
 import { SpeechBubble, type SpeechBubbleTone } from '../../../shared/ui/SpeechBubble';
 import { SpotlightAura, type SpotlightAuraTone } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { ComicClockIcon, HomeResetPillNote } from '../../access/components/QuotaResetTimer';
 import type { AllowancePresentation } from '../../access/utils/commercialPresentation';
+import type { ExamSimulationScope } from '../../exams/types';
 import { HomeMotionReadyContext } from '../context/HomeMotionContext';
+
+export type HomePausedExamBanner = {
+  variantId: string;
+  scope: ExamSimulationScope;
+  guideTitle: string;
+  scopeTitle: string;
+  answered: number;
+  total: number;
+  remaining: string;
+};
 
 type Props = {
   mode: FlowMode;
@@ -51,6 +62,7 @@ type Props = {
   studyTrackChosen?: boolean;
   streakDays?: number;
   wrongCount?: number;
+  pausedExam?: HomePausedExamBanner | null;
   showGuide?: boolean;
   embedded?: boolean;
   animateSkyDome?: boolean;
@@ -67,6 +79,7 @@ type Props = {
   onStudy?: () => void;
   onChooseStudyTrack?: () => void;
   onQuickPractice?: () => void;
+  onResumeExam?: () => void;
   onSettings: () => void;
   onAllowance: () => void;
 };
@@ -111,21 +124,27 @@ const SHADOWS = {
   questOutsetQuiz: '0 6px 12px -3px rgba(12, 126, 96, 0.15), 0 2px 5px -1px rgba(12, 126, 96, 0.08)',
   questOutsetSetup: '0 6px 12px -3px rgba(180, 114, 0, 0.16), 0 2px 5px -1px rgba(180, 114, 0, 0.09)',
   questOutsetMistakes: '0 6px 12px -3px rgba(192, 28, 86, 0.15), 0 2px 5px -1px rgba(192, 28, 86, 0.08)',
+  questOutsetExam: '0 6px 12px -3px rgba(82, 24, 210, 0.16), 0 2px 5px -1px rgba(82, 24, 210, 0.09)',
   questInsetQuiz: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -5px 9px rgba(14, 166, 127, 0.18)',
   questInsetSetup: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -5px 9px rgba(212, 144, 0, 0.22)',
   questInsetMistakes: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -5px 9px rgba(214, 34, 92, 0.18)',
+  questInsetExam: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -5px 9px rgba(108, 52, 232, 0.18)',
   questMetaQuiz: '0 2px 5px -1px rgba(12, 126, 96, 0.12), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(14, 166, 127, 0.13)',
   questMetaSetup: '0 2px 5px -1px rgba(180, 118, 0, 0.13), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(212, 144, 0, 0.15)',
   questMetaMistakes: '0 2px 5px -1px rgba(196, 30, 88, 0.12), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(214, 34, 92, 0.13)',
+  questMetaExam: '0 2px 5px -1px rgba(82, 24, 210, 0.13), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(114, 62, 232, 0.14)',
   questInfoQuiz: '0 2px 5px -1px rgba(12, 126, 96, 0.10), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(14, 166, 127, 0.10)',
   questInfoSetup: '0 2px 5px -1px rgba(180, 118, 0, 0.11), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(212, 144, 0, 0.12)',
   questInfoMistakes: '0 2px 5px -1px rgba(196, 30, 88, 0.10), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(214, 34, 92, 0.10)',
+  questInfoExam: '0 2px 5px -1px rgba(82, 24, 210, 0.11), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(114, 62, 232, 0.11)',
   questOrbQuiz: '0 3px 6px -1px rgba(12, 125, 96, 0.15), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(14, 166, 127, 0.14)',
   questOrbSetup: '0 3px 6px -1px rgba(181, 116, 0, 0.16), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(212, 144, 0, 0.16)',
   questOrbMistakes: '0 3px 6px -1px rgba(196, 31, 88, 0.15), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(214, 34, 92, 0.15)',
+  questOrbExam: '0 3px 6px -1px rgba(82, 24, 210, 0.15), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(114, 62, 232, 0.15)',
   questActionQuiz: '0 4px 8px -2px rgba(8, 130, 98, 0.34), 0 1px 3px rgba(6, 102, 77, 0.18)',
   questActionSetup: '0 4px 8px -2px rgba(198, 116, 0, 0.36), 0 1px 3px rgba(154, 84, 0, 0.18)',
   questActionMistakes: '0 4px 8px -2px rgba(192, 20, 74, 0.34), 0 1px 3px rgba(148, 14, 58, 0.18)',
+  questActionExam: '0 4px 8px -2px rgba(74, 18, 198, 0.36), 0 1px 3px rgba(52, 12, 146, 0.20)',
   questActionInset: 'inset 0 2.5px 4px rgba(255, 255, 255, 0.48), inset 0 -4px 7px rgba(0, 0, 0, 0.24)',
 } as const;
 
@@ -229,6 +248,7 @@ export const HomeSurface = memo(function HomeSurface({
   studyTrackChosen = true,
   streakDays = 0,
   wrongCount = 0,
+  pausedExam = null,
   showGuide = false,
   embedded = false,
   animateSkyDome = true,
@@ -245,6 +265,7 @@ export const HomeSurface = memo(function HomeSurface({
   onStudy,
   onChooseStudyTrack,
   onQuickPractice,
+  onResumeExam,
   onSettings,
   onAllowance,
 }: Props) {
@@ -823,12 +844,18 @@ export const HomeSurface = memo(function HomeSurface({
   const savedCountLabel = savedLessonsCount > 0
     ? `${savedLessonsCount} ${savedLessonsCount === 1 ? 'lecție' : 'lecții'}`
     : null;
-  const showTrackSetupBanner = !studyTrackChosen && wrongCount === 0 && !hasPendingAnalysis && Boolean(onChooseStudyTrack || onStudy);
+  const hasPausedExam = Boolean(pausedExam && onResumeExam);
+  const showTrackSetupBanner = !hasPausedExam && !studyTrackChosen && wrongCount === 0 && !hasPendingAnalysis && Boolean(onChooseStudyTrack || onStudy);
+  const questTone: MissionCardTone = hasPausedExam
+    ? 'exam'
+    : showTrackSetupBanner
+      ? 'setup'
+      : wrongCount > 0
+        ? 'mistakes'
+        : 'quiz';
   const trackPillLabel = !studyTrackChosen
     ? 'Alege clasa'
-    : studyTrackLabel
-      ? (streakDays > 0 && !isVeryNarrow ? `${studyTrackLabel} · ${streakDays}z` : studyTrackLabel)
-      : (streakDays > 0 ? `Serie · ${streakDays} ${streakDays === 1 ? 'zi' : 'zile'}` : 'Clasa ta');
+    : (studyTrackLabel || 'Clasa ta');
   const handleTrackPillPress = onChooseStudyTrack ?? onStudy ?? triggerTutorFromHeader;
 
   return (
@@ -1742,9 +1769,9 @@ export const HomeSurface = memo(function HomeSurface({
             </Animated.View>
           </Enter>
 
-          {/* Flagship 2-Row Luminous Quest Showcase Card for Antrenament / Alege clasa / Repetă greșelile */}
+          {/* Flagship 2-Row Luminous Quest Showcase Card for Simulare în pauză / Alege clasa / Repetă greșelile / Antrenament */}
           <View style={styles.questWrap}>
-            {embedded && (onQuickPractice || showTrackSetupBanner) ? (
+            {embedded && (hasPausedExam || onQuickPractice || showTrackSetupBanner) ? (
               <Enter
                 ready={motionReady}
                 delay={isPostOnboarding ? 220 : 520}
@@ -1756,27 +1783,37 @@ export const HomeSurface = memo(function HomeSurface({
                 <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={
-                    showTrackSetupBanner
-                      ? 'Alege nivelul de studiu pentru a personaliza aplicația'
-                      : wrongCount > 0
-                        ? (wrongCount === 1 ? 'Reia exercițiul greșit' : `Reia cele ${wrongCount} exerciții greșite`)
-                        : 'Începe un antrenament fulger de 5 minute'
+                    hasPausedExam && pausedExam
+                      ? `Continuă simularea în pauză ${pausedExam.guideTitle}, ${pausedExam.answered} din ${pausedExam.total} itemi`
+                      : showTrackSetupBanner
+                        ? 'Alege nivelul de studiu pentru a personaliza aplicația'
+                        : wrongCount > 0
+                          ? (wrongCount === 1 ? 'Reia exercițiul greșit' : `Reia cele ${wrongCount} exerciții greșite`)
+                          : 'Începe un antrenament fulger de 5 minute'
                   }
                   accessibilityState={{ disabled: galleryBusy }}
                   disabled={galleryBusy}
                   dimWhenDisabled={false}
                   pressedScale={0.975}
                   haptic="medium"
-                  onPress={showTrackSetupBanner ? (onChooseStudyTrack ?? onStudy) : onQuickPractice}
+                  onPress={
+                    hasPausedExam
+                      ? onResumeExam
+                      : showTrackSetupBanner
+                        ? (onChooseStudyTrack ?? onStudy)
+                        : onQuickPractice
+                  }
                   backdrop={(
                     <CachedOutsetShadow
                       borderRadius={compact ? 19 : 26}
                       shadow={
-                        showTrackSetupBanner
-                          ? SHADOWS.questOutsetSetup
-                          : wrongCount > 0
-                            ? SHADOWS.questOutsetMistakes
-                            : SHADOWS.questOutsetQuiz
+                        questTone === 'exam'
+                          ? SHADOWS.questOutsetExam
+                          : questTone === 'setup'
+                            ? SHADOWS.questOutsetSetup
+                            : questTone === 'mistakes'
+                              ? SHADOWS.questOutsetMistakes
+                              : SHADOWS.questOutsetQuiz
                       }
                       padTop={16}
                       padX={20}
@@ -1786,23 +1823,25 @@ export const HomeSurface = memo(function HomeSurface({
                   style={styles.questShadow}
                   contentStyle={[
                     styles.questCard,
-                    showTrackSetupBanner
-                      ? styles.questCardSetup
-                      : wrongCount > 0 && styles.questCardMistakes,
+                    questTone === 'exam'
+                      ? styles.questCardExam
+                      : questTone === 'setup'
+                        ? styles.questCardSetup
+                        : questTone === 'mistakes' && styles.questCardMistakes,
                     compact && styles.questCardCompact,
                   ]}
                 >
-                  <MissionCardBackdrop
-                    tone={showTrackSetupBanner ? 'setup' : wrongCount > 0 ? 'mistakes' : 'quiz'}
-                  />
+                  <MissionCardBackdrop tone={questTone} />
                   <CachedInsetRelief
                     borderRadius={compact ? 18 : 25}
                     shadow={
-                      showTrackSetupBanner
-                        ? SHADOWS.questInsetSetup
-                        : wrongCount > 0
-                          ? SHADOWS.questInsetMistakes
-                          : SHADOWS.questInsetQuiz
+                      questTone === 'exam'
+                        ? SHADOWS.questInsetExam
+                        : questTone === 'setup'
+                          ? SHADOWS.questInsetSetup
+                          : questTone === 'mistakes'
+                            ? SHADOWS.questInsetMistakes
+                            : SHADOWS.questInsetQuiz
                     }
                     zIndex={1}
                   />
@@ -1812,8 +1851,24 @@ export const HomeSurface = memo(function HomeSurface({
                       <View style={styles.questMetaPill}>
                         <CachedSurface
                           borderRadius={radii.pill}
-                          backgroundColor={showTrackSetupBanner ? '#FFF5DA' : wrongCount > 0 ? '#FFEBF0' : '#E8FAF4'}
-                          shadow={showTrackSetupBanner ? SHADOWS.questMetaSetup : wrongCount > 0 ? SHADOWS.questMetaMistakes : SHADOWS.questMetaQuiz}
+                          backgroundColor={
+                            questTone === 'exam'
+                              ? '#EFE8FF'
+                              : questTone === 'setup'
+                                ? '#FFF5DA'
+                                : questTone === 'mistakes'
+                                  ? '#FFEBF0'
+                                  : '#E8FAF4'
+                          }
+                          shadow={
+                            questTone === 'exam'
+                              ? SHADOWS.questMetaExam
+                              : questTone === 'setup'
+                                ? SHADOWS.questMetaSetup
+                                : questTone === 'mistakes'
+                                  ? SHADOWS.questMetaMistakes
+                                  : SHADOWS.questMetaQuiz
+                          }
                           padTop={9}
                           padX={11}
                           padBottom={14}
@@ -1822,30 +1877,36 @@ export const HomeSurface = memo(function HomeSurface({
                           accessible={false}
                           style={[
                             styles.questMetaSpark,
-                            showTrackSetupBanner
-                              ? styles.questMetaSparkSetup
-                              : wrongCount > 0 && styles.questMetaSparkMistakes,
+                            questTone === 'exam'
+                              ? styles.questMetaSparkExam
+                              : questTone === 'setup'
+                                ? styles.questMetaSparkSetup
+                                : questTone === 'mistakes' && styles.questMetaSparkMistakes,
                           ]}
                         >
-                          ✦
+                          {questTone === 'exam' ? '⏸' : '✦'}
                         </Text>
                         <Text
                           maxFontSizeMultiplier={1.08}
                           numberOfLines={1}
                           style={[
                             styles.questMetaLabel,
-                            showTrackSetupBanner
-                              ? styles.questMetaLabelSetup
-                              : wrongCount > 0 && styles.questMetaLabelMistakes,
+                            questTone === 'exam'
+                              ? styles.questMetaLabelExam
+                              : questTone === 'setup'
+                                ? styles.questMetaLabelSetup
+                                : questTone === 'mistakes' && styles.questMetaLabelMistakes,
                           ]}
                         >
-                          {showTrackSetupBanner
-                            ? 'PERSONALIZARE'
-                            : wrongCount > 0
-                              ? 'RECAPITULARE'
-                              : streakDays > 0
-                                ? `SERIE · ${streakDays} ${streakDays === 1 ? 'ZI' : 'ZILE'}`
-                                : 'ANTRENAMENT ZILNIC'}
+                          {questTone === 'exam'
+                            ? 'SIMULARE ÎN PAUZĂ'
+                            : questTone === 'setup'
+                              ? 'PERSONALIZARE'
+                              : questTone === 'mistakes'
+                                ? 'RECAPITULARE'
+                                : streakDays > 0
+                                  ? `SERIE · ${streakDays} ${streakDays === 1 ? 'ZI' : 'ZILE'}`
+                                  : 'ANTRENAMENT ZILNIC'}
                         </Text>
                       </View>
 
@@ -1853,7 +1914,15 @@ export const HomeSurface = memo(function HomeSurface({
                         <CachedSurface
                           borderRadius={radii.pill}
                           backgroundColor="#FFFFFF"
-                          shadow={showTrackSetupBanner ? SHADOWS.questInfoSetup : wrongCount > 0 ? SHADOWS.questInfoMistakes : SHADOWS.questInfoQuiz}
+                          shadow={
+                            questTone === 'exam'
+                              ? SHADOWS.questInfoExam
+                              : questTone === 'setup'
+                                ? SHADOWS.questInfoSetup
+                                : questTone === 'mistakes'
+                                  ? SHADOWS.questInfoMistakes
+                                  : SHADOWS.questInfoQuiz
+                          }
                           padTop={9}
                           padX={11}
                           padBottom={14}
@@ -1863,16 +1932,20 @@ export const HomeSurface = memo(function HomeSurface({
                           numberOfLines={1}
                           style={[
                             styles.questInfoText,
-                            showTrackSetupBanner
-                              ? styles.questInfoTextSetup
-                              : wrongCount > 0 && styles.questInfoTextMistakes,
+                            questTone === 'exam'
+                              ? styles.questInfoTextExam
+                              : questTone === 'setup'
+                                ? styles.questInfoTextSetup
+                                : questTone === 'mistakes' && styles.questInfoTextMistakes,
                           ]}
                         >
-                          {showTrackSetupBanner
-                            ? 'V–XII · EN · BAC'
-                            : wrongCount > 0
-                              ? `${wrongCount} ${wrongCount === 1 ? 'greșeală' : 'greșeli'}`
-                              : '5 întrebări · offline'}
+                          {questTone === 'exam' && pausedExam
+                            ? `${pausedExam.answered}/${pausedExam.total} · ⏱ ${pausedExam.remaining}`
+                            : questTone === 'setup'
+                              ? 'V–XII · EN · BAC'
+                              : questTone === 'mistakes'
+                                ? `${wrongCount} ${wrongCount === 1 ? 'greșeală' : 'greșeli'}`
+                                : '5 întrebări · offline'}
                         </Text>
                       </View>
                     </View>
@@ -1883,13 +1956,32 @@ export const HomeSurface = memo(function HomeSurface({
                       <CachedSurface
                         borderRadius={compact ? 12 : 16}
                         backgroundColor="#FFFFFF"
-                        shadow={showTrackSetupBanner ? SHADOWS.questOrbSetup : wrongCount > 0 ? SHADOWS.questOrbMistakes : SHADOWS.questOrbQuiz}
+                        shadow={
+                          questTone === 'exam'
+                            ? SHADOWS.questOrbExam
+                            : questTone === 'setup'
+                              ? SHADOWS.questOrbSetup
+                              : questTone === 'mistakes'
+                                ? SHADOWS.questOrbMistakes
+                                : SHADOWS.questOrbQuiz
+                        }
                         padTop={9}
                         padX={11}
                         padBottom={15}
                       />
                       <View style={styles.frontLayer}>
-                        <AppIcon name={showTrackSetupBanner ? 'class' : wrongCount > 0 ? 'retake' : 'streak'} size={compact ? 23 : 30} />
+                        <AppIcon
+                          name={
+                            questTone === 'exam'
+                              ? 'trophy'
+                              : questTone === 'setup'
+                                ? 'class'
+                                : questTone === 'mistakes'
+                                  ? 'retake'
+                                  : 'streak'
+                          }
+                          size={compact ? 23 : 30}
+                        />
                       </View>
                     </View>
                     <View style={styles.questCopy}>
@@ -1900,27 +1992,33 @@ export const HomeSurface = memo(function HomeSurface({
                         minimumFontScale={0.82}
                         style={[
                           styles.questTitle,
-                          showTrackSetupBanner
-                            ? styles.questTitleSetup
-                            : wrongCount > 0 && styles.questTitleMistakes,
+                          questTone === 'exam'
+                            ? styles.questTitleExam
+                            : questTone === 'setup'
+                              ? styles.questTitleSetup
+                              : questTone === 'mistakes' && styles.questTitleMistakes,
                           compact && styles.questTitleCompact,
                         ]}
                       >
-                        {showTrackSetupBanner
-                          ? 'Alege clasa ta'
-                          : wrongCount > 0
-                            ? 'Repetă greșelile'
-                            : 'Antrenament fulger'}
+                        {questTone === 'exam'
+                          ? 'Continuă simularea'
+                          : questTone === 'setup'
+                            ? 'Alege clasa ta'
+                            : questTone === 'mistakes'
+                              ? 'Repetă greșelile'
+                              : 'Antrenament fulger'}
                       </Text>
                       {!compact ? (
                         <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.questNote}>
-                          {showTrackSetupBanner
-                            ? 'Formule, teste și simulări pe nivelul tău'
-                            : wrongCount > 0
-                              ? 'Reia rapid exercițiile greșite'
-                              : studyTrackLabel
-                                ? `Ritm zilnic · ${studyTrackLabel}`
-                                : 'Grilă și răspuns scurt, cu explicații'}
+                          {questTone === 'exam' && pausedExam
+                            ? `${pausedExam.guideTitle} · ${pausedExam.scopeTitle}`
+                            : questTone === 'setup'
+                              ? 'Formule, teste și simulări pe nivelul tău'
+                              : questTone === 'mistakes'
+                                ? 'Reia rapid exercițiile greșite'
+                                : studyTrackLabel
+                                  ? `Ritm zilnic · ${studyTrackLabel}`
+                                  : 'Grilă și răspuns scurt, cu explicații'}
                         </Text>
                       ) : null}
                     </View>
@@ -1928,11 +2026,13 @@ export const HomeSurface = memo(function HomeSurface({
                       <CachedOutsetShadow
                         borderRadius={radii.pill}
                         shadow={
-                          showTrackSetupBanner
-                            ? SHADOWS.questActionSetup
-                            : wrongCount > 0
-                              ? SHADOWS.questActionMistakes
-                              : SHADOWS.questActionQuiz
+                          questTone === 'exam'
+                            ? SHADOWS.questActionExam
+                            : questTone === 'setup'
+                              ? SHADOWS.questActionSetup
+                              : questTone === 'mistakes'
+                                ? SHADOWS.questActionMistakes
+                                : SHADOWS.questActionQuiz
                         }
                         padTop={11}
                         padX={14}
@@ -1941,22 +2041,26 @@ export const HomeSurface = memo(function HomeSurface({
                       <View
                         style={[
                           styles.questActionPill,
-                          showTrackSetupBanner
-                            ? styles.questActionPillSetup
-                            : wrongCount > 0
-                              ? styles.questActionPillMistakes
-                              : styles.questActionPillQuiz,
+                          questTone === 'exam'
+                            ? styles.questActionPillExam
+                            : questTone === 'setup'
+                              ? styles.questActionPillSetup
+                              : questTone === 'mistakes'
+                                ? styles.questActionPillMistakes
+                                : styles.questActionPillQuiz,
                           compact && styles.questActionPillCompact,
                         ]}
                       >
                         <LinearGradient
                           pointerEvents="none"
                           colors={
-                            showTrackSetupBanner
-                              ? ['#FFB42E', '#EB8A00', '#D46E00']
-                              : wrongCount > 0
-                                ? ['#FF5280', '#DF215A', '#BF1449']
-                                : ['#16C898', '#0CA37B', '#078262']
+                            questTone === 'exam'
+                              ? ['#8B46FF', '#6722EE', '#4710B8']
+                              : questTone === 'setup'
+                                ? ['#FFB42E', '#EB8A00', '#D46E00']
+                                : questTone === 'mistakes'
+                                  ? ['#FF5280', '#DF215A', '#BF1449']
+                                  : ['#16C898', '#0CA37B', '#078262']
                           }
                           start={{ x: 0.1, y: 0 }}
                           end={{ x: 0.9, y: 1 }}
@@ -1968,7 +2072,13 @@ export const HomeSurface = memo(function HomeSurface({
                           numberOfLines={1}
                           style={styles.questActionText}
                         >
-                          {showTrackSetupBanner ? 'Alege' : wrongCount > 0 ? 'Reia' : 'Începe'}
+                          {questTone === 'exam'
+                            ? 'Continuă'
+                            : questTone === 'setup'
+                              ? 'Alege'
+                              : questTone === 'mistakes'
+                                ? 'Reia'
+                                : 'Începe'}
                         </Text>
                         <View style={styles.frontLayer}>
                           <MiniGlyph name="next" size={compact ? 11 : 12} color={colors.paper} />
@@ -2824,6 +2934,9 @@ const styles = StyleSheet.create({
   questCardMistakes: {
     borderColor: 'rgba(255, 245, 248, 0.95)',
   },
+  questCardExam: {
+    borderColor: 'rgba(244, 236, 255, 0.96)',
+  },
   questCardCompact: {
     minHeight: 56,
     borderRadius: 19,
@@ -2858,6 +2971,7 @@ const styles = StyleSheet.create({
   },
   questMetaSparkSetup: { color: '#C67B00' },
   questMetaSparkMistakes: { color: '#D4225A' },
+  questMetaSparkExam: { color: colors.violet },
   questMetaLabel: {
     fontFamily: fonts.bodyBold,
     color: '#0A7B5D',
@@ -2869,6 +2983,7 @@ const styles = StyleSheet.create({
   },
   questMetaLabelSetup: { color: '#9E6100' },
   questMetaLabelMistakes: { color: '#B81B4D' },
+  questMetaLabelExam: { color: colors.violetDeep },
   questInfoPill: {
     paddingHorizontal: 9,
     paddingVertical: 3.5,
@@ -2885,6 +3000,7 @@ const styles = StyleSheet.create({
   },
   questInfoTextSetup: { color: '#7D4E00' },
   questInfoTextMistakes: { color: '#9E1843' },
+  questInfoTextExam: { color: colors.violetDeep },
   questMainRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2911,6 +3027,7 @@ const styles = StyleSheet.create({
   },
   questTitleSetup: { color: '#583400' },
   questTitleMistakes: { color: '#7A1138' },
+  questTitleExam: { color: '#2B0D6E' },
   questTitleCompact: { fontSize: 15, lineHeight: 18 },
   questNote: {
     marginTop: 1.5,
@@ -2945,6 +3062,9 @@ const styles = StyleSheet.create({
   },
   questActionPillMistakes: {
     backgroundColor: '#DF215A',
+  },
+  questActionPillExam: {
+    backgroundColor: '#6722EE',
   },
   questActionPillCompact: {
     height: 30,

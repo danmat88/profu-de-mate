@@ -7,6 +7,12 @@ import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { useCommercial } from '../../features/access/context/CommercialContext';
 import { WelcomeOnboardingScreen } from '../../features/account/screens/WelcomeOnboardingScreen';
 import { getPreparedPendingAnalysis } from '../../features/analysis/services/pendingAnalysis';
+import { getExamGuide } from '../../features/exams/data/examGuidesCatalog';
+import { getExamSimulationById } from '../../features/exams/data/examSimulationsCatalog';
+import { useExamDraft } from '../../features/exams/services/examDraftStorage';
+import { countDraftAnsweredItems, formatExamCountdown } from '../../features/exams/utils/examDraft';
+import { getScopeItems, getScopeTitle } from '../../features/exams/utils/examEngine';
+import type { HomePausedExamBanner } from '../../features/home/components/HomeSurface';
 import { HomeMotionReadyContext } from '../../features/home/context/HomeMotionContext';
 import { HomeScreen } from '../../features/home/screens/HomeScreen';
 import { NotebookScreen } from '../../features/lessons/screens/NotebookScreen';
@@ -50,6 +56,7 @@ const MemoHomePane = memo(function MemoHomePane({
   studyTrackChosen,
   streakDays,
   wrongCount,
+  pausedExam,
   captureActionRef,
   onOpenStudy,
   onChooseStudyTrack,
@@ -63,6 +70,7 @@ const MemoHomePane = memo(function MemoHomePane({
   studyTrackChosen: boolean;
   streakDays: number;
   wrongCount: number;
+  pausedExam: HomePausedExamBanner | null;
   captureActionRef: MutableRefObject<(() => void) | null>;
   onOpenStudy: () => void;
   onChooseStudyTrack: () => void;
@@ -79,6 +87,7 @@ const MemoHomePane = memo(function MemoHomePane({
       studyTrackChosen={studyTrackChosen}
       streakDays={streakDays}
       wrongCount={wrongCount}
+      pausedExam={pausedExam}
       captureActionRef={captureActionRef}
       onOpenStudy={onOpenStudy}
       onChooseStudyTrack={onChooseStudyTrack}
@@ -117,6 +126,7 @@ export function StudioScreen() {
   const { authSessionKey, access, refresh: refreshAccess } = useCommercial();
   const profile = useStudyProfile();
   const practiceState = usePracticeState();
+  const examDraft = useExamDraft();
 
   const [activeTab, setActiveTab] = useState<StudioTabId>('solve');
   const [settledTab, setSettledTab] = useState<StudioTabId>('solve');
@@ -348,13 +358,30 @@ export function StudioScreen() {
     [railPosition, stageWidth],
   );
 
+  const pausedExam = useMemo<HomePausedExamBanner | null>(() => {
+    if (!examDraft) return null;
+    const draftVariant = getExamSimulationById(examDraft.variantId);
+    if (!draftVariant) return null;
+    const draftGuide = getExamGuide(examDraft.examId);
+    const draftItems = getScopeItems(draftVariant, examDraft.scope);
+    return {
+      variantId: examDraft.variantId,
+      scope: examDraft.scope,
+      guideTitle: draftGuide.shortTitle,
+      scopeTitle: getScopeTitle(examDraft.scope),
+      answered: countDraftAnsweredItems(examDraft, draftItems),
+      total: draftItems.length,
+      remaining: formatExamCountdown(examDraft.secondsLeft),
+    };
+  }, [examDraft]);
+
   const notebookBadgeCount = savedLessonsCount
     + profile.favoriteFormulaIds.length
     + practiceState.wrongQuestionIds.length;
   const streakDays = getActiveStreakDays(practiceState);
   const wrongCount = practiceState.wrongQuestionIds.length;
   const trackShortLabel = getStudyTrackMeta(profile.track).shortLabel;
-  const hasStudyAlerts = wrongCount > 0;
+  const hasStudyAlerts = wrongCount > 0 || Boolean(pausedExam);
 
   if (!ageConsentConfirmed) {
     return (
@@ -373,8 +400,8 @@ export function StudioScreen() {
     <HomeMotionReadyContext.Provider value={effectiveHomeMotionReady}>
     <View style={styles.root}>
       <ComicBackdrop />
-      {statusBarReady && screenFocused ? (
-        <StatusBar style={activeTab === 'solve' && !access ? 'dark' : 'light'} />
+      {statusBarReady && screenFocused && activeTab === 'solve' && !access ? (
+        <StatusBar style="dark" />
       ) : null}
       <View style={styles.contentStage}>
         <Animated.View
@@ -396,6 +423,7 @@ export function StudioScreen() {
               studyTrackChosen={profile.hasChosenTrack}
               streakDays={streakDays}
               wrongCount={wrongCount}
+              pausedExam={pausedExam}
               captureActionRef={captureActionRef}
               onOpenStudy={openStudyTab}
               onChooseStudyTrack={openHomeTrackPicker}

@@ -112,7 +112,7 @@ function SystemBarChrome({
   return (
     <>
       <NavigationBar hidden style={dark ? 'dark' : 'light'} />
-      <StatusBar style={dark ? 'light' : 'dark'} />
+      <StatusBar style="light" />
     </>
   );
 }

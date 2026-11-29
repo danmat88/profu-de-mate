@@ -34,7 +34,7 @@ import { getStudyTrackMeta, type StudyTrackId } from '../../study/types';
 import { AiPracticeSheet } from '../components/AiPracticeSheet';
 import { StreakInfoSheet } from '../components/StreakInfoSheet';
 import { PRACTICE_BANK } from '../data/practiceBank';
-import { getActiveStreakDays, usePracticeState } from '../services/practiceStorage';
+import { getActiveStreakDays, isStreakCompletedToday, usePracticeState } from '../services/practiceStorage';
 import { computeCategoryStats } from '../utils/practiceEngine';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PracticeHub'>;
@@ -62,6 +62,7 @@ export function PracticeHubScreen({ navigation }: Props) {
 
   const trackMeta = getStudyTrackMeta(studyProfile.track);
   const streakDays = getActiveStreakDays(practiceState);
+  const streakDoneToday = isStreakCompletedToday(practiceState);
 
   const categoryStats = useMemo(
     () => computeCategoryStats(
@@ -225,16 +226,20 @@ export function PracticeHubScreen({ navigation }: Props) {
               <View style={styles.canopyPillsRow}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Vezi detalii despre seria ta zilnică"
+                  accessibilityLabel={
+                    streakDays > 0
+                      ? `Seria ta zilnică: ${streakDays} ${streakDays === 1 ? 'zi' : 'zile'}, ${streakDoneToday ? 'obiectivul de azi e bifat' : 'azi încă nebifat'}. Apasă pentru detalii`
+                      : 'Seria de azi încă nebifată. Apasă pentru detalii'
+                  }
                   hitSlop={6}
                   onPress={openStreakSheet}
                   style={({ pressed }) => [styles.streakPill, pressed && styles.pressed]}
                 >
                   <CachedSurface
                     borderRadius={radii.pill}
-                    backgroundColor="rgba(18, 10, 48, 0.32)"
+                    backgroundColor={streakDoneToday ? 'rgba(216, 255, 62, 0.16)' : 'rgba(18, 10, 48, 0.34)'}
                     borderWidth={1}
-                    borderColor="rgba(216, 255, 62, 0.44)"
+                    borderColor={streakDoneToday ? 'rgba(216, 255, 62, 0.68)' : 'rgba(255, 212, 71, 0.44)'}
                     shadow={LIQUID_SHADOWS.canopyGlassOutset}
                     padTop={5}
                     padX={7}
@@ -243,10 +248,13 @@ export function PracticeHubScreen({ navigation }: Props) {
                   <View style={styles.frontLayer}>
                     <AppIcon name="streak" size={15} />
                   </View>
-                  <Text maxFontSizeMultiplier={1.1} style={styles.streakText}>
+                  <Text
+                    maxFontSizeMultiplier={1.1}
+                    style={[styles.streakText, !streakDoneToday && styles.streakTextTodo]}
+                  >
                     {streakDays > 0
-                      ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} la rând`
-                      : 'Seria de azi'} ›
+                      ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} · ${streakDoneToday ? 'azi ✓' : 'fă 1 azi'}`
+                      : 'Începe seria azi'} ›
                   </Text>
                 </Pressable>
                 {accuracyPercent !== null ? (
@@ -798,6 +806,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     includeFontPadding: false,
     zIndex: 2,
+  },
+  streakTextTodo: {
+    color: colors.gold,
   },
   accuracyPill: {
     paddingHorizontal: 10,

@@ -403,3 +403,44 @@ test('Home pending analysis keeps balanced lower tiles, distinguishes photo vs w
   const writtenBubble = find(writtenPending, node => node.type === 'SpeechBubble');
   assert.equal(writtenBubble.props.body, 'Exercițiul scris și progresul sunt păstrate.');
 });
+
+test('Home surfaces paused exam simulation above practice/mistakes and keeps header track pill untruncated', () => {
+  let resumed = 0;
+  let practiced = 0;
+  const fixture = statefulSurfaceFixture();
+  const tree = fixture.render({
+    embedded: true,
+    studyTrackChosen: true,
+    studyTrackLabel: 'BAC · M1',
+    streakDays: 5,
+    wrongCount: 3,
+    pausedExam: {
+      variantId: 'bac-m1-v1',
+      scope: 'full',
+      guideTitle: 'BAC M1',
+      scopeTitle: 'Simulare completă',
+      answered: 4,
+      total: 18,
+      remaining: '1:42:00',
+    },
+    onQuickPractice: () => { practiced += 1; },
+    onResumeExam: () => { resumed += 1; },
+  });
+
+  // Header track pill stays clean without appending "· 5z" so "BAC · M1" never truncates.
+  const trackText = find(tree, node => node.type === 'Text' && node.props?.children === 'BAC · M1');
+  assert.ok(trackText, 'header track pill must show clean BAC · M1 label without streak suffix');
+
+  // Bottom quest card prioritizes paused exam simulation over wrongCount / Antrenament.
+  const resumeBtn = find(
+    tree,
+    node => node.props?.accessibilityLabel === 'Continuă simularea în pauză BAC M1, 4 din 18 itemi',
+  );
+  assert.ok(resumeBtn, 'paused exam must render in Home bottom quest card');
+  resumeBtn.props.onPress();
+  assert.equal(resumed, 1);
+  assert.equal(practiced, 0);
+
+  const infoPill = find(tree, node => node.type === 'Text' && node.props?.children === '4/18 · ⏱ 1:42:00');
+  assert.ok(infoPill, 'paused exam card shows answered count and remaining timer');
+});
