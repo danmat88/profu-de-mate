@@ -30,7 +30,8 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#171337",
+        "backgroundColor": "#EFE6FF",
+        "backgroundImage": "./assets/brand/adaptive-background-v2.png",
         "foregroundImage": "./assets/brand/adaptive-foreground-v2.png",
         "monochromeImage": "./assets/brand/adaptive-monochrome-v2.png"
       },

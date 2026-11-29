@@ -268,6 +268,7 @@ export const HomeSurface = memo(function HomeSurface({
   const previousMode = useRef(mode);
   const skyDomePlayed = useRef(reducedMotion || !animateSkyDome);
   const useFullSplashCurtain = splashCurtain && !reducedMotion && !animateSkyDome;
+  const isPostOnboarding = animateSkyDome && !useFullSplashCurtain;
   const [curtainSettled, setCurtainSettled] = useState(!useFullSplashCurtain);
   const splashCurtainPlayed = useRef(!useFullSplashCurtain);
   const initialRevealSettled = useRef(false);
@@ -344,7 +345,7 @@ export const HomeSurface = memo(function HomeSurface({
     const frame = requestAnimationFrame(() => {
       anim = Animated.timing(skyDomeEnter, {
         toValue: 1,
-        duration: 580,
+        duration: isPostOnboarding ? 420 : 580,
         easing: SILKY_EASE_OUT,
         useNativeDriver: true,
       });
@@ -353,7 +354,7 @@ export const HomeSurface = memo(function HomeSurface({
     const watchdog = setTimeout(() => {
       skyDomeEnter.stopAnimation();
       skyDomeEnter.setValue(1);
-    }, 820);
+    }, isPostOnboarding ? 660 : 820);
 
     return () => {
       cancelAnimationFrame(frame);
@@ -361,7 +362,7 @@ export const HomeSurface = memo(function HomeSurface({
       anim?.stop();
       skyDomeEnter.stopAnimation();
     };
-  }, [animateSkyDome, motionReady, reducedMotion, skyDomeEnter]);
+  }, [animateSkyDome, isPostOnboarding, motionReady, reducedMotion, skyDomeEnter]);
 
   // Retract the single continuous full-screen Royal-Violet curtain smoothly into skyDomeHeight
   // right behind Home's live header & Mascot (zero double curtain, zero horizontal seam).
@@ -416,13 +417,13 @@ export const HomeSurface = memo(function HomeSurface({
       setAmbientReady(false);
       return undefined;
     }
-    const wakeDelay = initialRevealSettled.current ? 180 : 1_540;
+    const wakeDelay = initialRevealSettled.current ? 180 : (isPostOnboarding ? 760 : 1_540);
     const wakeTimer = setTimeout(() => {
       initialRevealSettled.current = true;
       setAmbientReady(true);
     }, wakeDelay);
     return () => clearTimeout(wakeTimer);
-  }, [motionActive]);
+  }, [isPostOnboarding, motionActive]);
 
   // Ambient studio loops execute via pure single-timing native _startNativeLoop(-1)
   // on Android RenderThread with zero JS callbacks, waking smoothly in Wave B after the owl.
@@ -846,10 +847,11 @@ export const HomeSurface = memo(function HomeSurface({
             <View style={[styles.brandRow, isVeryNarrow && styles.brandRowNarrow]}>
               <Enter
                 ready={motionReady}
-                delay={980}
-                duration={100}
-                distance={0}
-                scaleFrom={1}
+                delay={isPostOnboarding ? 30 : 980}
+                duration={isPostOnboarding ? 340 : 100}
+                distance={isPostOnboarding ? -10 : 0}
+                scaleFrom={isPostOnboarding ? 0.88 : 1}
+                preRasterize
               >
                 <PressableScale
                   accessibilityRole="button"
@@ -884,10 +886,11 @@ export const HomeSurface = memo(function HomeSurface({
               </Enter>
               <Enter
                 ready={motionReady}
-                delay={340}
-                duration={500}
+                delay={isPostOnboarding ? 60 : 340}
+                duration={isPostOnboarding ? 360 : 500}
                 distance={-14}
                 scaleFrom={0.9}
+                preRasterize
                 style={styles.trackPillEnter}
               >
                 <PressableScale
@@ -971,10 +974,11 @@ export const HomeSurface = memo(function HomeSurface({
 
             <Enter
               ready={motionReady}
-              delay={420}
-              duration={500}
+              delay={isPostOnboarding ? 90 : 420}
+              duration={isPostOnboarding ? 360 : 500}
               distance={-14}
               scaleFrom={0.9}
+              preRasterize
               style={[styles.allowanceWrap, isVeryNarrow && styles.allowanceWrapNarrow]}
             >
               <PressableScale
@@ -1087,10 +1091,11 @@ export const HomeSurface = memo(function HomeSurface({
 
             <Enter
               ready={motionReady}
-              delay={500}
-              duration={500}
+              delay={isPostOnboarding ? 115 : 500}
+              duration={isPostOnboarding ? 360 : 500}
               distance={-14}
               scaleFrom={0.86}
+              preRasterize
               style={styles.settingsWrap}
             >
               <IconButton
@@ -1115,10 +1120,11 @@ export const HomeSurface = memo(function HomeSurface({
           <View style={[styles.tutorRow, compact && styles.tutorRowCompact]}>
             <Enter
               ready={motionReady}
-              delay={390}
-              duration={540}
+              delay={isPostOnboarding ? 80 : 390}
+              duration={isPostOnboarding ? 380 : 540}
               distance={16}
               scaleFrom={0.95}
+              preRasterize
               style={styles.tutorSpeechEnter}
             >
               <SpeechBubble
@@ -1134,11 +1140,12 @@ export const HomeSurface = memo(function HomeSurface({
             </Enter>
             <Enter
               ready={motionReady}
-              delay={460}
-              duration={600}
+              delay={isPostOnboarding ? 110 : 460}
+              duration={isPostOnboarding ? 420 : 600}
               distance={26}
               scaleFrom={0.74}
               tiltFrom={9}
+              preRasterize
             >
               <View style={[styles.tutorMascotStage, { width: mascotSize + 4, height: mascotSize + 2 }]}>
                 <SpotlightAura size={spotlightSize} tone={auraTone} active={ambientReady} />
@@ -1188,10 +1195,11 @@ export const HomeSurface = memo(function HomeSurface({
 
           <Enter
             ready={motionReady}
-            delay={780}
-            duration={500}
+            delay={isPostOnboarding ? 140 : 780}
+            duration={isPostOnboarding ? 380 : 500}
             distance={16}
             scaleFrom={0.94}
+            preRasterize
             style={styles.modeSwitchEnter}
           >
             <SegmentedToggle
@@ -1207,10 +1215,11 @@ export const HomeSurface = memo(function HomeSurface({
 
           <Enter
             ready={motionReady}
-            delay={640}
-            duration={540}
+            delay={isPostOnboarding ? 170 : 640}
+            duration={isPostOnboarding ? 420 : 540}
             distance={24}
             scaleFrom={0.95}
+            preRasterize
             style={styles.cameraStageEnter}
           >
             <Animated.View
@@ -1738,10 +1747,11 @@ export const HomeSurface = memo(function HomeSurface({
             {embedded && (onQuickPractice || showTrackSetupBanner) ? (
               <Enter
                 ready={motionReady}
-                delay={520}
-                duration={520}
+                delay={isPostOnboarding ? 220 : 520}
+                duration={isPostOnboarding ? 420 : 520}
                 distance={22}
                 scaleFrom={0.955}
+                preRasterize
               >
                 <PressableScale
                   accessibilityRole="button"

@@ -723,30 +723,30 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       Animated.parallel([
         Animated.timing(footerExit, {
           toValue: 1,
-          duration: 260,
+          duration: 210,
           easing: SILKY_EASE_IN_OUT,
           useNativeDriver: true,
         }),
         Animated.timing(bodyExit, {
           toValue: 1,
-          duration: 290,
-          delay: 35,
+          duration: 230,
+          delay: 25,
           easing: SILKY_EASE_IN_OUT,
           useNativeDriver: true,
         }),
         Animated.timing(canopyExit, {
           toValue: 1,
-          duration: 320,
-          delay: 80,
+          duration: 250,
+          delay: 45,
           easing: SILKY_EASE_IN_OUT,
           useNativeDriver: true,
         }),
       ]).start();
-    }, 220);
+    }, 140);
 
     const handoffTimer = setTimeout(() => {
       onConfirm(selectedGroup, selectedTrack);
-    }, 590);
+    }, 450);
 
     exitTimers.current.push(startExitTimer, handoffTimer);
   };

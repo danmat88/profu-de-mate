@@ -126,21 +126,22 @@ export function HomeScreen(props?: HomeScreenProps) {
       const next = getPreparedPendingAnalysis() ?? null;
       return previous?.requestId === next?.requestId && previous?.mode === next?.mode ? previous : next;
     });
-    const warmFrame = requestAnimationFrame(() => {
+    const warmDelayMs = animateSkyDome || splashCurtain ? 880 : 120;
+    const warmTimer = setTimeout(() => {
       if (!active) return;
       try { warmMathDrafts(captureSession()); } catch { /* Ignore when session is not yet ready. */ }
       try { prewarmNotebookPresentations(getCachedFavoriteLessons()); } catch { /* Ignore cache prewarm errors. */ }
-    });
-    void preparePendingAnalysisOnStartup().then((pending) => {
-      if (active) setPendingAnalysis(pending);
-    });
-    void refreshCommercialAccessIfStale();
+      void preparePendingAnalysisOnStartup().then((pending) => {
+        if (active) setPendingAnalysis(pending);
+      });
+      void refreshCommercialAccessIfStale();
+    }, warmDelayMs);
     return () => {
       active = false;
       focused.current = false;
-      cancelAnimationFrame(warmFrame);
+      clearTimeout(warmTimer);
     };
-  }, [refreshCommercialAccessIfStale]));
+  }, [animateSkyDome, refreshCommercialAccessIfStale, splashCurtain]));
 
   const activeMode = pendingAnalysis?.mode ?? mode;
 

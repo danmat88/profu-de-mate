@@ -146,9 +146,9 @@ export function StudioScreen() {
   const activeTabRef = useRef<StudioTabId>('solve');
   const effectiveHomeMotionReady = motionReady && postOnboardingReveal;
 
-  // After completing first-launch onboarding, mount Home pre-rasterized for two
-  // frames on the shared warm cream canvas, then unleash Home's full entrance
-  // choreography (sky canopy unfurl, hero cascade, and Split-Island dock rise).
+  // After completing first-launch onboarding, mount Home pre-rasterized for three
+  // VSync frames on the shared warm cream canvas so Android HWUI bakes all 3D
+  // shadow textures before Home's entrance choreography launches on RenderThread.
   useEffect(() => {
     if (!ageConsentConfirmed || postOnboardingReveal) return undefined;
     if (reducedMotion) {
@@ -156,14 +156,18 @@ export function StudioScreen() {
       return undefined;
     }
     let secondFrame: number | undefined;
+    let thirdFrame: number | undefined;
     const firstFrame = requestAnimationFrame(() => {
       secondFrame = requestAnimationFrame(() => {
-        setPostOnboardingReveal(true);
+        thirdFrame = requestAnimationFrame(() => {
+          setPostOnboardingReveal(true);
+        });
       });
     });
     return () => {
       cancelAnimationFrame(firstFrame);
       if (secondFrame !== undefined) cancelAnimationFrame(secondFrame);
+      if (thirdFrame !== undefined) cancelAnimationFrame(thirdFrame);
     };
   }, [ageConsentConfirmed, postOnboardingReveal, reducedMotion]);
 
@@ -190,9 +194,9 @@ export function StudioScreen() {
       setStatusBarReady(false);
       return undefined;
     }
-    const timer = setTimeout(() => setStatusBarReady(true), 1_380);
+    const timer = setTimeout(() => setStatusBarReady(true), openedFromOnboarding ? 740 : 1_380);
     return () => clearTimeout(timer);
-  }, [effectiveHomeMotionReady, reducedMotion]);
+  }, [effectiveHomeMotionReady, openedFromOnboarding, reducedMotion]);
 
   // Pre-warm offscreen Învață and Caiet tabs quietly after onboarding is done and Home entrance settles.
   useEffect(() => {
@@ -434,6 +438,8 @@ export function StudioScreen() {
           activeTab={activeTab}
           ready={effectiveHomeMotionReady}
           active={screenFocused}
+          enterDelay={openedFromOnboarding ? 140 : 440}
+          enterDuration={openedFromOnboarding ? 400 : 520}
           notebookBadgeCount={notebookBadgeCount}
           studyDot={hasStudyAlerts}
           onSelect={selectTab}

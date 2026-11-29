@@ -66,6 +66,8 @@ type Props = {
   activeTab: StudioTabId;
   ready?: boolean;
   active?: boolean;
+  enterDelay?: number;
+  enterDuration?: number;
   notebookBadgeCount?: number;
   studyDot?: boolean;
   onSelect: (tab: StudioTabId) => void;
@@ -268,6 +270,8 @@ export const StudioTabBar = memo(function StudioTabBar({
   activeTab,
   ready = true,
   active = true,
+  enterDelay = 440,
+  enterDuration = 520,
   notebookBadgeCount = 0,
   studyDot = false,
   onSelect,
@@ -314,8 +318,8 @@ export const StudioTabBar = memo(function StudioTabBar({
     const frameId = requestAnimationFrame(() => {
       anim = Animated.timing(dockEnter, {
         toValue: 1,
-        duration: 520,
-        delay: 440,
+        duration: enterDuration,
+        delay: enterDelay,
         easing: SILKY_EASE_OUT,
         useNativeDriver: true,
       });
@@ -324,7 +328,7 @@ export const StudioTabBar = memo(function StudioTabBar({
     const watchdog = setTimeout(() => {
       dockEnter.stopAnimation();
       dockEnter.setValue(1);
-    }, 1_300);
+    }, enterDelay + enterDuration + 320);
 
     return () => {
       cancelAnimationFrame(frameId);
@@ -332,7 +336,7 @@ export const StudioTabBar = memo(function StudioTabBar({
       anim?.stop();
       dockEnter.stopAnimation();
     };
-  }, [dockEnter, ready, reducedMotion]);
+  }, [dockEnter, enterDelay, enterDuration, ready, reducedMotion]);
 
   // Wake the camera orb ambient halo strictly AFTER cold-start entrance settles.
   useEffect(() => {
@@ -346,7 +350,7 @@ export const StudioTabBar = memo(function StudioTabBar({
 
     let loop: Animated.CompositeAnimation | undefined;
     let fade: Animated.CompositeAnimation | undefined;
-    const wakeDelay = orbInitialWakeDone.current ? 240 : 1_360;
+    const wakeDelay = orbInitialWakeDone.current ? 240 : enterDelay + enterDuration + 360;
     const timer = setTimeout(() => {
       orbInitialWakeDone.current = true;
       loop = createNativeLoop(orbPulse, 3_000);
@@ -367,7 +371,7 @@ export const StudioTabBar = memo(function StudioTabBar({
       orbPulse.stopAnimation();
       orbHaloReveal.stopAnimation();
     };
-  }, [active, orbHaloReveal, orbPulse, ready, reducedMotion]);
+  }, [active, enterDelay, enterDuration, orbHaloReveal, orbPulse, ready, reducedMotion]);
 
   const dockEnterStyle = useMemo(
     () => ({
