@@ -3,7 +3,6 @@ import { getCrashlytics, setCrashlyticsCollectionEnabled } from '@react-native-f
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -206,7 +205,12 @@ export function SettingsScreen({ navigation }: Props) {
     if (!crashlyticsRef.current) crashlyticsRef.current = getCrashlytics(getApp());
     return crashlyticsRef.current;
   };
-  const [diagnostics, setDiagnostics] = useState(() => getCrashlyticsInstance().isCrashlyticsCollectionEnabled);
+  const [diagnostics, setDiagnostics] = useState(false);
+
+  useEffect(() => {
+    if (!transitionSettled) return;
+    setDiagnostics(getCrashlyticsInstance().isCrashlyticsCollectionEnabled);
+  }, [transitionSettled]);
   const studyProfile = useStudyProfile();
   const trackMeta = getStudyTrackMeta(studyProfile.track);
   const [trackSheetVisible, setTrackSheetVisible] = useState(false);
@@ -429,7 +433,6 @@ export function SettingsScreen({ navigation }: Props) {
 
   return (
     <View style={styles.safe}>
-      <StatusBar style="light" />
       <ComicBackdrop />
       <SettingsCanopyHeader
         canopyTopStyle={{ paddingTop: insets.top ?? 0 }}
@@ -651,8 +654,10 @@ export function SettingsScreen({ navigation }: Props) {
             </PorcelainGroup>
           </View>
 
-          <View pointerEvents={accountBusy ? 'none' : 'auto'} style={styles.sectionBlock}>
-            <SettingsSectionTitle tone={colors.peach}>Datele tale</SettingsSectionTitle>
+          {transitionSettled ? (
+            <>
+              <View pointerEvents={accountBusy ? 'none' : 'auto'} style={styles.sectionBlock}>
+                <SettingsSectionTitle tone={colors.peach}>Datele tale</SettingsSectionTitle>
             <PorcelainGroup>
               <View style={[styles.row, styles.rowBorder]}>
                 <View style={[styles.rowIcon, { backgroundColor: colors.violetSoft }]}><AppIcon name="notebook" size={30} /></View>
@@ -721,6 +726,8 @@ export function SettingsScreen({ navigation }: Props) {
           <View style={styles.versionRow}>
             <Text style={styles.version}>{getAppVersionLabel()}</Text>
           </View>
+            </>
+          ) : null}
         </View>
       </ScrollView>
 

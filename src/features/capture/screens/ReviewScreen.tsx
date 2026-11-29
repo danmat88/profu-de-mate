@@ -1,6 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
@@ -11,13 +10,13 @@ import { createAnalysisRequestId } from '../../analysis/services/mathAnalysis';
 import { clearPendingAnalysis, getPreparedPendingAnalysis, savePendingAnalysis } from '../../analysis/services/pendingAnalysis';
 import { assertSessionActive, captureSession } from '../../../shared/services/sessionGuard';
 import { deleteCapturedImageFiles } from '../services/temporaryImages';
-import { colors } from '../../../shared/theme';
-import type { CapturedImage, RootStackParamList } from '../../../shared/types';
+import type { CapturedImage, FlowMode, RootStackParamList } from '../../../shared/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Review'>;
 
 export function ReviewScreen({ navigation, route }: Props) {
   const [currentImage, setCurrentImage] = useState(route.params.image);
+  const [activeMode, setActiveMode] = useState<FlowMode>(route.params.mode);
   const [accessError, setAccessError] = useState<string | null>(null);
   const [preflighting, setPreflighting] = useState(false);
   const continueLocked = useRef(false);
@@ -89,13 +88,13 @@ export function ReviewScreen({ navigation, route }: Props) {
         }
         return editedImage;
       });
-      savePendingAnalysis(route.params.mode, editedImage, requestId, session.userId);
+      savePendingAnalysis(activeMode, editedImage, requestId, session.userId);
       preflightInFlightRef.current = false;
       continueLocked.current = false;
       setPreflighting(false);
       beginAppTransition();
       navigation.navigate('Processing', {
-        mode: route.params.mode,
+        mode: activeMode,
         image: editedImage,
         requestId,
         userId: session.userId,
@@ -126,19 +125,31 @@ export function ReviewScreen({ navigation, route }: Props) {
       setPreflighting(false);
       return false;
     }
-  }, [navigation, route.params.image.uri, route.params.mode]);
+  }, [activeMode, navigation, route.params.image.uri]);
+
+  const retakeOrClose = useCallback(() => {
+    beginAppTransition();
+    const state = navigation.getState();
+    const previousRoute = state.routes[state.index - 1]?.name;
+    if (previousRoute === 'Capture') {
+      navigation.goBack();
+      return;
+    }
+    navigation.replace('Capture', { mode: activeMode });
+  }, [activeMode, navigation]);
 
   return (
     <View style={styles.scene}>
-      <StatusBar style="light" />
       <ImageCropEditor
         image={currentImage}
-        mode={route.params.mode}
+        mode={activeMode}
+        onModeChange={setActiveMode}
         actionError={accessError}
         onCancel={() => {
           beginAppTransition();
           navigation.goBack();
         }}
+        onRetake={retakeOrClose}
         onApply={continueToAnalysis}
       />
     </View>
@@ -146,5 +157,5 @@ export function ReviewScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  scene: { flex: 1, backgroundColor: colors.ink },
+  scene: { flex: 1, backgroundColor: '#12082E' },
 });

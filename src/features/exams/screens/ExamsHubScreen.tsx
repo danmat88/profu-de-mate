@@ -1,14 +1,13 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
-import { useScreenMotionActive } from '../../../shared/hooks/useTransitionSettled';
+import { useScreenMotionActive, useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type {
@@ -65,6 +64,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
   const studyProfile = useStudyProfile();
   const history = useExamHistory();
@@ -172,7 +172,6 @@ export function ExamsHubScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.safe}>
-      <StatusBar style="light" />
       <ComicBackdrop />
 
       {/* Full-bleed curved dynamic jewel canopy tuned to the selected exam */}
@@ -609,10 +608,12 @@ export function ExamsHubScreen({ navigation, route }: Props) {
             </View>
           </PressableScale>
 
-          <View style={styles.subjectsBlock}>
-            <Text style={styles.sectionKicker}>
-              ANTRENAMENT PE UN SINGUR SUBIECT · VARIANTA {activeVariantIndex + 1}
-            </Text>
+          {transitionSettled ? (
+            <>
+              <View style={styles.subjectsBlock}>
+                <Text style={styles.sectionKicker}>
+                  ANTRENAMENT PE UN SINGUR SUBIECT · VARIANTA {activeVariantIndex + 1}
+                </Text>
             <View style={styles.subjectsList}>
               {guide.subjects.map((subject) => {
                 const mins = activeVariant ? getScopeDurationMinutes(activeVariant, subject.id) : subject.recommendedMinutes;
@@ -761,6 +762,8 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                 })}
               </View>
             </View>
+          ) : null}
+            </>
           ) : null}
         </View>
       </ScrollView>

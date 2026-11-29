@@ -35,10 +35,13 @@ export function AnalysisActivity({
   const sweep = useRef(new Animated.Value(0)).current;
   const pulsePhase = useRef(new Animated.Value(0)).current;
   const readyFill = useRef(new Animated.Value(preparing ? 1 : 0)).current;
-  const accent = check ? colors.peach : colors.lime;
   const label = preparing ? 'Pregătesc lecția' : 'Analiză în curs';
   const effectiveWidth = trackWidth > 0 ? trackWidth : 280;
   const barWidth = effectiveWidth * 0.38;
+  const glyphGradient: readonly [string, string, string] = preparing
+    ? (check ? ['#FFE98A', '#FFD04A', '#F4AA1C'] : ['#F2FF82', '#D8FF3E', '#B5EB0A'])
+    : (check ? ['#FF7B62', '#E53574', '#B5175B'] : ['#9B58FF', '#732CF4', '#5218D2']);
+  const glyphIconColor = preparing ? colors.ink : colors.paper;
 
   useEffect(() => {
     if (preparing) {
@@ -148,12 +151,45 @@ export function AnalysisActivity({
       accessibilityLiveRegion="polite"
       style={styles.outer}
     >
-      <CachedOutsetShadow borderRadius={26} shadow={LIQUID_SHADOWS.darkOutset} />
+      <CachedOutsetShadow
+        borderRadius={28}
+        shadow={check ? LIQUID_SHADOWS.roseSoftOutset : LIQUID_SHADOWS.cardOutset}
+        padTop={10}
+        padX={14}
+        padBottom={20}
+      />
       <View style={[styles.card, check && styles.cardCheck]}>
-        <CachedInsetRelief borderRadius={26} shadow={LIQUID_SHADOWS.darkInset} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={check ? ['#FFFFFF', '#FFFCFD', '#FFF3F7'] : ['#FFFFFF', '#FDFBFF', '#F4EEFF']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <CachedInsetRelief
+          borderRadius={27}
+          shadow={check ? LIQUID_SHADOWS.roseSoftInset : LIQUID_SHADOWS.cardInset}
+          zIndex={0}
+        />
         <View style={styles.heading}>
-          <Animated.View style={[styles.glyph, { backgroundColor: accent }, glyphStyle]}>
-            <MiniGlyph name={preparing ? 'check' : 'spark'} size={16} color={colors.ink} />
+          <Animated.View style={[styles.glyph, glyphStyle]}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={glyphGradient}
+              start={{ x: 0.1, y: 0 }}
+              end={{ x: 0.9, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <CachedInsetRelief
+              borderRadius={14}
+              shadow={preparing
+                ? (check ? LIQUID_SHADOWS.goldInset : LIQUID_SHADOWS.limeInset)
+                : LIQUID_SHADOWS.violetInset}
+              zIndex={0}
+            />
+            <View style={styles.frontLayer}>
+              <MiniGlyph name={preparing ? 'check' : 'spark'} size={17} color={glyphIconColor} />
+            </View>
           </Animated.View>
           <View style={styles.headingCopy}>
             <View style={styles.labelRow}>
@@ -169,11 +205,28 @@ export function AnalysisActivity({
                 style={[
                   styles.livePill,
                   check && !preparing && styles.livePillCheck,
-                  preparing && { borderColor: colors.ink, backgroundColor: accent },
+                  preparing && (check ? styles.livePillReadyCheck : styles.livePillReady),
                 ]}
               >
-                <View style={[styles.liveDot, { backgroundColor: preparing ? colors.ink : accent }]} />
-                <Text style={[styles.livePillText, preparing && styles.livePillTextReady]}>
+                <View
+                  style={[
+                    styles.liveDot,
+                    {
+                      backgroundColor: preparing
+                        ? colors.ink
+                        : check
+                          ? colors.berry
+                          : colors.violet,
+                    },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.livePillText,
+                    check && !preparing && styles.livePillTextCheck,
+                    preparing && styles.livePillTextReady,
+                  ]}
+                >
                   {preparing ? 'GATA' : 'LUCREZ'}
                 </Text>
               </View>
@@ -187,13 +240,13 @@ export function AnalysisActivity({
         </View>
         <View
           onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
-          style={styles.track}
+          style={[styles.track, check && styles.trackCheck]}
         >
           <Animated.View style={[styles.sweep, sweepStyle]}>
             <LinearGradient
               colors={check
-                ? ['rgba(255,141,107,0.2)', colors.peach, colors.gold, colors.peach, 'rgba(255,141,107,0.2)']
-                : ['#7C3CFF', '#5C9DFF', '#43D6E6', colors.lime]}
+                ? ['#E53574', '#FF7B62', '#FFD447']
+                : ['#8C4AFF', '#43D6E6', colors.lime]}
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={styles.sweepGradient}
@@ -203,7 +256,7 @@ export function AnalysisActivity({
           </Animated.View>
           <Animated.View style={[styles.readyFill, readyFillStyle]}>
             <LinearGradient
-              colors={check ? [colors.peach, colors.gold] : ['#7C3CFF', '#5C9DFF', '#43D6E6', colors.lime]}
+              colors={check ? ['#FF7B62', '#FFD04A', '#F4AA1C'] : ['#7C3CFF', '#43D6E6', colors.lime]}
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={styles.sweepGradient}
@@ -218,11 +271,32 @@ export function AnalysisActivity({
               key={item}
               style={[
                 styles.phasePill,
+                check && !preparing && styles.phasePillCheck,
                 preparing && (check ? styles.phasePillReadyCheck : styles.phasePillReady),
               ]}
             >
-              <View style={[styles.phaseDot, { backgroundColor: preparing ? colors.ink : accent }]} />
-              <Text numberOfLines={1} style={[styles.phaseText, preparing && styles.phaseTextReady]}>{item}</Text>
+              <View
+                style={[
+                  styles.phaseDot,
+                  {
+                    backgroundColor: preparing
+                      ? (check ? colors.goldDeep : colors.limeDeep)
+                      : check
+                        ? colors.berry
+                        : colors.violet,
+                  },
+                ]}
+              />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.phaseText,
+                  check && !preparing && styles.phaseTextCheck,
+                  preparing && styles.phaseTextReady,
+                ]}
+              >
+                {item}
+              </Text>
             </View>
           ))}
         </View>
@@ -233,27 +307,29 @@ export function AnalysisActivity({
 
 const styles = StyleSheet.create({
   outer: { width: '100%', position: 'relative' },
+  frontLayer: { zIndex: 2 },
   card: {
-    borderRadius: 26,
-    borderWidth: 1.1,
-    borderColor: 'rgba(190, 168, 255, 0.3)',
-    backgroundColor: 'rgba(34, 25, 78, 0.94)',
+    borderRadius: 28,
+    borderWidth: 1.4,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingVertical: 15,
     overflow: 'hidden',
     position: 'relative',
   },
   cardCheck: {
-    borderColor: 'rgba(255, 184, 107, 0.38)',
-    backgroundColor: 'rgba(42, 26, 72, 0.94)',
+    borderColor: '#FFFFFF',
   },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 12, zIndex: 2 },
   glyph: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
   },
   headingCopy: { flex: 1, minWidth: 0 },
   labelRow: {
@@ -269,24 +345,36 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displaySemi,
     fontSize: 16.5,
     lineHeight: 20,
-    color: colors.paper,
+    color: colors.ink,
   },
   livePill: {
     minWidth: 68,
-    height: 21,
+    height: 22,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(201,255,59,0.45)',
-    backgroundColor: 'rgba(20,14,48,0.85)',
+    borderColor: 'rgba(124, 60, 255, 0.20)',
+    backgroundColor: '#F3ECFF',
   },
-  livePillCheck: { borderColor: 'rgba(255,184,107,0.52)' },
+  livePillCheck: {
+    borderColor: 'rgba(214, 61, 115, 0.22)',
+    backgroundColor: '#FFF0F5',
+  },
+  livePillReady: {
+    borderColor: 'rgba(128, 174, 0, 0.36)',
+    backgroundColor: colors.lime,
+  },
+  livePillReadyCheck: {
+    borderColor: 'rgba(196, 134, 0, 0.38)',
+    backgroundColor: colors.gold,
+  },
   liveDot: { width: 6, height: 6, borderRadius: 3 },
-  livePillText: { fontFamily: fonts.bodyBold, fontSize: 9.5, letterSpacing: 0.7, color: '#EAE5F7' },
+  livePillText: { fontFamily: fonts.bodyBold, fontSize: 9.5, letterSpacing: 0.7, color: colors.violetDeep },
+  livePillTextCheck: { color: colors.berryDeep },
   livePillTextReady: { color: colors.ink },
   note: {
     marginTop: 3,
@@ -294,15 +382,22 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 12,
     lineHeight: 16.5,
-    color: '#CFC8EB',
+    color: colors.inkSoft,
   },
   track: {
-    height: 8,
+    height: 9,
     marginTop: 12,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: '#EFE8FF',
+    borderWidth: 1,
+    borderColor: 'rgba(124, 60, 255, 0.10)',
     overflow: 'hidden',
     position: 'relative',
+    zIndex: 2,
+  },
+  trackCheck: {
+    backgroundColor: '#FCEBF1',
+    borderColor: 'rgba(214, 61, 115, 0.12)',
   },
   sweep: {
     width: '38%',
@@ -321,7 +416,7 @@ const styles = StyleSheet.create({
     right: 6,
     height: 2.5,
     borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.55)',
+    backgroundColor: 'rgba(255, 255, 255, 0.58)',
   },
   sweepTip: {
     position: 'absolute',
@@ -330,7 +425,7 @@ const styles = StyleSheet.create({
     bottom: 1,
     width: 7,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.72)',
+    backgroundColor: 'rgba(255, 255, 255, 0.76)',
   },
   readyFill: {
     position: 'absolute',
@@ -347,29 +442,35 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 7,
     marginTop: 11,
+    zIndex: 2,
   },
   phasePill: {
     flex: 1,
     height: 30,
-    borderRadius: 11,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-    backgroundColor: 'rgba(18,13,46,0.68)',
+    borderColor: 'rgba(124, 60, 255, 0.14)',
+    backgroundColor: '#F6F1FF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
     paddingHorizontal: 6,
   },
+  phasePillCheck: {
+    borderColor: 'rgba(214, 61, 115, 0.16)',
+    backgroundColor: '#FFF3F7',
+  },
   phasePillReady: {
-    borderColor: 'rgba(232, 255, 120, 0.72)',
-    backgroundColor: colors.lime,
+    borderColor: 'rgba(130, 174, 0, 0.34)',
+    backgroundColor: colors.limeSoft,
   },
   phasePillReadyCheck: {
-    borderColor: 'rgba(255, 212, 194, 0.72)',
-    backgroundColor: colors.peach,
+    borderColor: 'rgba(198, 134, 0, 0.34)',
+    backgroundColor: colors.goldSoft,
   },
   phaseDot: { width: 5.5, height: 5.5, borderRadius: 3 },
-  phaseText: { fontFamily: fonts.bodyBold, fontSize: 10.5, color: '#D7D0F0' },
+  phaseText: { fontFamily: fonts.bodyBold, fontSize: 10.5, color: colors.violetDeep },
+  phaseTextCheck: { color: colors.berryDeep },
   phaseTextReady: { color: colors.ink },
 });

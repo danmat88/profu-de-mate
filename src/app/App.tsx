@@ -1,4 +1,4 @@
-import { DarkTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { NavigationBar } from 'expo-navigation-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -63,12 +63,12 @@ import type { RootStackParamList } from '../shared/types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const NAVIGATION_THEME = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: colors.canvas, card: colors.canvas, text: colors.ink },
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: colors.canvas, card: colors.canvas, text: colors.ink },
 };
 
 function isDarkSystemBarRoute(routeName: string | undefined): boolean {
-  return routeName === 'Capture' || routeName === 'Review' || routeName === 'Processing' || routeName === 'MathProcessing';
+  return routeName === 'Capture' || routeName === 'Review';
 }
 
 enableFreeze(true);
@@ -101,12 +101,25 @@ function SystemBarChrome({
   const [dark, setDark] = useState(initialDark);
 
   useEffect(() => {
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const sync = () => {
       const route = navigationRef.getCurrentRoute();
-      if (route) setDark(isDarkSystemBarRoute(route.name));
+      if (!route) return;
+      const nextDark = isDarkSystemBarRoute(route.name);
+      if (settleTimer) clearTimeout(settleTimer);
+      // Defer hidden NavigationBar tint updates until after the native stack
+      // transition finishes so Android WindowInsetsController never triggers
+      // a mid-slide window relayout hitch.
+      settleTimer = setTimeout(() => {
+        settleTimer = null;
+        setDark((prev) => (prev === nextDark ? prev : nextDark));
+      }, 420);
     };
     const unsubscribe = navigationRef.addListener('state', sync);
-    return unsubscribe;
+    return () => {
+      if (settleTimer) clearTimeout(settleTimer);
+      unsubscribe();
+    };
   }, [navigationRef]);
 
   return (
@@ -134,11 +147,11 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
     headerShown: false,
     freezeOnBlur: true,
     contentStyle: { backgroundColor: colors.canvas },
-    animation: (reducedMotion ? 'none' : 'default') as 'none' | 'default',
+    animation: (reducedMotion ? 'none' : 'fade_from_bottom') as 'none' | 'fade_from_bottom',
   }), [reducedMotion]);
   const stackScreenListeners = useMemo(() => ({
     transitionStart: () => {
-      Keyboard.dismiss();
+      if (Keyboard.isVisible()) Keyboard.dismiss();
       beginAppTransition();
     },
     transitionEnd: () => {
@@ -193,29 +206,30 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
               <Stack.Screen name="FormulaDetail" component={FormulaDetailScreen} />
               <Stack.Screen name="ExamGuide" component={ExamGuideScreen} />
               <Stack.Screen name="ExamsHub" component={ExamsHubScreen} />
-              <Stack.Screen name="ExamSimulation" component={ExamSimulationScreen} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom' }} />
-              <Stack.Screen name="ExamResult" component={ExamResultScreen} />
+              <Stack.Screen name="ExamSimulation" component={ExamSimulationScreen} />
+              <Stack.Screen name="ExamResult" component={ExamResultScreen} options={{ animationTypeForReplace: 'push' }} />
               <Stack.Screen name="PracticeHub" component={PracticeHubScreen} />
-              <Stack.Screen name="PracticeSession" component={PracticeSessionScreen} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom' }} />
-              <Stack.Screen name="PracticeSummary" component={PracticeSummaryScreen} />
+              <Stack.Screen name="PracticeSession" component={PracticeSessionScreen} />
+              <Stack.Screen name="PracticeSummary" component={PracticeSummaryScreen} options={{ animationTypeForReplace: 'push' }} />
               <Stack.Screen name="MathInput" component={MathInputScreen} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom' }} />
-              <Stack.Screen name="MathProcessing" component={MathProcessingScreen} initialParams={activePending?.schemaVersion === 3 ? { ...activePending, origin: 'home' } : undefined} options={{ gestureEnabled: false, animation: reducedMotion ? 'none' : 'fade', contentStyle: { backgroundColor: colors.ink } }} />
+              <Stack.Screen name="MathProcessing" component={MathProcessingScreen} initialParams={activePending?.schemaVersion === 3 ? { ...activePending, origin: 'home' } : undefined} options={{ gestureEnabled: false, animation: reducedMotion ? 'none' : 'fade_from_bottom', contentStyle: { backgroundColor: colors.canvas } }} />
               <Stack.Screen name="Notebook" component={NotebookScreen} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
               <Stack.Screen name="Legal" component={LegalScreen} />
               <Stack.Screen name="Paywall" component={PaywallScreen} initialParams={{ source: 'settings' }} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom', presentation: 'modal' }} />
-              <Stack.Screen name="Capture" component={CaptureScreen} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom', gestureEnabled: false, freezeOnBlur: true, contentStyle: { backgroundColor: colors.ink } }} />
-              <Stack.Screen name="Review" component={ReviewScreen} options={{ animation: reducedMotion ? 'none' : 'fade', gestureEnabled: false, freezeOnBlur: true, contentStyle: { backgroundColor: colors.ink } }} />
-              <Stack.Screen name="Processing" component={ProcessingScreen} initialParams={activePending?.schemaVersion === 2 ? { ...activePending, origin: 'home' } : undefined} options={{ animation: reducedMotion ? 'none' : 'fade', gestureEnabled: false, contentStyle: { backgroundColor: colors.ink } }} />
+              <Stack.Screen name="Capture" component={CaptureScreen} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom', gestureEnabled: false, freezeOnBlur: true, contentStyle: { backgroundColor: '#12082E' } }} />
+              <Stack.Screen name="Review" component={ReviewScreen} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom', gestureEnabled: false, freezeOnBlur: true, contentStyle: { backgroundColor: '#12082E' } }} />
+              <Stack.Screen name="Processing" component={ProcessingScreen} initialParams={activePending?.schemaVersion === 2 ? { ...activePending, origin: 'home' } : undefined} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom', gestureEnabled: false, contentStyle: { backgroundColor: colors.canvas } }} />
               <Stack.Screen
                 name="Lesson"
                 component={LessonScreen}
                 options={({ route }) => ({
-                  animation: reducedMotion ? 'none' : route.params?.source === 'notebook' ? 'default' : 'fade',
+                  animation: reducedMotion ? 'none' : 'fade_from_bottom',
+                  animationTypeForReplace: 'push',
                   gestureEnabled: route.params?.source === 'notebook',
                 })}
               />
-              <Stack.Screen name="Summary" component={SummaryScreen} />
+              <Stack.Screen name="Summary" component={SummaryScreen} options={{ animationTypeForReplace: 'push' }} />
             </Stack.Navigator>
         </NavigationContainer>
         </HomeMotionReadyContext.Provider>

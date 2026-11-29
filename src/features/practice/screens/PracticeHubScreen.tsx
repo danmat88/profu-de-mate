@@ -1,14 +1,13 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
-import { useScreenMotionActive } from '../../../shared/hooks/useTransitionSettled';
+import { useScreenMotionActive, useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type {
@@ -44,6 +43,7 @@ export function PracticeHubScreen({ navigation }: Props) {
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
   const studyProfile = useStudyProfile();
   const practiceState = usePracticeState();
@@ -144,7 +144,6 @@ export function PracticeHubScreen({ navigation }: Props) {
 
   return (
     <View style={styles.safe}>
-      <StatusBar style="light" />
       <ComicBackdrop />
 
       {/* Full-bleed curved Royal-Violet practice arena canopy */}
@@ -533,7 +532,7 @@ export function PracticeHubScreen({ navigation }: Props) {
           <View style={styles.chaptersBlock}>
             <Text style={styles.sectionKicker}>ANTRENAMENT PE CAPITOLE</Text>
             <View style={styles.chaptersList}>
-              {categoryStats.map((stat) => {
+              {(transitionSettled ? categoryStats : categoryStats.slice(0, 2)).map((stat) => {
                 const ratio = stat.total > 0 ? stat.mastered / stat.total : 0;
                 return (
                   <View key={stat.categoryId} style={styles.cardShadow}>

@@ -734,7 +734,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.safe}>
-      <StatusBar style="light" />
       <ComicBackdrop />
 
       {/* Compact curved Royal-Violet Session Canopy */}

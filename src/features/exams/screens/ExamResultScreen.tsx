@@ -1,6 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -94,7 +93,6 @@ export function ExamResultScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.safe}>
-      <StatusBar style="light" />
       <ComicBackdrop />
 
       {/* Full-bleed curved Exam Result Celebration Canopy */}

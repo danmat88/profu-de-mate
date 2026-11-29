@@ -86,7 +86,11 @@ export const StreakInfoSheet = memo(function StreakInfoSheet({
         </Pressable>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        style={styles.scroll}
+        contentContainerStyle={styles.body}
+      >
         <View style={[styles.statusBanner, doneToday ? styles.statusBannerDone : styles.statusBannerTodo]}>
           <View style={[styles.statusDot, doneToday ? styles.statusDotDone : styles.statusDotTodo]}>
             <MiniGlyph
@@ -261,6 +265,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginBottom: 12,
+    flexShrink: 0,
+    zIndex: 2,
   },
   flameBadge: {
     width: 44,
@@ -297,6 +303,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  scroll: {
+    flexShrink: 1,
+    zIndex: 2,
   },
   body: {
     gap: 12,
@@ -535,6 +545,8 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingTop: 6,
+    flexShrink: 0,
+    zIndex: 2,
   },
   pressed: { opacity: 0.76 },
 });

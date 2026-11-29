@@ -138,6 +138,8 @@ export function StudioScreen() {
     () => getCachedFavoriteLessons()?.length ?? 0,
   );
   const [screenFocused, setScreenFocused] = useState(true);
+  const screenFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const screenFocusedRef = useRef(true);
   const [statusBarReady, setStatusBarReady] = useState(reducedMotion);
   const [homeTrackSheetOpen, setHomeTrackSheetOpen] = useState(false);
   const [homeTrackSheetEverOpened, setHomeTrackSheetEverOpened] = useState(false);
@@ -224,10 +226,24 @@ export function StudioScreen() {
   }, [ageConsentConfirmed, effectiveHomeMotionReady]);
 
   useFocusEffect(useCallback(() => {
-    setScreenFocused(true);
-    setSavedLessonsCount(getCachedFavoriteLessons()?.length ?? 0);
+    screenFocusedRef.current = true;
+    if (screenFocusTimerRef.current) {
+      clearTimeout(screenFocusTimerRef.current);
+      screenFocusTimerRef.current = null;
+    }
+    // Defer focus/blur state flips past the transition frame so leaving or
+    // returning to Home never synchronously re-renders the entire 3-tab tree
+    // mid-slide.
+    screenFocusTimerRef.current = setTimeout(() => {
+      screenFocusTimerRef.current = null;
+      if (!screenFocusedRef.current) return;
+      setScreenFocused(true);
+      const nextSavedCount = getCachedFavoriteLessons()?.length ?? 0;
+      setSavedLessonsCount((prev) => (prev === nextSavedCount ? prev : nextSavedCount));
+    }, 320);
+
     const confirmed = hasConfirmedAgeEligibility();
-    setAgeConsentConfirmed(confirmed);
+    setAgeConsentConfirmed((prev) => (prev === confirmed ? prev : confirmed));
     if (!confirmed) {
       if (initialAgeConfirmedRef.current) setOnboardingFromReset(true);
       setPostOnboardingReveal(false);
@@ -239,9 +255,24 @@ export function StudioScreen() {
       setHomeTrackSheetOpen(false);
     }
     return () => {
-      setScreenFocused(false);
+      screenFocusedRef.current = false;
+      if (screenFocusTimerRef.current) {
+        clearTimeout(screenFocusTimerRef.current);
+        screenFocusTimerRef.current = null;
+      }
+      screenFocusTimerRef.current = setTimeout(() => {
+        screenFocusTimerRef.current = null;
+        if (!screenFocusedRef.current) setScreenFocused(false);
+      }, 380);
     };
   }, [railPosition]));
+
+  useEffect(() => () => {
+    if (screenFocusTimerRef.current) {
+      clearTimeout(screenFocusTimerRef.current);
+      screenFocusTimerRef.current = null;
+    }
+  }, []);
 
   // Smooth pure-GPU horizontal slide aligned with Split-Island tab order.
   useEffect(() => {
@@ -279,7 +310,7 @@ export function StudioScreen() {
 
   const selectTab = useCallback((next: StudioTabId) => {
     if (activeTabRef.current === next) return;
-    Keyboard.dismiss();
+    if (Keyboard.isVisible()) Keyboard.dismiss();
     activeTabRef.current = next;
     setActiveTab(next);
     if (next === 'study') {
@@ -311,7 +342,7 @@ export function StudioScreen() {
     showToast({ message: `Nivel activ: ${meta.label}`, tone: 'lime' });
   }, [showToast]);
   const handleQuickCapture = useCallback(() => {
-    Keyboard.dismiss();
+    if (Keyboard.isVisible()) Keyboard.dismiss();
     if (captureActionRef.current) {
       captureActionRef.current();
       return;

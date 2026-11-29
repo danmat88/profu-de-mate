@@ -36,6 +36,15 @@ const UI_FONTS = {
 let splashFontsPromise: Promise<void> | null = null;
 let criticalAssetsPromise: Promise<void> | null = null;
 
+async function loadUiFontsResilient(): Promise<void> {
+  try {
+    await loadAsync(UI_FONTS);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    await loadAsync(UI_FONTS);
+  }
+}
+
 /**
  * Fast-path UI typeface + Splash brand image preload so LaunchSplash hands off
  * from the native Android splash with both splash_mark_v2 and wordmark_v2 ready
@@ -44,7 +53,7 @@ let criticalAssetsPromise: Promise<void> | null = null;
 export function preloadSplashFonts(): Promise<void> {
   if (splashFontsPromise) return splashFontsPromise;
   splashFontsPromise = Promise.all([
-    loadAsync(UI_FONTS),
+    loadUiFontsResilient(),
     prepareBundledImages(splashImageModules),
   ])
     .then(() => undefined)
@@ -59,13 +68,16 @@ export function preloadSplashFonts(): Promise<void> {
  * All shared icons, mascot poses, branding, UI fonts and document fonts are
  * prerequisites. Failure is reported to the launch boundary; it never becomes
  * partial UI.
+ *
+ * `preloadDocumentFonts()` deliberately runs after `preloadSplashFonts()` so
+ * `expo-font` and `expo-asset` never race to write the exact same `.ttf` cache
+ * files on a fresh install.
  */
 export function preloadCriticalAppAssets(): Promise<void> {
   if (criticalAssetsPromise) return criticalAssetsPromise;
   criticalAssetsPromise = Promise.all([
-    preloadSplashFonts(),
+    preloadSplashFonts().then(() => preloadDocumentFonts()),
     prepareBundledImages(criticalAssetModules),
-    preloadDocumentFonts(),
   ])
     .then(() => undefined)
     .catch((error) => {

@@ -16,10 +16,23 @@ export const getCachedDocumentFonts = () => cachedFonts;
  * Keeping file:// references instead of inlining ~2.3MB of base64 TTF data
  * shrinks every WebView HTML payload by >200x and eliminates UI-thread stalls.
  */
-async function resolveLocalFontUri(moduleId: number): Promise<string> {
+async function resolveLocalFontUriOnce(moduleId: number): Promise<string> {
   const asset = Asset.fromModule(moduleId);
   await asset.downloadAsync();
-  return asset.localUri ?? asset.uri;
+  const uri = asset.localUri ?? asset.uri;
+  if (!uri) {
+    throw new Error(`Document font asset "${moduleId}" did not resolve to a URI.`);
+  }
+  return uri;
+}
+
+async function resolveLocalFontUri(moduleId: number): Promise<string> {
+  try {
+    return await resolveLocalFontUriOnce(moduleId);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return resolveLocalFontUriOnce(moduleId);
+  }
 }
 
 export function preloadDocumentFonts(): Promise<MathDocumentFonts> {
@@ -32,7 +45,7 @@ export function preloadDocumentFonts(): Promise<MathDocumentFonts> {
   ]).then(([bodyRegular, bodyMedium, bodySemibold, display]) => {
     cachedFonts = { bodyRegular, bodyMedium, bodySemibold, display };
     return cachedFonts;
-  }), 8_000, 'Document fonts timed out.').catch((error: unknown) => {
+  }), 12_000, 'Document fonts timed out.').catch((error: unknown) => {
     pending = undefined;
     throw error;
   });

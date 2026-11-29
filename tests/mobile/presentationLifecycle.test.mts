@@ -273,3 +273,96 @@ test('Notebook stays warm after its first read and discards late snapshots after
   snapshot({ docs: [doc], docChanges: () => [{ type: 'added', doc }] });
   assert.equal(notebook.getCachedFavoriteLessons(), undefined, 'a late snapshot must not resurrect data after reset');
 });
+
+test('document fonts wait for UI fonts so expo-font and expo-asset never race on the same TTF cache files', async () => {
+  let finishUiFonts!: () => void;
+  const uiFonts = new Promise<void>((resolve) => { finishUiFonts = resolve; });
+  let documentFontsStarted = false;
+  const load = serviceLoader({
+    '@expo-google-fonts/balsamiq-sans/400Regular': { BalsamiqSans_400Regular: 20 },
+    '@expo-google-fonts/balsamiq-sans/700Bold': { BalsamiqSans_700Bold: 21 },
+    '@expo-google-fonts/fira-sans/400Regular': { FiraSans_400Regular: 22 },
+    '@expo-google-fonts/fira-sans/500Medium': { FiraSans_500Medium: 23 },
+    '@expo-google-fonts/fira-sans/600SemiBold': { FiraSans_600SemiBold: 24 },
+    'expo-font': { loadAsync: () => uiFonts },
+    'src/shared/services/bundledImages.ts': { prepareBundledImages: async () => undefined },
+    'src/shared/ui/AppIcon.tsx': { iconAssets: { camera: 10 } },
+    'src/shared/ui/Mascot.tsx': { mascotAssets: { default: 3 } },
+    'src/shared/ui/MiniGlyph.tsx': { controlAssets: { back: 40 } },
+    'src/features/math/services/documentFonts.ts': {
+      preloadDocumentFonts: async () => { documentFontsStarted = true; },
+    },
+    'assets/brand/splash_mark_v2.png': 1,
+    'assets/brand/profu_mark_v2.png': 2,
+    'assets/brand/wordmark_v2.png': 4,
+    'assets/profu_mascot_v2.png': 3,
+  });
+  const { preloadCriticalAppAssets } = load('src/app/services/startupAssets.ts');
+  const pending = preloadCriticalAppAssets();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(documentFontsStarted, false, 'document font cache lookup must wait for UI font extraction');
+  finishUiFonts();
+  await pending;
+  assert.equal(documentFontsStarted, true);
+});
+
+test('bundled images cap concurrent downloads and recover automatically from a single transient failure', async () => {
+  let inFlight = 0;
+  let peakInFlight = 0;
+  const attempts = new Map<number, number>();
+  const load = serviceLoader({
+    'expo-asset': {
+      Asset: {
+        fromModule: (id: number) => ({
+          localUri: `file://img-${id}.png`,
+          downloadAsync: async () => {
+            inFlight += 1;
+            peakInFlight = Math.max(peakInFlight, inFlight);
+            const count = (attempts.get(id) ?? 0) + 1;
+            attempts.set(id, count);
+            try {
+              await new Promise((resolve) => setTimeout(resolve, 4));
+              if (id === 3 && count === 1) throw new Error('transient-metro-reset');
+            } finally {
+              inFlight -= 1;
+            }
+          },
+        }),
+      },
+    },
+    'react-native': { Image: { getSize: async () => ({ width: 64, height: 64 }) } },
+  });
+  const images = load('src/shared/services/bundledImages.ts');
+  const ids = Array.from({ length: 16 }, (_, idx) => idx + 1);
+  await images.prepareBundledImages(ids);
+  assert.ok(peakInFlight <= 8, `expected concurrency <= 8, observed ${peakInFlight}`);
+  assert.equal(attempts.get(3), 2, 'single transient asset error should self-heal on retry');
+  assert.equal(images.bundledImageSource(3).uri, 'file://img-3.png');
+});
+
+test('document font preload self-heals from a single transient cache miss', async () => {
+  const attempts = new Map<number, number>();
+  const load = serviceLoader({
+    '@expo-google-fonts/balsamiq-sans/700Bold': { BalsamiqSans_700Bold: 1 },
+    '@expo-google-fonts/fira-sans/400Regular': { FiraSans_400Regular: 2 },
+    '@expo-google-fonts/fira-sans/500Medium': { FiraSans_500Medium: 3 },
+    '@expo-google-fonts/fira-sans/600SemiBold': { FiraSans_600SemiBold: 4 },
+    'expo-asset': {
+      Asset: {
+        fromModule: (id: number) => ({
+          localUri: `file:///font-${id}.ttf`,
+          downloadAsync: async () => {
+            const count = (attempts.get(id) ?? 0) + 1;
+            attempts.set(id, count);
+            if (id === 2 && count === 1) throw new Error('transient-font-copy');
+          },
+        }),
+      },
+    },
+  });
+  const fonts = load('src/features/math/services/documentFonts.ts');
+  const resolved = await fonts.preloadDocumentFonts();
+  assert.equal(attempts.get(2), 2);
+  assert.equal(resolved.bodyRegular, 'file:///font-2.ttf');
+});

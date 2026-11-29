@@ -1,7 +1,6 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -1200,7 +1199,6 @@ export function NotebookScreen({
     onRight: () => void,
   ) => (
     <>
-      {!embedded ? <StatusBar style="light" /> : null}
       <View style={[styles.canopy, { paddingTop: insets.top ?? 0 }]}>
         <LinearGradient
           colors={canopyColors}

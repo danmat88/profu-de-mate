@@ -1,60 +1,54 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fonts } from '../theme';
 import { Text } from './Typography';
 
 /**
- * Whisper-light optical studio atmosphere powered by true multi-stop SVG
- * RadialGradients (zero hard circular edges, zero elevation cost) plus
- * soft pearl depth wash and subtle math watermarks across light and dark screens.
+ * Pure GPU-accelerated optical studio atmosphere (zero full-screen CPU SVG
+ * bitmap allocations on Frame 0 of screen transitions) using layered native
+ * LinearGradient shaders plus subtle math watermarks.
  */
 export const ComicBackdrop = memo(function ComicBackdrop({ dark = false }: { dark?: boolean }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {!dark ? (
-        <LinearGradient
-          colors={['#FFFBF4', '#FFF8EC', '#FDF4E6']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      ) : null}
-
-      <Svg
-        pointerEvents="none"
-        width="100%"
-        height="100%"
-        preserveAspectRatio="none"
-        viewBox="0 0 100 100"
-        style={StyleSheet.absoluteFill}
-      >
-        <Defs>
-          <RadialGradient id={dark ? 'cbTopDark' : 'cbTopLight'} cx="92%" cy="6%" rx="58%" ry="38%">
-            <Stop offset="0%" stopColor={colors.violet} stopOpacity={dark ? '0.26' : '0.09'} />
-            <Stop offset="55%" stopColor={colors.violet} stopOpacity={dark ? '0.09' : '0.028'} />
-            <Stop offset="100%" stopColor={colors.violet} stopOpacity="0" />
-          </RadialGradient>
-          <RadialGradient id={dark ? 'cbBottomDark' : 'cbBottomLight'} cx="8%" cy="94%" rx="62%" ry="42%">
-            <Stop offset="0%" stopColor={dark ? colors.cyan : colors.lime} stopOpacity={dark ? '0.12' : '0.22'} />
-            <Stop offset="52%" stopColor={dark ? colors.cyan : colors.lime} stopOpacity={dark ? '0.04' : '0.065'} />
-            <Stop offset="100%" stopColor={dark ? colors.cyan : colors.lime} stopOpacity="0" />
-          </RadialGradient>
-          <RadialGradient id={dark ? 'cbMidDark' : 'cbMidLight'} cx="94%" cy="68%" rx="48%" ry="34%">
-            <Stop offset="0%" stopColor={dark ? colors.violetBright : colors.cyan} stopOpacity={dark ? '0.16' : '0.1'} />
-            <Stop offset="100%" stopColor={dark ? colors.violetBright : colors.cyan} stopOpacity="0" />
-          </RadialGradient>
-          <RadialGradient id={dark ? 'cbLeftDark' : 'cbLeftLight'} cx="6%" cy="46%" rx="42%" ry="28%">
-            <Stop offset="0%" stopColor={dark ? colors.lime : '#B58EFF'} stopOpacity={dark ? '0.08' : '0.075'} />
-            <Stop offset="100%" stopColor={dark ? colors.lime : '#B58EFF'} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100" height="100" fill={`url(#${dark ? 'cbTopDark' : 'cbTopLight'})`} />
-        <Rect x="0" y="0" width="100" height="100" fill={`url(#${dark ? 'cbBottomDark' : 'cbBottomLight'})`} />
-        <Rect x="0" y="0" width="100" height="100" fill={`url(#${dark ? 'cbMidDark' : 'cbMidLight'})`} />
-        <Rect x="0" y="0" width="100" height="100" fill={`url(#${dark ? 'cbLeftDark' : 'cbLeftLight'})`} />
-      </Svg>
+      {dark ? (
+        <>
+          <LinearGradient
+            colors={['#1D0D4A', '#130833', '#0E0626']}
+            start={{ x: 0.12, y: 0 }}
+            end={{ x: 0.88, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={['rgba(124, 60, 255, 0.22)', 'rgba(124, 60, 255, 0)', 'rgba(67, 214, 230, 0.14)']}
+            start={{ x: 0.92, y: 0.04 }}
+            end={{ x: 0.08, y: 0.96 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </>
+      ) : (
+        <>
+          <LinearGradient
+            colors={['#FFFBF4', '#FFF8EC', '#FDF4E6']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={['rgba(124, 60, 255, 0.075)', 'rgba(255, 248, 236, 0)', 'rgba(216, 255, 62, 0.14)']}
+            start={{ x: 0.95, y: 0.03 }}
+            end={{ x: 0.05, y: 0.97 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={['rgba(181, 142, 255, 0.055)', 'rgba(255, 248, 236, 0)', 'rgba(67, 214, 230, 0.07)']}
+            start={{ x: 0.04, y: 0.42 }}
+            end={{ x: 0.96, y: 0.72 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </>
+      )}
 
       <Text style={[styles.symbol, styles.symbolTopLeft, dark && styles.symbolDark]}>+</Text>
       <Text style={[styles.symbol, styles.symbolMidRight, dark && styles.symbolDark]}>×</Text>

@@ -129,7 +129,7 @@ test('leaving Review deletes the currently managed image while preserving backgr
 });
 
 test('camera and gallery open the crop workspace directly with one final confirmation', () => {
-  assert.match(captureSource, /navigation\.navigate\('Review', \{ mode: route\.params\.mode, image \}\)/);
+  assert.match(captureSource, /navigation\.navigate\('Review', \{ mode: activeMode, image \}\)/);
   assert.match(homeSource, /navigation\.navigate\('Review', \{ mode, image \}\)/);
   assert.match(reviewSource, /<ImageCropEditor/);
   assert.match(reviewSource, /onApply=\{continueToAnalysis\}/);
@@ -142,21 +142,27 @@ test('camera and gallery open the crop workspace directly with one final confirm
   assert.match(applyAction, /preparedSubmission\.current = \{ key: submissionKey, image: edited \}/);
 });
 
-test('crop gestures stay on the native UI thread and commit only after interaction', () => {
+test('crop gestures stay on the native UI thread with 8 sibling handles, 4 scrims, and Android 1-finger pan safety', () => {
   assert.match(appSource, /<GestureHandlerRootView style=\{styles\.gestureRoot\}>/);
   assert.match(cropSource, /Gesture\.Simultaneous\(move, pinch\)/);
   assert.match(cropSource, /const createHandle = \(kind: GestureKind\) => Gesture\.Pan\(\)/);
+  assert.match(cropSource, /top: createHandle\('top'\)[\s\S]*bottom: createHandle\('bottom'\)[\s\S]*left: createHandle\('left'\)[\s\S]*right: createHandle\('right'\)/);
+  assert.match(cropSource, /topScrimStyle[\s\S]*bottomScrimStyle[\s\S]*leftScrimStyle[\s\S]*rightScrimStyle/);
+  assert.match(cropSource, /topEdgeStyle[\s\S]*bottomEdgeStyle[\s\S]*leftEdgeStyle[\s\S]*rightEdgeStyle/);
+  assert.match(cropSource, /topLeftStyle[\s\S]*topRightStyle[\s\S]*bottomLeftStyle[\s\S]*bottomRightStyle/);
+  assert.match(cropSource, /const pinch = Gesture\.Pinch\(\)[\s\S]*\.onStart\(\(\) => \{\s*pinchActive\.set\(1\)/);
   assert.match(cropSource, /scheduleOnRN\(commitCrop/);
   assert.match(cropSource, /cropX\.set\(/);
   assert.match(cropSource, /cropX\.get\(\)/);
   assert.doesNotMatch(cropSource, /PanResponder|setNativeProps/);
 });
 
-test('heavy photo routes paint first without stacking duplicate transitions', () => {
-  assert.match(appSource, /name="Review"[^>]*options=\{\{[^}]*animation: reducedMotion \? 'none' : 'fade'/);
+test('heavy photo routes settle transitions cleanly without freezing camera or scanner', () => {
+  assert.match(appSource, /animation: \(reducedMotion \? 'none' : 'fade_from_bottom'\)/);
+  assert.match(appSource, /name="Review"[^>]*options=\{\{[^}]*animation: reducedMotion \? 'none' : 'fade_from_bottom'/);
   assert.match(appSource, /name="Capture"[^>]*animation: reducedMotion \? 'none' : 'fade_from_bottom'/);
-  assert.match(appSource, /name="Processing"[^>]*animation: reducedMotion \? 'none' : 'fade'/);
-  assert.match(appSource, /name="Lesson"[\s\S]*route\.params\?\.source === 'notebook' \? 'default' : 'fade'/);
+  assert.match(appSource, /name="Processing"[^>]*animation: reducedMotion \? 'none' : 'fade_from_bottom'/);
+  assert.match(appSource, /name="Lesson"[\s\S]*animation: reducedMotion \? 'none' : 'fade_from_bottom'[\s\S]*animationTypeForReplace: 'push'/);
   assert.doesNotMatch(cropSource, /accessibilityViewIsModal style=\{\[styles\.screen, \{\s*opacity:/);
   assert.match(cropSource, /<View accessibilityViewIsModal style=\{styles\.screen\}>/);
   assert.doesNotMatch(homeSource, /exitCurtain|portalBlade|portalSeam/);
@@ -166,8 +172,11 @@ test('heavy photo routes paint first without stacking duplicate transitions', ()
   assert.doesNotMatch(homeSource, /leaveHome|secondaryExit|modeExit|heroExit/);
   assert.match(captureSource, /onCameraReady=\{revealCamera\}/);
   assert.match(captureSource, /addListener\('transitionEnd'[\s\S]*setTransitionSettled\(true\)/);
-  assert.match(captureSource, /permission\?\.granted && isFocused && transitionSettled/);
-  assert.doesNotMatch(captureSource, /exitCameraToCrop|Pregătesc fotografia/);
+  assert.match(captureSource, /permission\?\.granted && \(isFocused \|\| cameraTeardownHeld\) && transitionSettled/);
+  assert.match(captureSource, /cosinePingPongRange\(-scanTravel, scanTravel\)/);
+  assert.match(captureSource, /enableTorch=\{torch\}/);
+  assert.match(captureSource, /zoom=\{zoomValue\}/);
+  assert.doesNotMatch(captureSource, /exitCameraToCrop|Pregătesc fotografia|Deschid camera/);
   assert.doesNotMatch(cropSource, /withDelay|Deschid fotografia|busyStatus/);
   assert.match(processingSource, /const markReady = \(\) => \{[\s\S]*setSceneReady\(true\)/);
   assert.match(processingSource, /addListener\('transitionEnd'[\s\S]*markReady\(\)/);

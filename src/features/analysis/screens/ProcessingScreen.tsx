@@ -1,7 +1,6 @@
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +15,7 @@ import {
 } from '../../../shared/motion/nativeMotion';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import { assertSessionActive, captureSession, type ActiveSession } from '../../../shared/services/sessionGuard';
-import { borders, colors, fonts } from '../../../shared/theme';
+import { colors, fonts } from '../../../shared/theme';
 import type { CapturedImage, CommercialAccess, MathAnalysis, RootStackParamList } from '../../../shared/types';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import {
@@ -27,12 +26,18 @@ import {
 import { Chip } from '../../../shared/ui/Chip';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicButton } from '../../../shared/ui/ComicButton';
-import { ComicCard } from '../../../shared/ui/ComicCard';
 import { Enter } from '../../../shared/ui/Enter';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import {
+  CHECK_HERO_GRADIENT,
+  ROYAL_HERO_GRADIENT,
+  RoyalHeroCanopyBackdrop,
+  StudioCardBackdrop,
+} from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { QuotaResetTimer } from '../../access/components/QuotaResetTimer';
 import { useCommercial } from '../../access/context/CommercialContext';
@@ -87,12 +92,11 @@ export function ProcessingScreen({ navigation, route }: Props) {
   const [screenState, setScreenState] = useState<ScreenState>({ kind: 'analyzing' });
   const [sceneReady, setSceneReady] = useState(reducedMotion);
   const orbit = useRef(new Animated.Value(0)).current;
-  const haloSpin = useRef(new Animated.Value(0)).current;
   const scanVisibility = useRef(new Animated.Value(1)).current;
   const resumeAfterPaywall = useRef(false);
   const isCheck = route.params.mode === 'check';
-  const stageHeight = Math.max(isVeryShort ? 182 : 218, Math.min(286, height * (isVeryShort ? 0.29 : 0.34)));
-  const analysisFrameHeight = Math.max(isVeryShort ? 170 : 206, Math.min(266, stageHeight - 12));
+  const stageHeight = Math.max(isVeryShort ? 174 : 210, Math.min(276, height * (isVeryShort ? 0.28 : 0.33)));
+  const analysisFrameHeight = Math.max(isVeryShort ? 164 : 198, Math.min(258, stageHeight - 10));
   const analysisFrameWidth = Math.min(440, Math.max(220, contentWidth - 4));
   const analysisImageRect = containedImageRect(analysisFrameWidth, analysisFrameHeight, route.params.image);
   const analysisImageStyle = {
@@ -120,19 +124,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
     }),
     [orbit, scanEnd, scanStart, scanVisibility],
   );
-  const tutorHaloSpinStyle = useMemo(
-    () => ({
-      transform: [
-        {
-          rotate: haloSpin.interpolate({
-            inputRange: [0, 1],
-            outputRange: ['0deg', '360deg'],
-          }),
-        },
-      ],
-    }),
-    [haloSpin],
-  );
+  const topSpace = Math.max(insets.top ?? 0, 0);
   const bottomSpace = Math.max(insets.bottom, 12);
   const canReturnToPhoto = route.params.origin === 'review' && navigation.canGoBack();
   const returnToPhotoOrHome = () => {
@@ -188,23 +180,27 @@ export function ProcessingScreen({ navigation, route }: Props) {
     let settled = false;
     let raf1 = 0;
     let raf2 = 0;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const markReady = () => {
       if (settled) return;
       settled = true;
       raf1 = requestAnimationFrame(() => {
         raf2 = requestAnimationFrame(() => {
-          setSceneReady(true);
+          settleTimer = setTimeout(() => {
+            setSceneReady(true);
+          }, 80);
         });
       });
     };
     const unsubscribe = navigation.addListener('transitionEnd', (event) => {
       if (!event.data.closing) markReady();
     });
-    const fallback = setTimeout(markReady, 550);
+    const fallback = setTimeout(markReady, 620);
     return () => {
       settled = true;
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
+      if (settleTimer) clearTimeout(settleTimer);
       clearTimeout(fallback);
       unsubscribe();
     };
@@ -213,25 +209,19 @@ export function ProcessingScreen({ navigation, route }: Props) {
   useEffect(() => {
     if (!focused || !sceneReady || screenState.kind !== 'analyzing') {
       orbit.stopAnimation();
-      haloSpin.stopAnimation();
       return undefined;
     }
     if (reducedMotion) {
       orbit.setValue(0.25);
-      haloSpin.setValue(0);
       return undefined;
     }
     const orbiting = createNativeLoop(orbit, 3_900);
-    const haloLoop = createNativeLoop(haloSpin, 26_000);
     orbiting.start();
-    haloLoop.start();
     return () => {
       orbiting.stop();
-      haloLoop.stop();
       orbit.stopAnimation();
-      haloSpin.stopAnimation();
     };
-  }, [focused, haloSpin, orbit, reducedMotion, sceneReady, screenState.kind]);
+  }, [focused, orbit, reducedMotion, sceneReady, screenState.kind]);
 
   useFocusEffect(useCallback(() => {
     if (resumeAfterPaywall.current) {
@@ -244,6 +234,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
   }, [commercialAccess?.canAnalyze]));
 
   useEffect(() => {
+    if (!sceneReady) return undefined;
     let mounted = true;
     let session: ActiveSession;
     try {
@@ -343,7 +334,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
       clearTimeout(slowStage);
       scanVisibility.stopAnimation();
     };
-  }, [navigation, orbit, reducedMotion, requestKey, route.params.image, route.params.mode, route.params.origin, route.params.requestId, route.params.userId, scanVisibility]);
+  }, [navigation, orbit, reducedMotion, requestKey, route.params.image, route.params.mode, route.params.origin, route.params.requestId, route.params.userId, scanVisibility, sceneReady]);
 
   if (screenState.kind !== 'analyzing') {
     const rejected = screenState.kind === 'rejected';
@@ -354,56 +345,108 @@ export function ProcessingScreen({ navigation, route }: Props) {
     const message = rejected ? contentToAccessibleText(screenState.result.summary) : screenState.message;
 
     return (
-      <View style={[styles.safe, { paddingHorizontal: gutter, paddingTop: insets.top ?? 0 }]}>
-        <StatusBar style="light" />
-        <ComicBackdrop dark />
-        <Enter delay={0} distance={8} style={styles.top}>
-          <Text style={styles.brand}>Profu’ de mate</Text>
-          <IconButton
-            label={canReturnToPhoto ? 'Înapoi la fotografie' : 'Înapoi acasă'}
-            onPress={returnToPhotoOrHome}
-            dark
-            size={44}
-          >
-            <MiniGlyph name="close" size={20} color={colors.paper} />
-          </IconButton>
-        </Enter>
+      <View style={styles.safe}>
+        <ComicBackdrop />
+        <View style={styles.canopyOuter}>
+          <CachedOutsetShadow
+            topFlat
+            borderRadius={28}
+            shadow={LIQUID_SHADOWS.canopyArchOutset}
+            padTop={0}
+            padX={8}
+            padBottom={18}
+          />
+          <View style={[styles.compactCanopy, { paddingTop: topSpace + 4, paddingHorizontal: gutter }]}>
+            <RoyalHeroCanopyBackdrop
+              colors={isCheck ? CHECK_HERO_GRADIENT : ROYAL_HERO_GRADIENT}
+              topLeftAccent={isCheck ? '#FFD84D' : '#43D6E6'}
+              bottomRightAccent={isCheck ? '#FF9E68' : '#D8FF3E'}
+              rimRadius={28}
+            />
+            <View style={styles.top}>
+              <Text style={styles.brand}>Profu’ de mate</Text>
+              <IconButton
+                label={canReturnToPhoto ? 'Înapoi la fotografie' : 'Înapoi acasă'}
+                onPress={returnToPhotoOrHome}
+                dark
+                size={42}
+                backdrop={
+                  <CachedOutsetShadow
+                    borderRadius={21}
+                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={4}
+                    padX={6}
+                    padBottom={10}
+                  />
+                }
+              >
+                <MiniGlyph name="close" size={19} color={colors.paper} />
+              </IconButton>
+            </View>
+          </View>
+        </View>
 
         <ScrollView
           style={styles.messageScroll}
           bounces={false}
           overScrollMode="never"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.messageArea, isVeryShort && styles.messageAreaShort]}
+          contentContainerStyle={[
+            styles.messageArea,
+            isVeryShort && styles.messageAreaShort,
+            { paddingHorizontal: gutter },
+          ]}
         >
           <Enter delay={40} distance={14} style={styles.messageMascotWrap}>
-            <View style={styles.messageHalo} />
-            <Mascot pose={commercialBlocked ? 'point' : 'oops'} size={156} active />
-            <View style={[styles.messageGlyph, commercialBlocked && styles.messageGlyphGold]}>
-              {rejected ? <AppIcon name="camera" size={34} /> : <MiniGlyph name="spark" size={24} color={colors.ink} />}
+            <SpotlightAura size={156} tone={commercialBlocked ? 'peach' : rejected ? 'peach' : 'rose'} active />
+            <Mascot pose={commercialBlocked ? 'point' : 'oops'} size={146} active />
+            <View style={styles.messageGlyph}>
+              <CachedOutsetShadow
+                borderRadius={999}
+                shadow={commercialBlocked ? LIQUID_SHADOWS.goldOutset : LIQUID_SHADOWS.limeOutset}
+                padTop={3}
+                padX={5}
+                padBottom={8}
+              />
+              <View style={[styles.messageGlyphFace, commercialBlocked && styles.messageGlyphGold]}>
+                <CachedInsetRelief
+                  borderRadius={999}
+                  shadow={commercialBlocked ? LIQUID_SHADOWS.goldInset : LIQUID_SHADOWS.limeInset}
+                  zIndex={0}
+                />
+                <View style={styles.frontLayer}>
+                  {rejected ? <AppIcon name="camera" size={28} /> : <MiniGlyph name="spark" size={22} color={colors.ink} />}
+                </View>
+              </View>
             </View>
           </Enter>
 
-          <Enter delay={90} distance={14}>
-            <ComicCard
-              tone="paper"
-              depth={6}
-              radius={25}
-              borderWidth={borders.thick}
-              shadowColor="#09061B"
-              shine
-              contentStyle={styles.messageCard}
-            >
-              <View accessibilityRole="alert" accessibilityLiveRegion="assertive">
+          <Enter delay={90} distance={14} style={styles.messageCardWrap}>
+            <CachedOutsetShadow
+              borderRadius={28}
+              shadow={LIQUID_SHADOWS.cardOutset}
+              padTop={12}
+              padX={16}
+              padBottom={22}
+            />
+            <View style={styles.messageCard}>
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFFFFF', '#FBF8FF']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <CachedInsetRelief borderRadius={27} shadow={LIQUID_SHADOWS.cardInset} zIndex={0} />
+              <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.frontLayer}>
                 <Chip
                   label={rejected ? 'HAI SĂ MAI ÎNCERCĂM' : commercialBlocked ? 'ACCESUL TĂU' : 'A APĂRUT O EROARE'}
                   tone={rejected ? 'peach' : commercialBlocked ? 'gold' : 'roseSoft'}
-                  outlined
                 />
                 <Text style={[styles.messageTitle, isNarrow && styles.messageTitleNarrow]}>{title}</Text>
                 <Text style={styles.messageText}>{message}</Text>
               </View>
-            </ComicCard>
+            </View>
           </Enter>
 
           {commercialBlocked && (screenState.access?.resetAt ?? commercialAccess?.resetAt) ? (
@@ -426,7 +469,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
           ) : null}
         </ScrollView>
 
-        <Enter delay={130} distance={12} style={[styles.messageActions, { paddingBottom: bottomSpace }]}>
+        <Enter delay={130} distance={12} style={[styles.messageActions, { paddingHorizontal: gutter, paddingBottom: bottomSpace }]}>
           {commercialBlocked ? (
             <ComicButton
               compact
@@ -474,48 +517,117 @@ export function ProcessingScreen({ navigation, route }: Props) {
   }
 
   return (
-    <View style={[styles.safe, { paddingHorizontal: gutter, paddingTop: insets.top ?? 0 }]}>
-      <StatusBar style="light" />
-      <ComicBackdrop dark />
+    <View style={styles.safe}>
+      <ComicBackdrop />
       <View style={styles.sceneContent}>
-        <View style={styles.top}>
-          <View style={styles.brandRow}>
-            <View style={[styles.brandDot, isCheck && styles.brandDotCheck]} />
-            <Text style={styles.brand}>Profu’ lucrează</Text>
+        <View style={styles.canopyOuter}>
+          <CachedOutsetShadow
+            topFlat
+            borderRadius={30}
+            shadow={LIQUID_SHADOWS.canopyArchOutset}
+            padTop={0}
+            padX={8}
+            padBottom={20}
+          />
+          <View style={[styles.heroCanopy, isVeryShort && styles.heroCanopyShort, { paddingTop: topSpace + 4, paddingHorizontal: gutter }]}>
+            <RoyalHeroCanopyBackdrop
+              colors={isCheck ? CHECK_HERO_GRADIENT : ROYAL_HERO_GRADIENT}
+              topLeftAccent={isCheck ? '#FFD84D' : '#43D6E6'}
+              bottomRightAccent={isCheck ? '#FF9E68' : '#D8FF3E'}
+              rimRadius={30}
+            />
+            <View style={styles.top}>
+              <View style={styles.brandRow}>
+                <View style={[styles.brandDotHalo, isCheck && styles.brandDotHaloCheck]}>
+                  <View style={[styles.brandDot, isCheck && styles.brandDotCheck]} />
+                </View>
+                <Text style={styles.brand}>Profu’ lucrează</Text>
+              </View>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel="Continuă analiza în fundal și revino acasă"
+                pressedScale={0.95}
+                haptic="selection"
+                onPress={continueInBackground}
+                backdrop={
+                  <CachedOutsetShadow
+                    borderRadius={999}
+                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={4}
+                    padX={6}
+                    padBottom={10}
+                  />
+                }
+                contentStyle={styles.stopButton}
+              >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255, 255, 255, 0.28)', 'rgba(255, 255, 255, 0.12)']}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <CachedInsetRelief borderRadius={999} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
+                <View style={styles.frontLayer}>
+                  <MiniGlyph name="back" size={16} color={colors.paper} />
+                </View>
+                <Text style={styles.stopText}>ACASĂ</Text>
+              </PressableScale>
+            </View>
+
+            <View style={[styles.tutorBanner, isVeryShort && styles.tutorBannerShort]}>
+              <View style={[styles.tutorMascotStage, isVeryShort && styles.tutorMascotStageShort]}>
+                <SpotlightAura size={isVeryShort ? 72 : 88} tone="onViolet" active={focused && sceneReady} />
+                <Mascot pose={preparingLesson ? 'cheer' : 'thinking'} size={isVeryShort ? 72 : 86} active={focused && sceneReady} />
+              </View>
+              <View style={styles.tutorCopy}>
+                <View style={[styles.guideBubble, isCheck && styles.guideBubbleCheck, preparingLesson && styles.guideBubbleReady]}>
+                  <Text numberOfLines={1} style={styles.guideText}>
+                    {preparingLesson ? 'Gata! O așez…' : isCheck ? 'Verific atent…' : 'Citesc atent…'}
+                  </Text>
+                </View>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.76}
+                  style={[styles.title, isNarrow && styles.titleNarrow]}
+                >
+                  {preparingLesson ? 'Lecția ta e gata!' : isCheck ? 'Verific fiecare pas.' : 'Pregătesc rezolvarea.'}
+                </Text>
+                <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.subtitle}>
+                  {preparingLesson
+                    ? 'Așez pașii și formulele frumos în pagină.'
+                    : takingLong
+                      ? 'Încă lucrez. Problemele mai lungi pot avea nevoie de puțin timp.'
+                      : 'Poate dura puțin, în funcție de problemă și de conexiune.'}
+                </Text>
+              </View>
+            </View>
           </View>
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel="Continuă analiza în fundal și revino acasă"
-            pressedScale={0.95}
-            haptic="selection"
-            onPress={continueInBackground}
-            backdrop={
-              <CachedOutsetShadow
-                borderRadius={999}
-                shadow={LIQUID_SHADOWS.darkOutset}
-                padTop={3}
-                padX={5}
-                padBottom={9}
-              />
-            }
-            contentStyle={styles.stopButton}
-          >
-            <CachedInsetRelief borderRadius={999} shadow={LIQUID_SHADOWS.darkInset} />
-            <MiniGlyph name="back" size={16} color={colors.paper} />
-            <Text style={styles.stopText}>ACASĂ</Text>
-          </PressableScale>
         </View>
 
-        <View style={[styles.analysisBody, { paddingBottom: bottomSpace }]}>
+        <View style={[styles.analysisBody, { paddingHorizontal: gutter, paddingBottom: bottomSpace }]}>
           <View style={[styles.stage, { height: stageHeight }]}>
-            <View pointerEvents="none" style={[styles.stageAura, isCheck && styles.stageAuraCheck]} />
             <View style={styles.analysisFrameShadow}>
-              <CachedOutsetShadow borderRadius={26} shadow={LIQUID_SHADOWS.darkOutset} />
-              <View pointerEvents="none" style={[styles.analysisFrame, isCheck && styles.analysisFrameCheck, { width: analysisFrameWidth, height: analysisFrameHeight }]}>
+              <CachedOutsetShadow
+                borderRadius={28}
+                shadow={isCheck ? LIQUID_SHADOWS.roseSoftOutset : LIQUID_SHADOWS.cardOutset}
+                padTop={12}
+                padX={16}
+                padBottom={22}
+              />
+              <View pointerEvents="none" style={[styles.analysisFrame, { width: analysisFrameWidth, height: analysisFrameHeight }]}>
+                <StudioCardBackdrop checkTheme={isCheck} />
+                <CachedInsetRelief
+                  borderRadius={27}
+                  shadow={isCheck ? LIQUID_SHADOWS.roseSoftInset : LIQUID_SHADOWS.cardInset}
+                  zIndex={0}
+                />
                 <Image
                   accessible={false}
                   source={{ uri: route.params.image.uri }}
                   resizeMode="contain"
+                  resizeMethod="resize"
                   fadeDuration={0}
                   style={[styles.analysisPhoto, analysisImageStyle]}
                 />
@@ -526,8 +638,8 @@ export function ProcessingScreen({ navigation, route }: Props) {
                 }, scanStyle]}>
                   <LinearGradient
                     colors={isCheck
-                      ? ['rgba(255,184,107,0)', 'rgba(255,184,107,0.34)', 'rgba(255,184,107,0)']
-                      : ['rgba(201,255,59,0)', 'rgba(201,255,59,0.32)', 'rgba(201,255,59,0)']}
+                      ? ['rgba(255,212,71,0)', 'rgba(255,212,71,0.42)', 'rgba(255,212,71,0)']
+                      : ['rgba(216,255,62,0)', 'rgba(216,255,62,0.40)', 'rgba(216,255,62,0)']}
                     style={styles.analysisScanHalo}
                   />
                   <View style={[styles.analysisScanCore, isCheck && styles.analysisScanCoreCheck]} />
@@ -540,44 +652,6 @@ export function ProcessingScreen({ navigation, route }: Props) {
             </View>
           </View>
 
-          <View style={[styles.tutorBanner, isVeryShort && styles.tutorBannerShort]}>
-            <View style={[styles.tutorMascotStage, isVeryShort && styles.tutorMascotStageShort]}>
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.tutorHalo,
-                  isVeryShort && styles.tutorHaloShort,
-                  isCheck && styles.tutorHaloCheck,
-                  preparingLesson && styles.tutorHaloReady,
-                  tutorHaloSpinStyle,
-                ]}
-              />
-              <Mascot pose={preparingLesson ? 'cheer' : 'thinking'} size={isVeryShort ? 74 : 88} active={focused && sceneReady} />
-            </View>
-            <View style={styles.tutorCopy}>
-              <View style={[styles.guideBubble, isCheck && styles.guideBubbleCheck, preparingLesson && styles.guideBubbleReady]}>
-                <Text numberOfLines={1} style={styles.guideText}>
-                  {preparingLesson ? 'Gata! O așez…' : isCheck ? 'Verific atent…' : 'Citesc atent…'}
-                </Text>
-              </View>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.76}
-                style={[styles.title, isNarrow && styles.titleNarrow]}
-              >
-                {preparingLesson ? 'Lecția ta e gata!' : isCheck ? 'Verific fiecare pas.' : 'Pregătesc rezolvarea.'}
-              </Text>
-              <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.subtitle}>
-                {preparingLesson
-                  ? 'Așez pașii și formulele frumos în pagină.'
-                  : takingLong
-                    ? 'Încă lucrez. Problemele mai lungi pot avea nevoie de puțin timp.'
-                    : 'Poate dura puțin, în funcție de problemă și de conexiune.'}
-              </Text>
-            </View>
-          </View>
-
           <AnalysisActivity preparing={preparingLesson} check={isCheck} active={focused && sceneReady} />
         </View>
       </View>
@@ -586,73 +660,89 @@ export function ProcessingScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.ink, overflow: 'hidden' },
+  safe: { flex: 1, backgroundColor: colors.canvas, overflow: 'hidden' },
   sceneContent: { flex: 1 },
-  analysisBody: { flex: 1, justifyContent: 'space-between', paddingTop: 2 },
-  top: { height: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  frontLayer: { zIndex: 2 },
+  canopyOuter: { position: 'relative', zIndex: 4 },
+  compactCanopy: {
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    paddingBottom: 8,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroCanopy: {
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    paddingBottom: 14,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroCanopyShort: { paddingBottom: 10 },
+  analysisBody: { flex: 1, justifyContent: 'space-between', paddingTop: 12 },
+  top: { height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 2 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  brandDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.lime },
-  brandDotCheck: { backgroundColor: colors.peach },
+  brandDotHalo: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(216, 255, 62, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandDotHaloCheck: { backgroundColor: 'rgba(255, 212, 71, 0.28)' },
+  brandDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.lime },
+  brandDotCheck: { backgroundColor: colors.gold },
   brand: { fontFamily: fonts.displaySemi, color: colors.paper, fontSize: 19 },
   stopButton: {
     minWidth: 94,
-    height: 42,
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    borderWidth: 1.1,
-    borderColor: 'rgba(196, 176, 255, 0.34)',
-    backgroundColor: 'rgba(38, 28, 84, 0.92)',
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
     borderRadius: 999,
     paddingHorizontal: 14,
     overflow: 'hidden',
     position: 'relative',
   },
-  stopText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 12, letterSpacing: 0.8 },
+  stopText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 12, letterSpacing: 0.8, zIndex: 2 },
   stage: { alignItems: 'center', justifyContent: 'center', position: 'relative' },
-  stageAura: {
-    position: 'absolute',
-    width: 260,
-    height: 180,
-    borderRadius: 120,
-    backgroundColor: 'rgba(139, 92, 246, 0.2)',
-  },
-  stageAuraCheck: {
-    backgroundColor: 'rgba(255, 168, 140, 0.16)',
-  },
   analysisFrameShadow: {
-    borderRadius: 26,
+    borderRadius: 28,
     position: 'relative',
   },
   analysisFrame: {
     width: '100%',
     maxWidth: 440,
-    borderRadius: 26,
-    borderWidth: 1.2,
-    borderColor: 'rgba(190, 168, 255, 0.38)',
-    backgroundColor: '#0C0820',
+    borderRadius: 28,
+    borderWidth: 1.4,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
     overflow: 'hidden',
+    position: 'relative',
   },
-  analysisFrameCheck: { borderColor: 'rgba(255,184,107,0.44)' },
-  analysisPhoto: { position: 'absolute', borderRadius: 18 },
-  analysisVeil: { position: 'absolute', borderRadius: 18, backgroundColor: 'rgba(12,9,28,0.1)' },
-  analysisScan: { position: 'absolute', top: -9, height: 21, justifyContent: 'center' },
-  analysisScanHalo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 10 },
+  analysisPhoto: { position: 'absolute', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(92, 48, 210, 0.14)', zIndex: 1 },
+  analysisVeil: { position: 'absolute', borderRadius: 18, backgroundColor: 'rgba(32, 12, 92, 0.08)', zIndex: 2 },
+  analysisScan: { position: 'absolute', top: -9, height: 22, justifyContent: 'center', zIndex: 3 },
+  analysisScanHalo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 11 },
   analysisScanCore: { width: '100%', height: 3, borderRadius: 2, backgroundColor: colors.lime },
-  analysisScanCoreCheck: { backgroundColor: colors.peach },
-  corner: { position: 'absolute', width: 32, height: 32, borderColor: colors.lime },
-  cornerCheck: { borderColor: colors.peach },
-  cornerTL: { left: 13, top: 13, borderLeftWidth: 5, borderTopWidth: 5, borderTopLeftRadius: 9 },
-  cornerTR: { right: 13, top: 13, borderRightWidth: 5, borderTopWidth: 5, borderTopRightRadius: 9 },
-  cornerBL: { left: 13, bottom: 13, borderLeftWidth: 5, borderBottomWidth: 5, borderBottomLeftRadius: 9 },
-  cornerBR: { right: 13, bottom: 13, borderRightWidth: 5, borderBottomWidth: 5, borderBottomRightRadius: 9 },
+  analysisScanCoreCheck: { backgroundColor: colors.gold },
+  corner: { position: 'absolute', width: 32, height: 32, borderColor: colors.lime, zIndex: 4 },
+  cornerCheck: { borderColor: colors.gold },
+  cornerTL: { left: 13, top: 13, borderLeftWidth: 5, borderTopWidth: 5, borderTopLeftRadius: 10 },
+  cornerTR: { right: 13, top: 13, borderRightWidth: 5, borderTopWidth: 5, borderTopRightRadius: 10 },
+  cornerBL: { left: 13, bottom: 13, borderLeftWidth: 5, borderBottomWidth: 5, borderBottomLeftRadius: 10 },
+  cornerBR: { right: 13, bottom: 13, borderRightWidth: 5, borderBottomWidth: 5, borderBottomRightRadius: 10 },
   tutorBanner: {
     height: 108,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
+    zIndex: 2,
   },
   tutorBannerShort: {
     height: 94,
@@ -663,28 +753,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    position: 'relative',
   },
   tutorMascotStageShort: {
     width: 78,
     height: 78,
   },
-  tutorHalo: {
-    position: 'absolute',
-    width: 82,
-    height: 82,
-    borderRadius: 41,
-    backgroundColor: 'rgba(124, 60, 255, 0.16)',
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(167, 139, 250, 0.45)',
-  },
-  tutorHaloShort: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-  },
-  tutorHaloCheck: { borderColor: 'rgba(255,184,107,0.55)', backgroundColor: 'rgba(255, 184, 107, 0.12)' },
-  tutorHaloReady: { borderColor: colors.lime, backgroundColor: 'rgba(216, 255, 62, 0.14)' },
   tutorCopy: { flex: 1, minWidth: 0, alignItems: 'flex-start', justifyContent: 'center' },
   guideBubble: {
     height: 24,
@@ -694,44 +768,53 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     marginBottom: 5,
   },
-  guideBubbleCheck: { backgroundColor: colors.peach },
+  guideBubbleCheck: { backgroundColor: colors.gold },
   guideBubbleReady: { backgroundColor: colors.lime },
   guideText: { fontFamily: fonts.bodyBold, color: colors.ink, fontSize: 11, lineHeight: 14 },
   title: { fontFamily: fonts.display, color: colors.paper, fontSize: 22, lineHeight: 28, height: 28 },
   titleNarrow: { fontSize: 20, lineHeight: 25, height: 25 },
-  subtitle: { fontFamily: fonts.body, color: '#CCC4E6', fontSize: 12.5, lineHeight: 17.5, height: 36, marginTop: 3 },
+  subtitle: { fontFamily: fonts.body, color: '#EFEAFF', fontSize: 12.5, lineHeight: 17.5, height: 36, marginTop: 3 },
   messageScroll: { flex: 1 },
-  messageArea: { flexGrow: 1, justifyContent: 'center', paddingBottom: 12, gap: 6 },
+  messageArea: { flexGrow: 1, justifyContent: 'center', paddingTop: 10, paddingBottom: 14, gap: 10 },
   messageAreaShort: { paddingTop: 6 },
-  messageMascotWrap: { height: 184, alignItems: 'center', justifyContent: 'center' },
-  messageHalo: {
-    position: 'absolute',
-    width: 158,
-    height: 158,
-    borderRadius: 79,
-    backgroundColor: 'rgba(124, 60, 255, 0.18)',
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(167, 139, 250, 0.42)',
-  },
+  messageMascotWrap: { height: 172, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   messageGlyph: {
     position: 'absolute',
     right: '21%',
-    bottom: 10,
+    bottom: 8,
+    width: 46,
+    height: 46,
+    borderRadius: 999,
+  },
+  messageGlyphFace: {
     width: 46,
     height: 46,
     borderRadius: 999,
     backgroundColor: colors.lime,
+    borderWidth: 1.25,
+    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
   },
   messageGlyphGold: { backgroundColor: colors.gold },
-  messageCard: { minHeight: 168, padding: 20 },
-  messageTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 25, lineHeight: 29, marginTop: 10 },
+  messageCardWrap: { width: '100%', position: 'relative' },
+  messageCard: {
+    minHeight: 158,
+    borderRadius: 28,
+    borderWidth: 1.4,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
+    padding: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  messageTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 24, lineHeight: 29, marginTop: 10 },
   messageTitleNarrow: { fontSize: 22, lineHeight: 26 },
   messageText: { fontFamily: fonts.body, color: colors.inkSoft, fontSize: 14, lineHeight: 21, marginTop: 8 },
-  commercialTimer: { marginTop: 6 },
-  messageActions: { gap: 8, paddingTop: 6 },
+  commercialTimer: { marginTop: 4 },
+  messageActions: { gap: 8, paddingTop: 8 },
   backLink: { minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-  backLinkText: { fontFamily: fonts.bodyBold, color: '#CEC7E8', fontSize: 13 },
+  backLinkText: { fontFamily: fonts.bodyBold, color: colors.violetDeep, fontSize: 13.5 },
 });

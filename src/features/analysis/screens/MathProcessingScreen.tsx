@@ -1,16 +1,15 @@
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
-import { createNativeLoop } from '../../../shared/motion/nativeMotion';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import { assertSessionActive, captureSession } from '../../../shared/services/sessionGuard';
-import { borders, colors, fonts } from '../../../shared/theme';
+import { colors, fonts } from '../../../shared/theme';
 import type { CommercialAccess, MathAnalysis, RootStackParamList } from '../../../shared/types';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import {
@@ -21,11 +20,17 @@ import {
 import { Chip } from '../../../shared/ui/Chip';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicButton } from '../../../shared/ui/ComicButton';
-import { ComicCard } from '../../../shared/ui/ComicCard';
 import { Enter } from '../../../shared/ui/Enter';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import {
+  CHECK_HERO_GRADIENT,
+  ROYAL_HERO_GRADIENT,
+  RoyalHeroCanopyBackdrop,
+  StudioCardBackdrop,
+} from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { QuotaResetTimer } from '../../access/components/QuotaResetTimer';
 import { useCommercial } from '../../access/context/CommercialContext';
@@ -60,9 +65,9 @@ export function MathProcessingScreen({ route, navigation }: Props) {
   const [feedback, setFeedback] = useState(false);
   const [preparingLesson, setPreparingLesson] = useState(false);
   const [sceneReady, setSceneReady] = useState(reducedMotion);
-  const haloSpin = useRef(new Animated.Value(0)).current;
   const returningFromPaywall = useRef(false);
   const { mode, math, requestId, userId, origin } = route.params;
+  const topSpace = Math.max(insets.top ?? 0, 0);
   const [preview] = useState(() => {
     try {
       const draft = readMathDraft(mode, captureSession(userId));
@@ -77,33 +82,6 @@ export function MathProcessingScreen({ route, navigation }: Props) {
   };
 
   useEffect(() => {
-    if (!focused || !sceneReady || reducedMotion || state.kind !== 'working') {
-      haloSpin.stopAnimation();
-      return undefined;
-    }
-    const loop = createNativeLoop(haloSpin, 26_000);
-    loop.start();
-    return () => {
-      loop.stop();
-      haloSpin.stopAnimation();
-    };
-  }, [focused, haloSpin, reducedMotion, sceneReady, state.kind]);
-
-  const haloSpinStyle = useMemo(
-    () => ({
-      transform: [
-        {
-          rotate: haloSpin.interpolate({
-            inputRange: [0, 1],
-            outputRange: ['0deg', '360deg'],
-          }),
-        },
-      ],
-    }),
-    [haloSpin],
-  );
-
-  useEffect(() => {
     if (reducedMotion) {
       setSceneReady(true);
       return undefined;
@@ -112,21 +90,25 @@ export function MathProcessingScreen({ route, navigation }: Props) {
     let settled = false;
     let raf1 = 0;
     let raf2 = 0;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const markReady = () => {
       if (settled) return;
       settled = true;
       raf1 = requestAnimationFrame(() => {
-        raf2 = requestAnimationFrame(() => setSceneReady(true));
+        raf2 = requestAnimationFrame(() => {
+          settleTimer = setTimeout(() => setSceneReady(true), 80);
+        });
       });
     };
     const unsubscribe = navigation.addListener('transitionEnd', (event) => {
       if (!event.data.closing) markReady();
     });
-    const fallback = setTimeout(markReady, 550);
+    const fallback = setTimeout(markReady, 620);
     return () => {
       settled = true;
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
+      if (settleTimer) clearTimeout(settleTimer);
       clearTimeout(fallback);
       unsubscribe();
     };
@@ -169,9 +151,16 @@ export function MathProcessingScreen({ route, navigation }: Props) {
   }, [commercialAccess?.canAnalyze, feedback]));
 
   useEffect(() => {
+    if (!sceneReady) return undefined;
     let mounted = true;
     let session: ReturnType<typeof captureSession>;
-    try { session = captureSession(userId); } catch { setState({ kind: 'error', message: 'Contul s-a schimbat. Revino acasă și reia problema.' }); return; }
+    try {
+      session = captureSession(userId);
+    } catch {
+      clearPendingAnalysis(requestId);
+      setState({ kind: 'error', message: 'Contul s-a schimbat. Revino acasă și reia problema.' });
+      return undefined;
+    }
     savePendingWrittenMath(mode, math, requestId, userId);
     const active = () => { if (!mounted) return false; try { assertSessionActive(session); return true; } catch { return false; } };
     setState({ kind: 'working' });
@@ -186,7 +175,9 @@ export function MathProcessingScreen({ route, navigation }: Props) {
           const params: RootStackParamList['Lesson'] = { lesson: result, lessonId, source: 'flow' };
           beginLessonPresentation(lessonId);
           navigation.preload('Lesson', params);
-          const celebrationBeat = new Promise<void>((resolve) => { setTimeout(resolve, 520); });
+          const celebrationBeat = reducedMotion
+            ? Promise.resolve()
+            : new Promise<void>((resolve) => { setTimeout(resolve, 520); });
           await waitForLessonPresentation(lessonId);
           await celebrationBeat;
           if (!active()) return;
@@ -216,7 +207,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
         }
       });
     return () => { mounted = false; clearTimeout(timer); };
-  }, [attempt, math, mode, navigation, origin, requestId, userId]);
+  }, [attempt, math, mode, navigation, origin, reducedMotion, requestId, sceneReady, userId]);
 
   const edit = () => {
     clearPendingAnalysis(requestId);
@@ -249,104 +240,160 @@ export function MathProcessingScreen({ route, navigation }: Props) {
     : state.kind === 'commercial' ? 'point' : 'oops';
 
   return (
-    <View style={[styles.safe, { paddingHorizontal: gutter, paddingTop: insets.top ?? 0 }]}>
-      <StatusBar style="light" />
-      <ComicBackdrop dark />
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          {working ? <View style={[styles.brandDot, isCheck && styles.brandDotCheck]} /> : null}
-          <Text style={styles.brand}>{working ? 'Profu’ lucrează' : 'Profu’ de mate'}</Text>
-        </View>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={working ? 'Continuă analiza în fundal și revino acasă' : 'Înapoi acasă'}
-          pressedScale={0.95}
-          haptic="selection"
-          onPress={goHome}
-          backdrop={
-            <CachedOutsetShadow
-              borderRadius={999}
-              shadow={LIQUID_SHADOWS.darkOutset}
-              padTop={3}
-              padX={5}
-              padBottom={9}
-            />
-          }
-          contentStyle={styles.home}
+    <View style={styles.safe}>
+      <ComicBackdrop />
+
+      <View style={styles.canopyOuter}>
+        <CachedOutsetShadow
+          topFlat
+          borderRadius={30}
+          shadow={LIQUID_SHADOWS.canopyArchOutset}
+          padTop={0}
+          padX={8}
+          padBottom={20}
+        />
+        <View
+          style={[
+            working ? styles.heroCanopy : styles.compactCanopy,
+            isVeryShort && working && styles.heroCanopyShort,
+            { paddingTop: topSpace + 4, paddingHorizontal: gutter },
+          ]}
         >
-          <CachedInsetRelief borderRadius={999} shadow={LIQUID_SHADOWS.darkInset} />
-          <MiniGlyph name="back" size={16} color={colors.paper} />
-          <Text style={styles.homeText}>ACASĂ</Text>
-        </PressableScale>
+          <RoyalHeroCanopyBackdrop
+            colors={isCheck ? CHECK_HERO_GRADIENT : ROYAL_HERO_GRADIENT}
+            topLeftAccent={isCheck ? '#FFD84D' : '#43D6E6'}
+            bottomRightAccent={isCheck ? '#FF9E68' : '#D8FF3E'}
+            rimRadius={30}
+          />
+          <View style={styles.header}>
+            <View style={styles.brandRow}>
+              {working ? (
+                <View style={[styles.brandDotHalo, isCheck && styles.brandDotHaloCheck]}>
+                  <View style={[styles.brandDot, isCheck && styles.brandDotCheck]} />
+                </View>
+              ) : null}
+              <Text style={styles.brand}>{working ? 'Profu’ lucrează' : 'Profu’ de mate'}</Text>
+            </View>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={working ? 'Continuă analiza în fundal și revino acasă' : 'Înapoi acasă'}
+              pressedScale={0.95}
+              haptic="selection"
+              onPress={goHome}
+              backdrop={
+                <CachedOutsetShadow
+                  borderRadius={999}
+                  shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                  padTop={4}
+                  padX={6}
+                  padBottom={10}
+                />
+              }
+              contentStyle={styles.home}
+            >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(255, 255, 255, 0.28)', 'rgba(255, 255, 255, 0.12)']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <CachedInsetRelief borderRadius={999} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
+              <View style={styles.frontLayer}>
+                <MiniGlyph name="back" size={16} color={colors.paper} />
+              </View>
+              <Text style={styles.homeText}>ACASĂ</Text>
+            </PressableScale>
+          </View>
+
+          {working ? (
+            <View style={styles.workingCopy}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.74}
+                style={[styles.title, styles.workingTitle, isNarrow && styles.titleNarrow, isNarrow && styles.workingTitleNarrow]}
+              >
+                {title}
+              </Text>
+              <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.copy, styles.workingSubtitle]}>{message}</Text>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, isVeryShort && styles.contentCompact]}
+        contentContainerStyle={[styles.content, isVeryShort && styles.contentCompact, { paddingHorizontal: gutter }]}
         bounces={false}
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.stage, isVeryShort && styles.stageCompact, !working && styles.messageStage]}>
-          <View style={[styles.halo, !working && styles.messageHalo]} />
-          {working ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.haloOrbit, isCheck && styles.haloOrbitCheck, preparingLesson && styles.haloOrbitReady, haloSpinStyle]}
-            />
-          ) : null}
           {working ? (
             <View style={styles.paperWrap}>
-              <CachedOutsetShadow borderRadius={26} shadow={LIQUID_SHADOWS.darkOutset} />
+              <CachedOutsetShadow
+                borderRadius={28}
+                shadow={isCheck ? LIQUID_SHADOWS.roseSoftOutset : LIQUID_SHADOWS.cardOutset}
+                padTop={12}
+                padX={16}
+                padBottom={22}
+              />
               <View style={[styles.paper, isVeryShort && styles.paperCompact]}>
-                <CachedInsetRelief borderRadius={26} shadow={LIQUID_SHADOWS.cardInset} />
+                <StudioCardBackdrop checkTheme={isCheck} />
+                <CachedInsetRelief
+                  borderRadius={27}
+                  shadow={isCheck ? LIQUID_SHADOWS.roseSoftInset : LIQUID_SHADOWS.cardInset}
+                  zIndex={0}
+                />
                 <View style={styles.paperTopBand}>
-                  <View style={styles.paperDot} />
-                  <View style={styles.paperDot} />
-                  <Text style={styles.paperLabel}>{isCheck ? 'VERIFICĂM ÎMPREUNĂ' : 'PROBLEMA TA'}</Text>
+                  <View style={[styles.paperDot, isCheck && styles.paperDotCheck]} />
+                  <Text style={[styles.paperLabel, isCheck && styles.paperLabelCheck]}>
+                    {isCheck ? 'VERIFICĂM ÎMPREUNĂ' : 'PROBLEMA TA'}
+                  </Text>
                 </View>
                 <View style={styles.formula}>
                   {preview ? <MathExpression document={preview} accessibilityLabel="Problema trimisă spre analiză" /> : <AppIcon name="practice" size={62} />}
                 </View>
-                <View style={styles.paperRule} />
+                <View style={[styles.paperRule, isCheck && styles.paperRuleCheck]} />
               </View>
             </View>
           ) : null}
 
           <View pointerEvents="none" style={[styles.mascotWrap, !working && styles.messageMascotWrap]}>
+            <SpotlightAura
+              size={working ? (isVeryShort ? 124 : 148) : 156}
+              tone={working ? (isCheck ? 'peach' : 'violet') : state.kind === 'commercial' ? 'peach' : 'rose'}
+              active={focused && (working ? sceneReady : true)}
+            />
             {working ? (
               <View style={[styles.bubble, isCheck && styles.bubbleCheck, preparingLesson && styles.bubbleReady]}>
                 <Text numberOfLines={1} style={styles.bubbleText}>{preparingLesson ? 'Gata! O așez…' : 'Hai să vedem!'}</Text>
               </View>
             ) : null}
-            <Mascot pose={mascotPose} size={working ? (isVeryShort ? 124 : 146) : 148} active={focused && (working ? sceneReady : true)} />
+            <Mascot pose={mascotPose} size={working ? (isVeryShort ? 122 : 144) : 146} active={focused && (working ? sceneReady : true)} />
           </View>
         </View>
 
-        {working ? (
-          <View style={styles.workingCopy}>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.74}
-              style={[styles.title, styles.workingTitle, isNarrow && styles.titleNarrow, isNarrow && styles.workingTitleNarrow]}
-            >
-              {title}
-            </Text>
-            <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.copy, styles.workingSubtitle]}>{message}</Text>
-          </View>
-        ) : (
+        {!working ? (
           <>
-            <Enter delay={60} distance={14}>
-              <ComicCard
-                tone="paper"
-                depth={6}
-                radius={24}
-                borderWidth={borders.thick}
-                shadowColor="#09061B"
-                shine
-                contentStyle={styles.messageCard}
-              >
-                <View accessibilityRole="alert">
+            <Enter delay={60} distance={14} style={styles.messageCardWrap}>
+              <CachedOutsetShadow
+                borderRadius={28}
+                shadow={LIQUID_SHADOWS.cardOutset}
+                padTop={12}
+                padX={16}
+                padBottom={22}
+              />
+              <View style={styles.messageCard}>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['#FFFFFF', '#FBF8FF']}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <CachedInsetRelief borderRadius={27} shadow={LIQUID_SHADOWS.cardInset} zIndex={0} />
+                <View accessibilityRole="alert" style={styles.frontLayer}>
                   <Chip
                     label={state.kind === 'rejected' ? 'HAI SĂ MAI ÎNCERCĂM' : state.kind === 'commercial' ? 'CONTINUĂ ÎN RITMUL TĂU' : 'MAI ÎNCERCĂM O DATĂ'}
                     tone={state.kind === 'commercial' ? 'gold' : state.kind === 'rejected' ? 'peach' : 'roseSoft'}
@@ -354,7 +401,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
                   <Text style={[styles.title, isNarrow && styles.titleNarrow, styles.messageTitle]}>{title}</Text>
                   <Text accessibilityLiveRegion="polite" style={[styles.copy, styles.messageCopy]}>{message}</Text>
                 </View>
-              </ComicCard>
+              </View>
             </Enter>
             {state.kind === 'commercial' && (state.access?.resetAt ?? commercialAccess?.resetAt) ? (
               <Enter delay={110} distance={14}>
@@ -374,10 +421,10 @@ export function MathProcessingScreen({ route, navigation }: Props) {
               </Enter>
             ) : null}
           </>
-        )}
+        ) : null}
       </ScrollView>
 
-      <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <View style={[styles.actions, { paddingHorizontal: gutter, paddingBottom: Math.max(insets.bottom, 12) }]}>
         {working ? <AnalysisActivity preparing={preparingLesson} check={isCheck} active={focused && sceneReady} /> : null}
         {state.kind === 'error' ? (
           <>
@@ -424,46 +471,57 @@ export function MathProcessingScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.ink, overflow: 'hidden' },
-  header: { minHeight: 66, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  safe: { flex: 1, backgroundColor: colors.canvas, overflow: 'hidden' },
+  frontLayer: { zIndex: 2 },
+  canopyOuter: { position: 'relative', zIndex: 4 },
+  compactCanopy: {
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    paddingBottom: 10,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroCanopy: {
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    paddingBottom: 18,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroCanopyShort: { paddingBottom: 12 },
+  header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, zIndex: 2 },
   brandRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  brandDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.lime },
-  brandDotCheck: { backgroundColor: colors.peach },
+  brandDotHalo: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(216, 255, 62, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandDotHaloCheck: { backgroundColor: 'rgba(255, 212, 71, 0.28)' },
+  brandDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.lime },
+  brandDotCheck: { backgroundColor: colors.gold },
   brand: { fontFamily: fonts.displaySemi, color: colors.paper, fontSize: 19 },
   home: {
-    height: 42,
+    height: 40,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    borderWidth: 1.1,
-    borderColor: 'rgba(196, 176, 255, 0.34)',
-    backgroundColor: 'rgba(38, 28, 84, 0.92)',
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
     borderRadius: 999,
     overflow: 'hidden',
     position: 'relative',
   },
-  homeText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 12, letterSpacing: 0.8 },
+  homeText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 12, letterSpacing: 0.8, zIndex: 2 },
   scroll: { flex: 1 },
-  content: { flexGrow: 1, paddingVertical: 18, justifyContent: 'center', gap: 24 },
-  contentCompact: { paddingVertical: 10, gap: 14 },
-  stage: { height: 244, justifyContent: 'center', alignItems: 'center' },
+  content: { flexGrow: 1, paddingVertical: 16, justifyContent: 'center', gap: 18 },
+  contentCompact: { paddingVertical: 10, gap: 12 },
+  stage: { height: 238, justifyContent: 'center', alignItems: 'center' },
   stageCompact: { height: 186 },
-  halo: { position: 'absolute', width: 224, height: 224, borderRadius: 112, backgroundColor: 'rgba(124, 60, 255, 0.22)', right: 0, top: 6 },
-  haloOrbit: {
-    position: 'absolute',
-    width: 244,
-    height: 244,
-    borderRadius: 122,
-    right: -10,
-    top: -4,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(167, 139, 250, 0.42)',
-  },
-  haloOrbitCheck: { borderColor: 'rgba(255, 184, 107, 0.5)' },
-  haloOrbitReady: { borderColor: colors.lime },
   paperWrap: {
     width: '86%',
     alignSelf: 'flex-start',
@@ -471,62 +529,65 @@ const styles = StyleSheet.create({
   },
   paper: {
     width: '100%',
-    minHeight: 172,
-    padding: 17,
-    paddingRight: 72,
-    borderRadius: 26,
-    borderWidth: 1.1,
-    borderColor: 'rgba(255, 255, 255, 0.94)',
+    minHeight: 176,
+    padding: 18,
+    paddingRight: 74,
+    borderRadius: 28,
+    borderWidth: 1.4,
+    borderColor: '#FFFFFF',
     backgroundColor: '#FFFFFF',
     overflow: 'hidden',
     position: 'relative',
   },
-  paperCompact: { minHeight: 146, paddingVertical: 12 },
-  paperTopBand: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  paperDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.violetSoft },
-  paperLabel: { fontFamily: fonts.bodyBold, color: colors.violetDeep, fontSize: 11, letterSpacing: 0.8 },
-  formula: { minHeight: 82, maxHeight: 108, justifyContent: 'center', overflow: 'hidden' },
-  paperRule: { height: 1.5, backgroundColor: colors.borderHairline },
-  mascotWrap: { position: 'absolute', bottom: -6, right: -8, alignItems: 'center' },
+  paperCompact: { minHeight: 148, paddingVertical: 12 },
+  paperTopBand: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 6, zIndex: 2 },
+  paperDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.violet },
+  paperDotCheck: { backgroundColor: colors.berry },
+  paperLabel: { fontFamily: fonts.bodyBold, color: colors.violetDeep, fontSize: 11, letterSpacing: 0.85 },
+  paperLabelCheck: { color: colors.berryDeep },
+  formula: { minHeight: 84, maxHeight: 108, justifyContent: 'center', overflow: 'hidden', zIndex: 2 },
+  paperRule: { height: 1.5, backgroundColor: colors.borderHairline, zIndex: 2 },
+  paperRuleCheck: { backgroundColor: 'rgba(214, 61, 115, 0.16)' },
+  mascotWrap: { position: 'absolute', bottom: -6, right: -8, alignItems: 'center', justifyContent: 'center' },
   bubble: {
     marginBottom: -10,
     marginRight: 6,
-    zIndex: 2,
+    zIndex: 3,
     minWidth: 108,
     height: 32,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 13,
     borderRadius: 999,
+    borderWidth: 1.25,
+    borderColor: '#FFFFFF',
     backgroundColor: colors.lime,
   },
-  bubbleCheck: { backgroundColor: colors.peach },
+  bubbleCheck: { backgroundColor: colors.gold },
   bubbleReady: { backgroundColor: colors.lime },
   bubbleText: { fontFamily: fonts.bodyBold, fontSize: 11.5, color: colors.ink },
-  workingCopy: { alignItems: 'center' },
-  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 35, color: colors.paper, textAlign: 'center' },
+  workingCopy: { alignItems: 'center', marginTop: 4, zIndex: 2 },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 35, color: colors.paper, textAlign: 'center' },
   workingTitle: { height: 35 },
-  titleNarrow: { fontSize: 26, lineHeight: 30 },
+  titleNarrow: { fontSize: 25, lineHeight: 30 },
   workingTitleNarrow: { height: 30 },
-  copy: { marginTop: 8, paddingHorizontal: 5, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: '#CEC7E8', textAlign: 'center' },
+  copy: { marginTop: 6, paddingHorizontal: 6, fontFamily: fonts.body, fontSize: 13.5, lineHeight: 20, color: '#EFEAFF', textAlign: 'center' },
   workingSubtitle: { height: 42 },
-  actions: { paddingTop: 8, gap: 6 },
+  actions: { paddingTop: 8, gap: 8 },
   report: { minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-  reportText: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#CEC7E8' },
+  reportText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.violetDeep },
   messageStage: { height: 170 },
-  messageHalo: {
-    width: 152,
-    height: 152,
-    borderRadius: 76,
-    right: undefined,
-    top: 8,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(167, 139, 250, 0.42)',
-    backgroundColor: 'rgba(124, 60, 255, 0.18)',
-  },
   messageMascotWrap: { position: 'relative', right: 0, bottom: 0 },
-  messageCard: { padding: 20 },
-  messageTitle: { color: colors.ink, textAlign: 'left', marginTop: 10, fontSize: 25, lineHeight: 29 },
+  messageCardWrap: { width: '100%', position: 'relative' },
+  messageCard: {
+    borderRadius: 28,
+    borderWidth: 1.4,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
+    padding: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  messageTitle: { color: colors.ink, textAlign: 'left', marginTop: 10, fontSize: 24, lineHeight: 29 },
   messageCopy: { color: colors.inkSoft, textAlign: 'left', paddingHorizontal: 0 },
 });

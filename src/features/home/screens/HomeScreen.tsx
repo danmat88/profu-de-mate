@@ -119,18 +119,18 @@ export function HomeScreen(props?: HomeScreenProps) {
     focused.current = true;
     navigationLocked.current = false;
     galleryLocked.current = false;
-    setGalleryBusy(false);
-    setNotebookPreview((previous) => {
-      const next = readNotebookPreview();
-      return previous.latestTitle === next.latestTitle && previous.count === next.count ? previous : next;
-    });
-    setPendingAnalysis((previous) => {
-      const next = getPreparedPendingAnalysis() ?? null;
-      return previous?.requestId === next?.requestId && previous?.mode === next?.mode ? previous : next;
-    });
-    const warmDelayMs = animateSkyDome || splashCurtain ? 880 : 120;
+    setGalleryBusy((prev) => (prev ? false : prev));
+    const warmDelayMs = animateSkyDome || splashCurtain ? 880 : 340;
     const warmTimer = setTimeout(() => {
       if (!active) return;
+      setNotebookPreview((previous) => {
+        const next = readNotebookPreview();
+        return previous.latestTitle === next.latestTitle && previous.count === next.count ? previous : next;
+      });
+      setPendingAnalysis((previous) => {
+        const next = getPreparedPendingAnalysis() ?? null;
+        return previous?.requestId === next?.requestId && previous?.mode === next?.mode ? previous : next;
+      });
       try { warmMathDrafts(captureSession()); } catch { /* Ignore when session is not yet ready. */ }
       try { prewarmNotebookPresentations(getCachedFavoriteLessons()); } catch { /* Ignore cache prewarm errors. */ }
       void preparePendingAnalysisOnStartup().then((pending) => {

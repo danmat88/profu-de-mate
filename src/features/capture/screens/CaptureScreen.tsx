@@ -4,9 +4,8 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from '../../../shared/services/haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, BackHandler, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, AppState, BackHandler, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
@@ -16,36 +15,46 @@ import {
   CachedOutsetShadow,
   LIQUID_SHADOWS,
 } from '../../../shared/ui/CachedRelief';
+import { Chip } from '../../../shared/ui/Chip';
+import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicButton } from '../../../shared/ui/ComicButton';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import { CHECK_HERO_GRADIENT, ROYAL_HERO_GRADIENT, RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import {
+  cosinePingPongRange,
   cosinePulseRange,
   createNativeLoop,
   SILKY_EASE_IN,
   SILKY_EASE_OUT,
-  sineWaveRange,
   WAVE_INPUT_17,
 } from '../../../shared/motion/nativeMotion';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import { deleteTransientCapturedSource } from '../services/temporaryImages';
-import { colors, fonts } from '../../../shared/theme';
-import type { CaptureSource, RootStackParamList } from '../../../shared/types';
+import { colors, fonts, radii } from '../../../shared/theme';
+import type { CaptureSource, FlowMode, RootStackParamList } from '../../../shared/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Capture'>;
 
-const SHUTTER_AURA_OPACITY = cosinePulseRange(0.28, 0.58);
-const SHUTTER_AURA_SCALE = cosinePulseRange(0.98, 1.14);
-const SHUTTER_BUTTON_SCALE = cosinePulseRange(1, 1.03);
+const SHUTTER_AURA_OPACITY = cosinePulseRange(0.24, 0.54);
+const SHUTTER_AURA_SCALE = cosinePulseRange(0.98, 1.13);
+const SHUTTER_BUTTON_SCALE = cosinePulseRange(1, 1.028);
+
+const ZOOM_PRESETS = [
+  { label: '1×', value: 0 },
+  { label: '1.5×', value: 0.12 },
+  { label: '2×', value: 0.25 },
+] as const;
 
 function CloseGlyph() {
   return (
-    <Svg accessible={false} width={24} height={24} viewBox="0 0 24 24">
+    <Svg accessible={false} width={22} height={22} viewBox="0 0 24 24">
       <Path d="M6 6l12 12M18 6L6 18" stroke={colors.paper} strokeWidth={2.6} strokeLinecap="round" />
     </Svg>
   );
@@ -55,98 +64,127 @@ export function CaptureScreen({ navigation, route }: Props) {
   const frame = useSafeAreaFrame();
   const responsiveLayout = useResponsiveLayout(frame);
   const liveInsets = useSafeAreaInsets();
-  const [cameraViewport, setCameraViewport] = useState(() => ({
-    layout: responsiveLayout,
-    insets: liveInsets,
-  }));
-  const stableLayout = cameraViewport.layout;
-  const stableInsets = cameraViewport.insets;
-  const { gutter, isNarrow, isVeryShort, isShort, isCompact } = stableLayout;
+  const { gutter, isVeryShort, isShort, isCompact } = responsiveLayout;
   const reducedMotion = useReducedMotion();
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [transitionSettled, setTransitionSettled] = useState(reducedMotion);
-  const [flash, setFlash] = useState(false);
+  const [activeMode, setActiveMode] = useState<FlowMode>(route.params.mode);
+  const [torch, setTorch] = useState(false);
+  const [zoomIndex, setZoomIndex] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
-  const [finderAreaSize, setFinderAreaSize] = useState({ width: 0, height: 0 });
-  const [finderHeight, setFinderHeight] = useState(isShort ? 250 : 280);
+  const [screenSize, setScreenSize] = useState({ width: frame.width, height: frame.height });
+  const [finderHeight, setFinderHeight] = useState(isShort ? 236 : 268);
   const [isFocused, setIsFocused] = useState(true);
+  const [cameraTeardownHeld, setCameraTeardownHeld] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
-  const [previewSettled, setPreviewSettled] = useState(false);
   const [cameraFailed, setCameraFailed] = useState(false);
   const [cameraSessionKey, setCameraSessionKey] = useState(0);
   const [working, setWorking] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
   const scan = useRef(new Animated.Value(0)).current;
   const shutterPulse = useRef(new Animated.Value(0)).current;
+  const shutterBlink = useRef(new Animated.Value(0)).current;
   const helpPop = useRef(new Animated.Value(0)).current;
   const cameraPreviewEntrance = useRef(new Animated.Value(0)).current;
   const scanOpacity = useRef(new Animated.Value(0)).current;
   const cameraRef = useRef<CameraView | null>(null);
+  const teardownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const capturing = useRef(false);
   const galleryPickerLocked = useRef(false);
-  const previewPaused = useRef(false);
   const focusedRef = useRef(true);
-  const isCheck = route.params.mode === 'check';
-  const scanTravel = Math.max(52, (finderHeight - 56) / 2);
-  const topSpace = Math.max(stableInsets.top, 0);
-  const bottomSpace = Math.max(stableInsets.bottom, 10);
+  const isCheck = activeMode === 'check';
+  const scanTravel = Math.max(48, (finderHeight - 52) / 2);
+  const topSpace = Math.max(liveInsets.top, 0);
+  const bottomSpace = Math.max(liveInsets.bottom, 12);
+  const zoomValue = ZOOM_PRESETS[zoomIndex]?.value ?? 0;
+  const showPermissionPrompt = permission !== null && !permission.granted;
+  const showScannerChrome = !showPermissionPrompt;
 
   useEffect(() => {
-    const widthChanged = Math.abs(responsiveLayout.width - stableLayout.width) >= 1;
-    const materialHeightChange = Math.abs(responsiveLayout.height - stableLayout.height) >= 96;
-    const fontScaleChanged = Math.abs(responsiveLayout.fontScale - stableLayout.fontScale) >= 0.01;
-    if (!widthChanged && !materialHeightChange && !fontScaleChanged) return;
-    setCameraViewport({ layout: responsiveLayout, insets: liveInsets });
-  }, [liveInsets, responsiveLayout, stableLayout.fontScale, stableLayout.height, stableLayout.width]);
-
-  useFocusEffect(useCallback(() => {
-    capturing.current = false;
-    galleryPickerLocked.current = false;
-    previewPaused.current = false;
-    setWorking(false);
-    setCaptureError(null);
-    setCameraFailed(false);
-    setPreviewSettled(false);
-    setIsFocused(true);
-    focusedRef.current = true;
-    cameraPreviewEntrance.setValue(0);
-    scanOpacity.setValue(0);
-    scan.setValue(0);
-    return () => {
-      focusedRef.current = false;
-      setIsFocused(false);
-      setCameraReady(false);
-      setPreviewSettled(false);
-      cameraPreviewEntrance.stopAnimation();
-      scanOpacity.stopAnimation();
-      scan.stopAnimation();
-      shutterPulse.stopAnimation();
-      cameraPreviewEntrance.setValue(0);
-      scanOpacity.setValue(0);
-    };
-  }, [cameraPreviewEntrance, scan, scanOpacity, shutterPulse]));
+    setActiveMode(route.params.mode);
+  }, [route.params.mode]);
 
   useEffect(() => {
+    if (!isFocused || transitionSettled) return undefined;
+    if (reducedMotion) {
+      setTransitionSettled(true);
+      return undefined;
+    }
     let active = true;
     let raf1 = 0;
     let raf2 = 0;
-    const settleAfterFrame = () => {
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    const settleAfterTransition = () => {
+      if (!active) return;
       raf1 = requestAnimationFrame(() => {
         raf2 = requestAnimationFrame(() => {
-          if (active) setTransitionSettled(true);
+          settleTimer = setTimeout(() => {
+            if (active) setTransitionSettled(true);
+          }, 80);
         });
       });
     };
     const unsubscribe = navigation.addListener('transitionEnd', (event) => {
-      if (!event.data.closing) settleAfterFrame();
+      if (!event.data.closing) settleAfterTransition();
     });
+    const fallback = setTimeout(() => {
+      if (active) setTransitionSettled(true);
+    }, 620);
     return () => {
       active = false;
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
+      if (settleTimer) clearTimeout(settleTimer);
+      clearTimeout(fallback);
       unsubscribe();
     };
-  }, [navigation]);
+  }, [isFocused, navigation, reducedMotion, transitionSettled]);
+
+  useFocusEffect(useCallback(() => {
+    if (teardownTimer.current) {
+      clearTimeout(teardownTimer.current);
+      teardownTimer.current = null;
+    }
+    setCameraTeardownHeld(false);
+    capturing.current = false;
+    galleryPickerLocked.current = false;
+    setWorking(false);
+    setCaptureError(null);
+    setCameraFailed(false);
+    setIsFocused(true);
+    focusedRef.current = true;
+    shutterBlink.setValue(0);
+    return () => {
+      focusedRef.current = false;
+      setCameraTeardownHeld(true);
+      setIsFocused(false);
+      scanOpacity.stopAnimation();
+      scan.stopAnimation();
+      shutterPulse.stopAnimation();
+      shutterBlink.stopAnimation();
+      scanOpacity.setValue(0);
+      shutterBlink.setValue(0);
+      // Defer CameraX unbind until the outgoing slide/fade transition finishes
+      // so Android never freezes the UI thread inside cameraProvider.unbindAll().
+      teardownTimer.current = setTimeout(() => {
+        teardownTimer.current = null;
+        if (!focusedRef.current) {
+          setCameraTeardownHeld(false);
+          setCameraReady(false);
+          if (!reducedMotion) setTransitionSettled(false);
+          cameraPreviewEntrance.stopAnimation();
+          cameraPreviewEntrance.setValue(0);
+        }
+      }, 460);
+    };
+  }, [cameraPreviewEntrance, reducedMotion, scan, scanOpacity, shutterBlink, shutterPulse]));
+
+  useEffect(() => () => {
+    if (teardownTimer.current) {
+      clearTimeout(teardownTimer.current);
+      teardownTimer.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     if (!isFocused || permission?.granted) return undefined;
@@ -160,13 +198,7 @@ export function CaptureScreen({ navigation, route }: Props) {
   }, [getPermission, isFocused, permission?.granted]);
 
   useEffect(() => {
-    if (transitionSettled || !isFocused) return undefined;
-    const fallback = setTimeout(() => setTransitionSettled(true), 460);
-    return () => clearTimeout(fallback);
-  }, [isFocused, transitionSettled]);
-
-  useEffect(() => {
-    if (reducedMotion || !isFocused || !previewSettled) {
+    if (reducedMotion || !isFocused || !cameraReady) {
       shutterPulse.stopAnimation();
       shutterPulse.setValue(0);
       return;
@@ -177,27 +209,27 @@ export function CaptureScreen({ navigation, route }: Props) {
       breathing.stop();
       shutterPulse.stopAnimation();
     };
-  }, [isFocused, previewSettled, reducedMotion, shutterPulse]);
+  }, [cameraReady, isFocused, reducedMotion, shutterPulse]);
 
   useEffect(() => {
-    if (!isFocused || !previewSettled) {
+    if (!isFocused || !transitionSettled || showPermissionPrompt) {
       scan.stopAnimation();
       scan.setValue(0);
       scanOpacity.setValue(0);
       return;
     }
     if (reducedMotion) {
-      scan.setValue(0);
+      scan.setValue(0.25);
       scanOpacity.setValue(0.92);
       return;
     }
     const fadeIn = Animated.timing(scanOpacity, {
       toValue: 0.96,
-      duration: 280,
+      duration: 240,
       easing: SILKY_EASE_OUT,
       useNativeDriver: true,
     });
-    const scanning = createNativeLoop(scan, 4_600);
+    const scanning = createNativeLoop(scan, 3_200);
     fadeIn.start();
     scanning.start();
     return () => {
@@ -205,7 +237,7 @@ export function CaptureScreen({ navigation, route }: Props) {
       scanning.stop();
       scan.stopAnimation();
     };
-  }, [isFocused, previewSettled, reducedMotion, scan, scanOpacity]);
+  }, [isFocused, reducedMotion, scan, scanOpacity, showPermissionPrompt, transitionSettled]);
 
   const revealCamera = useCallback(() => {
     setCameraReady(true);
@@ -213,24 +245,27 @@ export function CaptureScreen({ navigation, route }: Props) {
     setCaptureError(null);
     if (reducedMotion) {
       cameraPreviewEntrance.setValue(1);
-      setPreviewSettled(true);
       return;
     }
     Animated.timing(cameraPreviewEntrance, {
       toValue: 1,
-      duration: 320,
+      duration: 220,
       easing: SILKY_EASE_OUT,
       useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) setPreviewSettled(true);
-    });
+    }).start();
   }, [cameraPreviewEntrance, reducedMotion]);
 
-  const resumePreviewAfterFailure = useCallback(() => {
-    if (!previewPaused.current) return;
-    previewPaused.current = false;
-    void cameraRef.current?.resumePreview().catch(() => undefined);
-  }, []);
+  const triggerShutterBlink = useCallback(() => {
+    if (reducedMotion) return;
+    shutterBlink.stopAnimation();
+    shutterBlink.setValue(0.75);
+    Animated.timing(shutterBlink, {
+      toValue: 0,
+      duration: 180,
+      easing: SILKY_EASE_OUT,
+      useNativeDriver: true,
+    }).start();
+  }, [reducedMotion, shutterBlink]);
 
   const acceptImage = useCallback((raw: { uri: string; width: number; height: number }, source: CaptureSource) => {
     if (capturing.current) return;
@@ -240,11 +275,11 @@ export function CaptureScreen({ navigation, route }: Props) {
     const image = { ...raw, source };
     Haptics.notification(Haptics.NotificationFeedbackType.Success);
     beginAppTransition();
-    navigation.navigate('Review', { mode: route.params.mode, image });
-  }, [navigation, route.params.mode]);
+    navigation.navigate('Review', { mode: activeMode, image });
+  }, [activeMode, navigation]);
 
   const takePhoto = async () => {
-    if (capturing.current || working) return;
+    if (capturing.current || galleryPickerLocked.current || working) return;
     if (!permission?.granted) {
       await requestPermission();
       return;
@@ -267,7 +302,8 @@ export function CaptureScreen({ navigation, route }: Props) {
       setWorking(true);
       setCaptureError(null);
       Haptics.impact(Haptics.ImpactFeedbackStyle.Medium);
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.9, skipProcessing: false, shutterSound: true });
+      triggerShutterBlink();
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.86, skipProcessing: false, shutterSound: true });
       if (!focusedRef.current) {
         if (photo?.uri) deleteTransientCapturedSource(photo.uri);
         capturing.current = false;
@@ -284,24 +320,11 @@ export function CaptureScreen({ navigation, route }: Props) {
         if (photo?.uri) deleteTransientCapturedSource(photo.uri);
         throw new Error('Fotografia capturată nu are dimensiuni valide.');
       }
-      try {
-        await cameraRef.current.pausePreview();
-        previewPaused.current = true;
-      } catch {
-        previewPaused.current = false;
-      }
-      if (!focusedRef.current) {
-        deleteTransientCapturedSource(photo.uri);
-        capturing.current = false;
-        setWorking(false);
-        return;
-      }
       capturing.current = false;
       acceptImage(photo, 'camera');
     } catch {
       capturing.current = false;
       setWorking(false);
-      resumePreviewAfterFailure();
       setCaptureError('Nu am putut face fotografia. Ține telefonul nemișcat și încearcă din nou.');
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     }
@@ -320,9 +343,14 @@ export function CaptureScreen({ navigation, route }: Props) {
         quality: 1,
         exif: false,
       });
-      if (!focusedRef.current || result.canceled) return;
+      if (!focusedRef.current || result.canceled) {
+        const unusedUri = result.assets?.[0]?.uri;
+        if (unusedUri) deleteTransientCapturedSource(unusedUri);
+        return;
+      }
       const asset = result.assets?.[0];
       if (!asset?.uri || asset.width <= 0 || asset.height <= 0) {
+        if (asset?.uri) deleteTransientCapturedSource(asset.uri);
         setCaptureError('Fotografia aleasă nu poate fi citită. Alege altă imagine.');
         return;
       }
@@ -340,7 +368,7 @@ export function CaptureScreen({ navigation, route }: Props) {
 
   const closeHelp = useCallback(() => {
     if (reducedMotion) { setShowHelp(false); return; }
-    Animated.timing(helpPop, { toValue: 0, duration: 160, easing: SILKY_EASE_IN, useNativeDriver: true }).start(() => setShowHelp(false));
+    Animated.timing(helpPop, { toValue: 0, duration: 150, easing: SILKY_EASE_IN, useNativeDriver: true }).start(() => setShowHelp(false));
   }, [helpPop, reducedMotion]);
 
   useEffect(() => {
@@ -364,7 +392,13 @@ export function CaptureScreen({ navigation, route }: Props) {
       return;
     }
     helpPop.setValue(0);
-    Animated.timing(helpPop, { toValue: 1, duration: 240, easing: SILKY_EASE_OUT, useNativeDriver: true }).start();
+    Animated.timing(helpPop, { toValue: 1, duration: 220, easing: SILKY_EASE_OUT, useNativeDriver: true }).start();
+  };
+
+  const handleModeSwitch = (nextMode: FlowMode) => {
+    if (nextMode === activeMode || working) return;
+    Haptics.selection();
+    setActiveMode(nextMode);
   };
 
   const scanBeamStyle = useMemo(
@@ -374,7 +408,7 @@ export function CaptureScreen({ navigation, route }: Props) {
         {
           translateY: scan.interpolate({
             inputRange: WAVE_INPUT_17,
-            outputRange: sineWaveRange(0, -scanTravel),
+            outputRange: cosinePingPongRange(-scanTravel, scanTravel),
           }),
         },
       ],
@@ -421,7 +455,7 @@ export function CaptureScreen({ navigation, route }: Props) {
         {
           translateY: helpPop.interpolate({
             inputRange: [0, 1],
-            outputRange: [14, 0],
+            outputRange: [12, 0],
           }),
         },
       ],
@@ -429,26 +463,55 @@ export function CaptureScreen({ navigation, route }: Props) {
     [helpPop],
   );
 
-  const finderBoxDimensions = useMemo(() => {
-    const ratio = isCheck ? 1.08 : 4 / 3;
-    const availW = Math.max(0, finderAreaSize.width - (gutter + 6) * 2);
-    const availH = finderAreaSize.height;
+  // Compute exact viewfinder cutout rectangle for the 4-panel dimmed surround
+  const finderRect = useMemo(() => {
+    const W = screenSize.width;
+    const H = screenSize.height;
+    if (W <= 0 || H <= 0) return null;
+    const areaTop = topSpace + (isVeryShort ? 74 : 88);
+    const areaBottom = bottomSpace + (isCompact ? 196 : 218);
+    const availW = Math.max(0, W - (gutter + 4) * 2);
+    const availH = Math.max(0, H - areaTop - areaBottom);
     if (availW <= 0 || availH <= 0) return null;
+    const ratio = isCheck ? 1.06 : 1.42;
     const width = Math.min(availW, availH * ratio);
-    return { width, height: width / ratio };
-  }, [finderAreaSize.height, finderAreaSize.width, gutter, isCheck]);
+    const height = width / ratio;
+    const x = (W - width) / 2;
+    const y = areaTop + (availH - height) / 2;
+    return { x, y, width, height };
+  }, [bottomSpace, gutter, isCheck, isCompact, isVeryShort, screenSize.height, screenSize.width, topSpace]);
 
   return (
-    <View style={styles.safe}>
-      <StatusBar style="light" />
-      {permission?.granted && isFocused && transitionSettled ? (
+    <View
+      style={[styles.safe, isCheck && styles.safeCheck]}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setScreenSize((current) => (
+          Math.abs(current.width - width) < 0.5 && Math.abs(current.height - height) < 0.5
+            ? current
+            : { width, height }
+        ));
+      }}
+    >
+      {/* Warm Royal-Violet / Berry placeholder gradient visible for ~120ms while CameraX initializes */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={isCheck ? ['#3A0B28', '#22071A', '#170512'] : ['#240C5E', '#150838', '#0E0626']}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+
+      {permission?.granted && (isFocused || cameraTeardownHeld) && transitionSettled ? (
         <Animated.View style={[styles.cameraLayer, { opacity: cameraPreviewEntrance }]}>
           <CameraView
             key={cameraSessionKey}
             ref={cameraRef}
             style={StyleSheet.absoluteFill}
             facing="back"
-            flash={flash ? 'on' : 'off'}
+            flash="off"
+            enableTorch={torch}
+            zoom={zoomValue}
             mode="picture"
             animateShutter={false}
             onCameraReady={revealCamera}
@@ -462,12 +525,53 @@ export function CaptureScreen({ navigation, route }: Props) {
         </Animated.View>
       ) : null}
 
-      <Animated.View pointerEvents="none" style={[styles.cameraAtmosphere, { opacity: cameraPreviewEntrance }]}>
-        <View style={styles.cameraTint} />
-        <LinearGradient colors={['rgba(12,9,31,0.9)', 'rgba(12,9,31,0.34)', 'rgba(12,9,31,0)']} style={[styles.topGradient, { height: topSpace + 140 }]} />
-        <LinearGradient colors={['rgba(12,9,31,0)', 'rgba(12,9,31,0.68)', 'rgba(12,9,31,0.96)', '#120D2A']} style={[styles.bottomGradient, { height: bottomSpace + (isCompact ? 240 : 262) }]} />
-      </Animated.View>
+      {/* Pure-GPU 4-region viewfinder surround — zero full-screen CPU SVG bitmap */}
+      {showScannerChrome && finderRect && screenSize.width > 0 && screenSize.height > 0 ? (
+        <View pointerEvents="none" style={styles.scrimHost}>
+          <View
+            style={[
+              styles.scrimBand,
+              isCheck && styles.scrimBandCheck,
+              { top: 0, left: 0, right: 0, height: finderRect.y },
+            ]}
+          />
+          <View
+            style={[
+              styles.scrimBand,
+              isCheck && styles.scrimBandCheck,
+              { top: finderRect.y + finderRect.height, left: 0, right: 0, bottom: 0 },
+            ]}
+          />
+          <View
+            style={[
+              styles.scrimBand,
+              isCheck && styles.scrimBandCheck,
+              { top: finderRect.y, left: 0, width: finderRect.x, height: finderRect.height },
+            ]}
+          />
+          <View
+            style={[
+              styles.scrimBand,
+              isCheck && styles.scrimBandCheck,
+              { top: finderRect.y, left: finderRect.x + finderRect.width, right: 0, height: finderRect.height },
+            ]}
+          />
+          <LinearGradient
+            colors={isCheck
+              ? ['rgba(72, 10, 42, 0.80)', 'rgba(72, 10, 42, 0)']
+              : ['rgba(36, 10, 106, 0.80)', 'rgba(36, 10, 106, 0)']}
+            style={[styles.topGradient, { height: topSpace + 116 }]}
+          />
+          <LinearGradient
+            colors={isCheck
+              ? ['rgba(58, 9, 36, 0)', 'rgba(58, 9, 36, 0.72)', '#2D071F']
+              : ['rgba(28, 9, 86, 0)', 'rgba(34, 10, 104, 0.72)', '#1A0752']}
+            style={[styles.bottomGradient, { height: bottomSpace + (isCompact ? 228 : 250) }]}
+          />
+        </View>
+      ) : null}
 
+      {/* Top Chrome: Close · Live Mode Toggle (Rezolvă / Verifică) · Torch */}
       <View style={[styles.topBar, { top: topSpace + 4, paddingHorizontal: gutter }]}>
         <IconButton
           label="Închide camera"
@@ -478,56 +582,99 @@ export function CaptureScreen({ navigation, route }: Props) {
             navigation.goBack();
           }}
           dark
-          size={46}
+          size={44}
+          backdrop={
+            <CachedOutsetShadow
+              borderRadius={22}
+              shadow={LIQUID_SHADOWS.canopyGlassOutset}
+              padTop={5}
+              padX={7}
+              padBottom={12}
+            />
+          }
         >
           <CloseGlyph />
         </IconButton>
-        <View style={[styles.modeChipWrap, isNarrow && styles.modeChipNarrow]}>
-          <CachedOutsetShadow borderRadius={999} shadow={LIQUID_SHADOWS.darkOutset} padTop={3} padX={6} padBottom={10} />
-          <View style={[styles.modeChip, isCheck && styles.modeChipCheck]}>
-            <CachedInsetRelief borderRadius={999} shadow={LIQUID_SHADOWS.darkInset} />
-            <View style={[styles.modeDot, isCheck && styles.modeDotCheck]} />
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.modeChipText}>{isCheck ? 'VERIFICĂ REZOLVAREA' : 'REZOLVĂ PROBLEMA'}</Text>
+
+        <View style={styles.modeSwitchWrap}>
+          <CachedOutsetShadow borderRadius={radii.pill} shadow={LIQUID_SHADOWS.canopyGlassOutset} padTop={4} padX={7} padBottom={12} />
+          <View style={[styles.modeSwitch, isCheck && styles.modeSwitchCheck]}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={isCheck
+                ? ['rgba(181, 23, 91, 0.62)', 'rgba(116, 14, 58, 0.82)']
+                : ['rgba(104, 40, 240, 0.62)', 'rgba(54, 14, 152, 0.82)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: !isCheck }}
+              accessibilityLabel="Mod Rezolvă problema"
+              onPress={() => handleModeSwitch('solve')}
+              style={[styles.modeTab, !isCheck && styles.modeTabActive]}
+            >
+              <View style={[styles.modeTabDot, !isCheck ? styles.modeTabDotSolve : styles.modeTabDotIdle]} />
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, !isCheck && styles.modeTabTextActive]}>
+                Rezolvă
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isCheck }}
+              accessibilityLabel="Mod Verifică rezolvarea"
+              onPress={() => handleModeSwitch('check')}
+              style={[styles.modeTab, isCheck && styles.modeTabActive]}
+            >
+              <View style={[styles.modeTabDot, isCheck ? styles.modeTabDotCheck : styles.modeTabDotIdle]} />
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, isCheck && styles.modeTabTextActive]}>
+                Verifică
+              </Text>
+            </Pressable>
           </View>
         </View>
-        {permission?.granted ? (
+
+        {showScannerChrome ? (
           <IconButton
-            label={flash ? 'Oprește blițul' : 'Pornește blițul'}
-            disabled={working}
+            label={torch ? 'Oprește lanterna' : 'Pornește lanterna'}
+            disabled={working || !permission?.granted}
             dimWhenDisabled={false}
-            active={flash}
-            dark={!flash}
-            onPress={() => { Haptics.selection(); setFlash((value) => !value); }}
-            size={46}
+            active={torch}
+            dark={!torch}
+            onPress={() => { Haptics.selection(); setTorch((value) => !value); }}
+            size={44}
+            backdrop={
+              <CachedOutsetShadow
+                borderRadius={22}
+                shadow={torch ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.canopyGlassOutset}
+                padTop={5}
+                padX={7}
+                padBottom={12}
+              />
+            }
           >
-            <AppIcon name="flash" size={30} />
+            <AppIcon name="flash" size={26} />
           </IconButton>
-        ) : <View style={{ width: 46, height: 46 }} />}
+        ) : <View style={{ width: 44, height: 44 }} />}
       </View>
 
-      {permission?.granted ? (
-        <View
-          pointerEvents="box-none"
-          onLayout={(event) => {
-            const { width, height } = event.nativeEvent.layout;
-            setFinderAreaSize((current) => (
-              Math.abs(current.width - width) < 0.5 && Math.abs(current.height - height) < 0.5
-                ? current
-                : { width, height }
-            ));
-          }}
-          style={[styles.finderArea, {
-            top: topSpace + (isVeryShort ? 74 : 88),
-            bottom: bottomSpace + (isCompact ? 164 : 182),
-            paddingHorizontal: gutter + 6,
-          }]}
-        >
+      {/* Precision Viewfinder Cutout + Optical Scan Beam + Shutter Blink */}
+      {!showPermissionPrompt ? (
+        finderRect ? (
           <View
+            pointerEvents="none"
             onLayout={(event) => setFinderHeight(event.nativeEvent.layout.height)}
             style={[
               styles.finder,
               isCheck && styles.finderCheck,
-              finderBoxDimensions ? { width: finderBoxDimensions.width, height: finderBoxDimensions.height } : null,
+              {
+                left: finderRect.x,
+                top: finderRect.y,
+                width: finderRect.width,
+                height: finderRect.height,
+              },
             ]}
           >
             <Animated.View
@@ -536,43 +683,97 @@ export function CaptureScreen({ navigation, route }: Props) {
             >
               <LinearGradient
                 colors={isCheck
-                  ? ['rgba(255,184,107,0)', 'rgba(255,184,107,0.34)', 'rgba(255,184,107,0)']
-                  : ['rgba(201,255,59,0)', 'rgba(201,255,59,0.32)', 'rgba(201,255,59,0)']}
+                  ? ['rgba(255,212,71,0)', 'rgba(255,212,71,0.38)', 'rgba(255,212,71,0)']
+                  : ['rgba(216,255,62,0)', 'rgba(216,255,62,0.34)', 'rgba(216,255,62,0)']}
                 style={styles.scanAura}
               />
               <View style={[styles.scanLine, isCheck && styles.scanLineCheck]} />
             </Animated.View>
+
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.shutterBlinkOverlay, { opacity: shutterBlink }]}
+            />
 
             <View style={[styles.corner, styles.cornerTL, isCheck && styles.cornerCheck]} />
             <View style={[styles.corner, styles.cornerTR, isCheck && styles.cornerCheck]} />
             <View style={[styles.corner, styles.cornerBL, isCheck && styles.cornerCheck]} />
             <View style={[styles.corner, styles.cornerBR, isCheck && styles.cornerCheck]} />
           </View>
-        </View>
+        ) : null
       ) : (
-        <View style={[styles.permissionPanel, { paddingTop: topSpace + 80, paddingBottom: bottomSpace + 24, paddingHorizontal: gutter + 18 }]}>
-          {permission === null ? (
-            <PlayfulLoader inverse label="Deschid camera" />
-          ) : (
-            <>
-              <View style={styles.permissionMascot}>
-                <View style={styles.permissionHalo} />
-                <Mascot pose="point" size={126} active />
+        <View style={styles.permissionScreen}>
+          <ComicBackdrop />
+          <View style={styles.permissionCanopyOuter}>
+            <CachedOutsetShadow
+              topFlat
+              borderRadius={34}
+              shadow={LIQUID_SHADOWS.canopyArchOutset}
+              padTop={0}
+              padX={8}
+              padBottom={22}
+            />
+            <View style={[styles.permissionCanopy, { paddingTop: topSpace + (isVeryShort ? 66 : 78) }]}>
+              <RoyalHeroCanopyBackdrop
+                colors={isCheck ? CHECK_HERO_GRADIENT : ROYAL_HERO_GRADIENT}
+                topLeftAccent={isCheck ? '#FFD84D' : '#43D6E6'}
+                bottomRightAccent={isCheck ? '#FF9E68' : '#D8FF3E'}
+                rimRadius={34}
+              />
+              <View style={[styles.permissionMascot, isVeryShort && styles.permissionMascotShort]}>
+                <SpotlightAura size={isVeryShort ? 114 : 138} tone="onViolet" active />
+                <Mascot pose="point" size={isVeryShort ? 104 : 124} active />
               </View>
-              <Text style={styles.permissionTitle}>Activează camera</Text>
-              <Text style={styles.permissionText}>Avem nevoie de ea numai când fotografiezi un exercițiu.</Text>
-              <View style={styles.permissionButtonWrap}>
-                <ComicButton
-                  compact
-                  title={permission.canAskAgain ? 'Permite accesul' : 'Deschide setările'}
-                  trailingIcon="next"
-                  tone="lime"
-                  onPress={() => {
-                    if (permission.canAskAgain) void requestPermission();
-                    else void Linking.openSettings();
-                  }}
+            </View>
+          </View>
+
+          <ScrollView
+            style={styles.permissionScroll}
+            bounces={false}
+            overScrollMode="never"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[styles.permissionBody, { paddingBottom: bottomSpace + 16, paddingHorizontal: gutter + 6 }]}
+          >
+            <View style={styles.permissionCardWrap}>
+              <CachedOutsetShadow
+                borderRadius={28}
+                shadow={LIQUID_SHADOWS.cardOutset}
+                padTop={12}
+                padX={16}
+                padBottom={22}
+              />
+              <View style={styles.permissionCard}>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['#FFFFFF', '#FBF8FF']}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
                 />
+                <CachedInsetRelief borderRadius={27} shadow={LIQUID_SHADOWS.cardInset} zIndex={0} />
+                <Chip
+                  label="ACCES CAMERĂ"
+                  tone={isCheck ? 'gold' : 'lime'}
+                  style={styles.frontLayer}
+                />
+                <Text style={styles.permissionTitle}>Activează camera</Text>
+                <Text style={styles.permissionText}>
+                  Avem nevoie de ea numai când fotografiezi un exercițiu.
+                </Text>
               </View>
+            </View>
+
+            <View style={styles.permissionActions}>
+              <ComicButton
+                compact
+                title={permission.canAskAgain ? 'Permite accesul' : 'Deschide setările'}
+                trailingIcon="next"
+                tone={isCheck ? 'gold' : 'lime'}
+                onPress={() => {
+                  if (permission.canAskAgain) void requestPermission();
+                  else void Linking.openSettings();
+                }}
+              />
               <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel="Alege o fotografie din galerie"
@@ -580,23 +781,73 @@ export function CaptureScreen({ navigation, route }: Props) {
                 dimWhenDisabled={false}
                 haptic="selection"
                 onPress={() => void pickFromGallery()}
+                backdrop={
+                  <CachedOutsetShadow
+                    borderRadius={radii.pill}
+                    shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                    padTop={8}
+                    padX={12}
+                    padBottom={16}
+                  />
+                }
                 style={styles.permissionGalleryWrap}
                 contentStyle={styles.permissionGallery}
               >
-                <AppIcon name="gallery" size={30} />
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['#FFFFFF', '#F5EEFF']}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={0} />
+                <View style={styles.frontLayer}>
+                  <AppIcon name="gallery" size={26} />
+                </View>
                 <Text style={styles.permissionGalleryText}>Alege din galerie</Text>
               </PressableScale>
-            </>
-          )}
+            </View>
+          </ScrollView>
         </View>
       )}
 
-      {permission?.granted ? (
-        <View style={[styles.bottomChrome, { bottom: bottomSpace + 12, paddingHorizontal: gutter + 14 }]}>
-          <View style={styles.captureGuide}>
-            <View style={[styles.captureGuideDot, isCheck && styles.captureGuideDotCheck]} />
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={styles.captureHint}>{isCheck ? 'Prinde enunțul și rezolvarea ta' : 'Prinde tot enunțul în cadru'}</Text>
+      {/* Bottom Studio Dock: Zoom (1× / 1.5× / 2×) + Hint + Galerie · Shutter · Ajutor */}
+      {!showPermissionPrompt ? (
+        <View style={[styles.bottomChrome, { bottom: bottomSpace + 10, paddingHorizontal: gutter + 10 }]}>
+          <View style={styles.utilityRow}>
+            <View style={styles.zoomBar}>
+              {ZOOM_PRESETS.map((preset, idx) => {
+                const active = idx === zoomIndex;
+                return (
+                  <Pressable
+                    key={preset.label}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Mărire ${preset.label}`}
+                    accessibilityState={{ selected: active }}
+                    disabled={working}
+                    onPress={() => {
+                      if (idx === zoomIndex) return;
+                      Haptics.selection();
+                      setZoomIndex(idx);
+                    }}
+                    style={[styles.zoomChip, active && (isCheck ? styles.zoomChipActiveCheck : styles.zoomChipActive)]}
+                  >
+                    <Text style={[styles.zoomText, active && styles.zoomTextActive]}>
+                      {preset.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
+
+          <View style={styles.captureGuideRow}>
+            <View style={[styles.captureGuideDot, isCheck && styles.captureGuideDotCheck]} />
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={styles.captureHint}>
+              {isCheck ? 'Prinde enunțul și rezolvarea ta' : 'Încadrează exercițiul în fereastră'}
+            </Text>
+          </View>
+
           <View style={styles.controls}>
             <View style={styles.sideControl}>
               <PressableScale
@@ -609,21 +860,32 @@ export function CaptureScreen({ navigation, route }: Props) {
                 onPress={() => void pickFromGallery()}
                 backdrop={
                   <CachedOutsetShadow
-                    borderRadius={19}
-                    shadow={LIQUID_SHADOWS.darkOutset}
-                    padTop={3}
-                    padX={5}
-                    padBottom={9}
+                    borderRadius={20}
+                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={4}
+                    padX={6}
+                    padBottom={12}
                   />
                 }
                 contentStyle={styles.sideIcon}
               >
-                <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.darkInset} />
-                <AppIcon name="gallery" size={34} />
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255, 255, 255, 0.28)', 'rgba(255, 255, 255, 0.12)']}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <CachedInsetRelief borderRadius={20} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
+                <View style={styles.frontLayer}>
+                  <AppIcon name="gallery" size={30} />
+                </View>
               </PressableScale>
               <Text style={styles.sideLabel}>Galerie</Text>
             </View>
+
             <View style={styles.shutterStage}>
+              <SpotlightAura size={isCompact ? 86 : 96} tone={isCheck ? 'peach' : 'lime'} />
               <Animated.View
                 pointerEvents="none"
                 style={[
@@ -638,30 +900,39 @@ export function CaptureScreen({ navigation, route }: Props) {
                   accessibilityLabel={cameraFailed ? 'Repornește camera' : 'Fă fotografia'}
                   disabled={working}
                   onPress={() => void takePhoto()}
-                  style={({ pressed }) => [styles.shutterOuter, isCompact && styles.shutterOuterCompact, pressed && styles.shutterPressed]}
+                  style={({ pressed }) => [
+                    styles.shutterOuter,
+                    isCheck && styles.shutterOuterCheck,
+                    isCompact && styles.shutterOuterCompact,
+                    pressed && styles.shutterPressed,
+                  ]}
                 >
                   <View style={[styles.shutterInner, isCheck && styles.shutterInnerCheck, isCompact && styles.shutterInnerCompact]}>
                     <LinearGradient
                       colors={isCheck
-                        ? ['#FFC0A3', '#FF8D6B', '#EE6846']
-                        : ['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                        ? ['#FFE98A', '#FFD04A', '#F4AA1C']
+                        : ['#F2FF82', '#D8FF3E', '#B5EB0A']}
                       start={{ x: 0.12, y: 0 }}
                       end={{ x: 0.88, y: 1 }}
                       style={StyleSheet.absoluteFill}
                     />
                     <CachedInsetRelief
                       borderRadius={35}
-                      shadow={isCheck ? LIQUID_SHADOWS.peachInset : LIQUID_SHADOWS.limeInset}
+                      shadow={isCheck ? LIQUID_SHADOWS.goldInset : LIQUID_SHADOWS.limeInset}
+                      zIndex={0}
                     />
-                    {working
-                      ? <PlayfulLoader micro />
-                      : cameraFailed
-                        ? <AppIcon name="retake" size={39} />
-                        : <View style={styles.shutterLensRing} />}
+                    <View style={styles.frontLayer}>
+                      {working
+                        ? <PlayfulLoader micro />
+                        : cameraFailed
+                          ? <AppIcon name="retake" size={38} />
+                          : <View style={styles.shutterLensRing} />}
+                    </View>
                   </View>
                 </Pressable>
               </Animated.View>
             </View>
+
             <View style={styles.sideControl}>
               <PressableScale
                 accessibilityRole="button"
@@ -672,20 +943,36 @@ export function CaptureScreen({ navigation, route }: Props) {
                 onPress={toggleHelp}
                 backdrop={
                   <CachedOutsetShadow
-                    borderRadius={19}
-                    shadow={showHelp ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.darkOutset}
-                    padTop={3}
-                    padX={5}
-                    padBottom={9}
+                    borderRadius={20}
+                    shadow={showHelp
+                      ? (isCheck ? LIQUID_SHADOWS.goldOutset : LIQUID_SHADOWS.limeOutset)
+                      : LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={4}
+                    padX={6}
+                    padBottom={12}
                   />
                 }
-                contentStyle={[styles.sideIcon, showHelp && styles.sideIconActive]}
+                contentStyle={[styles.sideIcon, showHelp && (isCheck ? styles.sideIconActiveCheck : styles.sideIconActive)]}
               >
-                <CachedInsetRelief
-                  borderRadius={19}
-                  shadow={showHelp ? LIQUID_SHADOWS.limeInset : LIQUID_SHADOWS.darkInset}
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={showHelp
+                    ? (isCheck ? ['#FFE98A', '#FFD04A', '#F4AA1C'] : ['#F2FF82', '#D8FF3E', '#B5EB0A'])
+                    : ['rgba(255, 255, 255, 0.28)', 'rgba(255, 255, 255, 0.12)']}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
                 />
-                <AppIcon name="help" size={34} />
+                <CachedInsetRelief
+                  borderRadius={20}
+                  shadow={showHelp
+                    ? (isCheck ? LIQUID_SHADOWS.goldInset : LIQUID_SHADOWS.limeInset)
+                    : LIQUID_SHADOWS.canopyGlassInset}
+                  zIndex={0}
+                />
+                <View style={styles.frontLayer}>
+                  <AppIcon name="help" size={30} />
+                </View>
               </PressableScale>
               <Text style={styles.sideLabel}>Ajutor</Text>
             </View>
@@ -697,29 +984,60 @@ export function CaptureScreen({ navigation, route }: Props) {
         <View
           accessibilityRole="alert"
           style={[
-            styles.errorBanner,
-            permission?.granted
-              ? { bottom: bottomSpace + (isCompact ? 174 : 192), left: gutter, right: gutter }
-              : { top: topSpace + 72, left: gutter, right: gutter },
+            styles.errorBannerWrap,
+            showScannerChrome
+              ? { bottom: bottomSpace + (isCompact ? 204 : 224), left: gutter, right: gutter }
+              : { top: topSpace + 74, left: gutter, right: gutter },
           ]}
         >
-          <Text style={styles.errorText}>{captureError}</Text>
+          <CachedOutsetShadow borderRadius={18} shadow={LIQUID_SHADOWS.roseSoftOutset} padTop={4} padX={8} padBottom={12} />
+          <View style={styles.errorBanner}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#FF6C84', '#E13458']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <CachedInsetRelief borderRadius={18} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
+            <Text style={styles.errorText}>{captureError}</Text>
+          </View>
         </View>
       ) : null}
 
       {showHelp ? (
-        <Animated.View style={[styles.helpBubble, { left: gutter, right: gutter, bottom: bottomSpace + (isCompact ? 172 : 190) }, helpBubbleStyle]}>
-          <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.darkOutset} />
-          <View style={styles.helpIcon}><AppIcon name="hint" size={35} /></View>
-          <View style={styles.helpCopy}>
-            <Text style={styles.helpTitle}>Pentru o fotografie clară</Text>
-            <Text style={styles.helpText}>
-              {isCheck
-                ? 'Ține telefonul paralel cu foaia, evită umbrele și include atât enunțul, cât și rezolvarea ta.'
-                : 'Ține telefonul paralel cu foaia, evită umbrele și include tot enunțul exercițiului.'}
-            </Text>
+        <Animated.View style={[styles.helpBubbleWrap, { left: gutter, right: gutter, bottom: bottomSpace + (isCompact ? 200 : 222) }, helpBubbleStyle]}>
+          <CachedOutsetShadow borderRadius={26} shadow={LIQUID_SHADOWS.cardOutset} padTop={10} padX={14} padBottom={20} />
+          <View style={styles.helpBubble}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#FFFFFF', '#FBF8FF']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <CachedInsetRelief borderRadius={25} shadow={LIQUID_SHADOWS.cardInset} zIndex={0} />
+            <View style={[styles.helpIcon, isCheck && styles.helpIconCheck]}>
+              <AppIcon name="hint" size={32} />
+            </View>
+            <View style={styles.helpCopy}>
+              <Text style={styles.helpTitle}>Pentru o fotografie clară</Text>
+              <Text style={styles.helpText}>
+                {isCheck
+                  ? 'Ține telefonul paralel cu foaia, folosește 1.5× pentru scris mic și include atât enunțul, cât și pașii tăi.'
+                  : 'Ține telefonul paralel cu foaia, aprinde lanterna dacă e umbră și prinde tot enunțul în cadru.'}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Închide ajutorul"
+              hitSlop={9}
+              onPress={toggleHelp}
+              style={styles.helpClose}
+            >
+              <CloseGlyph />
+            </Pressable>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Închide ajutorul" hitSlop={9} onPress={toggleHelp} style={styles.helpClose}><CloseGlyph /></Pressable>
         </Animated.View>
       ) : null}
     </View>
@@ -727,46 +1045,66 @@ export function CaptureScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, width: '100%', backgroundColor: '#0C091F', overflow: 'hidden' },
-  cameraLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#0C091F' },
-  cameraAtmosphere: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 2 },
-  cameraTint: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(14,10,36,0.06)' },
+  safe: { flex: 1, width: '100%', backgroundColor: '#140933', overflow: 'hidden' },
+  safeCheck: { backgroundColor: '#24081B' },
+  cameraLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  scrimHost: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 3 },
+  scrimBand: { position: 'absolute', backgroundColor: 'rgba(18, 7, 52, 0.52)' },
+  scrimBandCheck: { backgroundColor: 'rgba(46, 8, 30, 0.52)' },
   topGradient: { position: 'absolute', top: 0, left: 0, right: 0 },
   bottomGradient: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  topBar: { position: 'absolute', zIndex: 20, left: 0, right: 0, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  modeChipWrap: { maxWidth: 228, position: 'relative' },
-  modeChipNarrow: { maxWidth: 202 },
-  modeChip: {
-    minHeight: 42,
-    borderRadius: 999,
-    backgroundColor: 'rgba(28, 20, 68, 0.92)',
-    borderWidth: 1.1,
-    borderColor: 'rgba(196, 176, 255, 0.34)',
-    paddingHorizontal: 15,
+  frontLayer: { zIndex: 2 },
+  topBar: {
+    position: 'absolute',
+    zIndex: 20,
+    left: 0,
+    right: 0,
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  modeSwitchWrap: { flex: 1, maxWidth: 224, position: 'relative' },
+  modeSwitch: {
+    height: 42,
+    borderRadius: radii.pill,
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
+    padding: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
     overflow: 'hidden',
     position: 'relative',
   },
-  modeChipCheck: { borderColor: 'rgba(255, 184, 107, 0.48)' },
-  modeDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.lime },
-  modeDotCheck: { backgroundColor: colors.peach },
-  modeChipText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 11.5, letterSpacing: 0.75 },
-  finderArea: { position: 'absolute', zIndex: 4, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
+  modeSwitchCheck: { borderColor: 'rgba(255, 232, 168, 0.44)' },
+  modeTab: {
+    flex: 1,
+    height: '100%',
+    borderRadius: radii.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    zIndex: 2,
+  },
+  modeTabActive: { backgroundColor: '#FFFFFF' },
+  modeTabDot: { width: 7, height: 7, borderRadius: 4 },
+  modeTabDotSolve: { backgroundColor: colors.violet },
+  modeTabDotCheck: { backgroundColor: colors.berry },
+  modeTabDotIdle: { backgroundColor: 'rgba(255, 255, 255, 0.5)' },
+  modeTabText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: 'rgba(255, 255, 255, 0.90)' },
+  modeTabTextActive: { color: colors.ink },
   finder: {
-    width: '100%',
-    maxWidth: '100%',
-    maxHeight: '100%',
-    aspectRatio: 4 / 3,
-    borderRadius: 26,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    backgroundColor: 'rgba(12,9,31,0.06)',
+    position: 'absolute',
+    zIndex: 5,
+    borderRadius: 4,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
     overflow: 'hidden',
   },
-  finderCheck: { aspectRatio: 1.08, borderColor: 'rgba(255,184,107,0.3)' },
+  finderCheck: { borderColor: 'rgba(255, 224, 130, 0.38)' },
   scanBeamWrap: {
     position: 'absolute',
     top: '50%',
@@ -784,93 +1122,214 @@ const styles = StyleSheet.create({
     left: 0,
     borderRadius: 11,
   },
-  scanLine: { height: 3, borderRadius: 2, backgroundColor: colors.lime },
-  scanLineCheck: { backgroundColor: colors.peach },
-  corner: { position: 'absolute', width: 38, height: 38, borderColor: colors.lime },
-  cornerCheck: { borderColor: colors.peach },
-  cornerTL: { left: 0, top: 0, borderLeftWidth: 4.5, borderTopWidth: 4.5, borderTopLeftRadius: 26 },
-  cornerTR: { right: 0, top: 0, borderRightWidth: 4.5, borderTopWidth: 4.5, borderTopRightRadius: 26 },
-  cornerBL: { left: 0, bottom: 0, borderLeftWidth: 4.5, borderBottomWidth: 4.5, borderBottomLeftRadius: 26 },
-  cornerBR: { right: 0, bottom: 0, borderRightWidth: 4.5, borderBottomWidth: 4.5, borderBottomRightRadius: 26 },
-  bottomChrome: { position: 'absolute', zIndex: 20, left: 0, right: 0, alignItems: 'center', gap: 6 },
-  captureGuide: { minHeight: 36, borderRadius: 999, backgroundColor: 'rgba(24,18,58,0.92)', borderWidth: 1.1, borderColor: 'rgba(196,176,255,0.32)', paddingHorizontal: 15, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  captureGuideDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.lime },
-  captureGuideDotCheck: { backgroundColor: colors.peach },
-  captureHint: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 11.5, lineHeight: 15, textAlign: 'center' },
-  controls: { width: '100%', height: 102, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sideControl: { width: 72, minHeight: 78, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  scanLine: { height: 2.8, borderRadius: 2, backgroundColor: colors.lime },
+  scanLineCheck: { backgroundColor: colors.gold },
+  shutterBlinkOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: '#FFFFFF',
+  },
+  corner: { position: 'absolute', width: 34, height: 34, borderColor: colors.lime },
+  cornerCheck: { borderColor: colors.gold },
+  cornerTL: { left: 0, top: 0, borderLeftWidth: 4.5, borderTopWidth: 4.5, borderTopLeftRadius: 6 },
+  cornerTR: { right: 0, top: 0, borderRightWidth: 4.5, borderTopWidth: 4.5, borderTopRightRadius: 6 },
+  cornerBL: { left: 0, bottom: 0, borderLeftWidth: 4.5, borderBottomWidth: 4.5, borderBottomLeftRadius: 6 },
+  cornerBR: { right: 0, bottom: 0, borderRightWidth: 4.5, borderBottomWidth: 4.5, borderBottomRightRadius: 6 },
+  bottomChrome: { position: 'absolute', zIndex: 20, left: 0, right: 0, alignItems: 'center', gap: 7 },
+  utilityRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  zoomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    padding: 3.5,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    backgroundColor: 'rgba(18, 7, 52, 0.56)',
+  },
+  zoomChip: {
+    minWidth: 44,
+    height: 28,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  zoomChipActive: { backgroundColor: colors.lime },
+  zoomChipActiveCheck: { backgroundColor: colors.gold },
+  zoomText: { fontFamily: fonts.bodyBold, fontSize: 11.5, color: 'rgba(255, 255, 255, 0.88)' },
+  zoomTextActive: { color: colors.ink },
+  captureGuideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  captureGuideDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.lime },
+  captureGuideDotCheck: { backgroundColor: colors.gold },
+  captureHint: { fontFamily: fonts.bodyBold, color: '#F5F0FF', fontSize: 12, lineHeight: 16, textAlign: 'center' },
+  controls: { width: '100%', height: 100, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sideControl: { width: 74, minHeight: 76, alignItems: 'center', justifyContent: 'center', gap: 5 },
   sideIcon: {
     width: 56,
-    height: 54,
-    borderRadius: 19,
-    backgroundColor: 'rgba(36, 26, 82, 0.92)',
-    borderWidth: 1.1,
-    borderColor: 'rgba(196, 176, 255, 0.34)',
+    height: 52,
+    borderRadius: 20,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
     position: 'relative',
   },
-  sideIconActive: { backgroundColor: colors.lime, borderColor: 'rgba(255, 255, 255, 0.72)' },
-  sideLabel: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 11.5 },
-  shutterStage: { width: 104, height: 104, alignItems: 'center', justifyContent: 'center' },
+  sideIconActive: { borderColor: '#F4FFA6' },
+  sideIconActiveCheck: { borderColor: '#FFF4B8' },
+  sideLabel: { fontFamily: fonts.bodyBold, color: '#F5F0FF', fontSize: 11.5, letterSpacing: 0.15 },
+  shutterStage: { width: 106, height: 100, alignItems: 'center', justifyContent: 'center' },
   shutterAura: {
     position: 'absolute',
-    width: 98,
-    height: 98,
-    borderRadius: 49,
-    backgroundColor: 'rgba(216,255,62,0.22)',
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: 'rgba(216, 255, 62, 0.24)',
   },
   shutterAuraCheck: {
-    backgroundColor: 'rgba(255,184,107,0.24)',
+    backgroundColor: 'rgba(255, 212, 71, 0.28)',
   },
   shutterOuter: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     borderWidth: 3.5,
-    borderColor: 'rgba(255, 255, 255, 0.94)',
-    backgroundColor: 'rgba(23,19,55,0.52)',
+    borderColor: 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: 'rgba(42, 14, 126, 0.42)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shutterOuterCompact: { width: 78, height: 78, borderRadius: 39 },
+  shutterOuterCheck: {
+    backgroundColor: 'rgba(116, 14, 62, 0.42)',
+  },
+  shutterOuterCompact: { width: 76, height: 76, borderRadius: 38 },
   shutterInner: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    borderWidth: 1.1,
-    borderColor: 'rgba(255, 255, 255, 0.72)',
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.78)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
     position: 'relative',
   },
-  shutterInnerCheck: { borderColor: 'rgba(255, 232, 222, 0.72)' },
-  shutterInnerCompact: { width: 62, height: 62, borderRadius: 31 },
+  shutterInnerCheck: { borderColor: 'rgba(255, 248, 220, 0.82)' },
+  shutterInnerCompact: { width: 60, height: 60, borderRadius: 30 },
   shutterLensRing: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 2.25,
-    borderColor: 'rgba(23,19,55,0.26)',
+    borderColor: 'rgba(23, 19, 55, 0.26)',
   },
   shutterPressed: { transform: [{ scale: 0.91 }] },
-  permissionPanel: { flex: 1, zIndex: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#17132E' },
-  permissionMascot: { width: 146, height: 146, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  permissionHalo: { position: 'absolute', width: 128, height: 128, borderRadius: 64, backgroundColor: 'rgba(124, 60, 255, 0.16)', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(167, 139, 250, 0.4)' },
-  permissionTitle: { fontFamily: fonts.display, color: colors.paper, fontSize: 27, lineHeight: 31, textAlign: 'center' },
-  permissionText: { maxWidth: 300, marginTop: 5, fontFamily: fonts.body, color: '#CFC7E0', fontSize: 13.5, lineHeight: 19, textAlign: 'center' },
-  permissionButtonWrap: { width: '100%', maxWidth: 330, marginTop: 20 },
-  permissionGalleryWrap: { marginTop: 8 },
-  permissionGallery: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18 },
-  permissionGalleryText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 13.5 },
-  errorBanner: { position: 'absolute', zIndex: 35, minHeight: 48, borderRadius: 16, backgroundColor: '#D84A61', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8 },
-  errorText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 12, lineHeight: 16, textAlign: 'center' },
-  helpBubble: { position: 'absolute', zIndex: 40, minHeight: 84, borderRadius: 24, borderWidth: 1.1, borderColor: 'rgba(255, 255, 255, 0.94)', backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 14, paddingVertical: 12 },
-  helpIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.limeSoft, alignItems: 'center', justifyContent: 'center' },
-  helpCopy: { flex: 1, minWidth: 0 },
-  helpTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 15, lineHeight: 18 },
+  permissionScreen: { flex: 1, zIndex: 10, backgroundColor: colors.canvas },
+  permissionCanopyOuter: { position: 'relative', zIndex: 2 },
+  permissionCanopy: {
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
+    paddingBottom: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  permissionMascot: { width: 146, height: 138, alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  permissionMascotShort: { width: 122, height: 112 },
+  permissionScroll: { flex: 1 },
+  permissionBody: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 18, paddingTop: 14 },
+  permissionCardWrap: { width: '100%', maxWidth: 356, position: 'relative' },
+  permissionCard: {
+    borderRadius: 28,
+    borderWidth: 1.4,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 22,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
+  },
+  permissionTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 25, lineHeight: 30, textAlign: 'center', marginTop: 10, zIndex: 2 },
+  permissionText: { maxWidth: 300, marginTop: 6, fontFamily: fonts.body, color: colors.inkSoft, fontSize: 13.5, lineHeight: 20, textAlign: 'center', zIndex: 2 },
+  permissionActions: { width: '100%', maxWidth: 336, gap: 10 },
+  permissionGalleryWrap: { alignSelf: 'stretch', position: 'relative' },
+  permissionGallery: {
+    minHeight: 50,
+    borderRadius: radii.pill,
+    borderWidth: 1.25,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 18,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
+  },
+  permissionGalleryText: { fontFamily: fonts.bodyBold, color: colors.violetDeep, fontSize: 14, zIndex: 2 },
+  errorBannerWrap: { position: 'absolute', zIndex: 35 },
+  errorBanner: {
+    minHeight: 46,
+    borderRadius: 18,
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  errorText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 12.5, lineHeight: 16.5, textAlign: 'center', zIndex: 2 },
+  helpBubbleWrap: { position: 'absolute', zIndex: 40 },
+  helpBubble: {
+    minHeight: 86,
+    borderRadius: 26,
+    borderWidth: 1.4,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  helpIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: colors.limeSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  helpIconCheck: { backgroundColor: colors.goldSoft },
+  helpCopy: { flex: 1, minWidth: 0, zIndex: 2 },
+  helpTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 15.5, lineHeight: 19 },
   helpText: { marginTop: 2, fontFamily: fonts.body, color: colors.inkSoft, fontSize: 12.5, lineHeight: 16.5 },
-  helpClose: { width: 38, height: 38, borderRadius: 13, borderWidth: 1.5, borderColor: colors.ink, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  helpClose: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.violetDeep,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
 });

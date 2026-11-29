@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTransitionMotion } from '../context/TransitionMotionContext';
 
 type TransitionEvent = {
@@ -20,12 +20,12 @@ type TransitionNavigation = {
  * Returns `false` while the native stack push transition is sliding in, then
  * flips to `true` once `transitionEnd` fires (with a bounded fallback).
  * Keeping ambient loops, layout animations, WebView mounts and background calls
- * paused until `transitionEnd` lets the screen glide in at a locked 60fps.
+ * paused until `transitionEnd` lets the screen glide in at a locked 60/120fps.
  */
 export function useTransitionSettled(
   navigation: TransitionNavigation | undefined,
   reducedMotion: boolean,
-  fallbackMs = 520,
+  fallbackMs = 600,
 ): boolean {
   const [settled, setSettled] = useState(reducedMotion);
 
@@ -36,32 +36,48 @@ export function useTransitionSettled(
     }
     let done = false;
     let fallback: ReturnType<typeof setTimeout> | null = null;
-    let settleFrame: number | null = null;
+    let settleFrame1: number | null = null;
+    let settleFrame2: number | null = null;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const clearFallback = () => {
       if (fallback) {
         clearTimeout(fallback);
         fallback = null;
       }
     };
-    const clearSettleFrame = () => {
-      if (settleFrame !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(settleFrame);
-        settleFrame = null;
+    const clearSettleWork = () => {
+      if (settleFrame1 !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(settleFrame1);
+        settleFrame1 = null;
+      }
+      if (settleFrame2 !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(settleFrame2);
+        settleFrame2 = null;
+      }
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+        settleTimer = null;
       }
     };
     const commitSettled = () => {
       if (done) return;
       done = true;
       clearFallback();
-      clearSettleFrame();
+      clearSettleWork();
       setSettled(true);
     };
     const markSettled = () => {
       if (done) return;
       clearFallback();
+      clearSettleWork();
       if (typeof requestAnimationFrame === 'function') {
-        clearSettleFrame();
-        settleFrame = requestAnimationFrame(commitSettled);
+        settleFrame1 = requestAnimationFrame(() => {
+          settleFrame1 = null;
+          settleFrame2 = requestAnimationFrame(() => {
+            settleFrame2 = null;
+            settleTimer = setTimeout(commitSettled, 60);
+          });
+        });
       } else {
         commitSettled();
       }
@@ -73,7 +89,7 @@ export function useTransitionSettled(
 
     const unsubscribeStart = navigation?.addListener?.('transitionStart', (event) => {
       if (!done && !event.data?.closing) {
-        armFallback(fallbackMs + 100);
+        armFallback(fallbackMs + 140);
       }
     });
     const unsubscribeEnd = navigation?.addListener?.('transitionEnd', (event) => {
@@ -84,7 +100,7 @@ export function useTransitionSettled(
     return () => {
       done = true;
       clearFallback();
-      clearSettleFrame();
+      clearSettleWork();
       unsubscribeStart?.();
       unsubscribeEnd?.();
     };
@@ -101,12 +117,12 @@ type ScreenMotionOptions = {
 };
 
 /**
- * Returns `true` ONLY when this screen is focused, has finished sliding in, AND
+ * Returns `true` ONLY when this screen is focused, has finished gliding in, AND
  * no stack transition is currently running anywhere in the navigator.
  *
- * Immediately flips to `false` on `transitionStart`, `blur`, `beforeRemove`, or
- * `beginTransition()` so outgoing and incoming screens pause all animations
- * while a native screen transition is in flight.
+ * Focus/blur transitions are deferred past the active native animation window
+ * so neither the outgoing screen (push) nor the returning screen (pop) suffers
+ * synchronous mid-transition React re-render storms.
  */
 export function useScreenMotionActive(
   navigation: TransitionNavigation | undefined,
@@ -114,63 +130,110 @@ export function useScreenMotionActive(
   options?: ScreenMotionOptions,
 ): boolean {
   const initiallySettled = options?.initiallySettled ?? false;
-  const fallbackMs = options?.fallbackMs ?? 520;
+  const fallbackMs = options?.fallbackMs ?? 600;
   const [focused, setFocused] = useState(() => navigation?.isFocused?.() ?? true);
+  const wantFocusedRef = useRef(focused);
   // Subscribe to global transitions ONLY while this screen is focused so covered
   // stack screens never re-render when deeper screens navigate.
   const { isTransitioning } = useTransitionMotion(focused && !reducedMotion);
   const pushedSettled = useTransitionSettled(navigation, reducedMotion || initiallySettled, fallbackMs);
-  const [localTransitioning, setLocalTransitioning] = useState(false);
 
   useEffect(() => {
     if (!navigation?.addListener) return undefined;
-    let localWatchdog: ReturnType<typeof setTimeout> | null = null;
-    const clearLocalWatchdog = () => {
-      if (localWatchdog) {
-        clearTimeout(localWatchdog);
-        localWatchdog = null;
+    let focusTimer: ReturnType<typeof setTimeout> | null = null;
+    let raf1: number | null = null;
+    let raf2: number | null = null;
+
+    const clearPending = () => {
+      if (focusTimer) {
+        clearTimeout(focusTimer);
+        focusTimer = null;
+      }
+      if (raf1 !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(raf1);
+        raf1 = null;
+      }
+      if (raf2 !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(raf2);
+        raf2 = null;
       }
     };
-    const startLocal = () => {
-      if (reducedMotion) return;
-      setLocalTransitioning(true);
-      clearLocalWatchdog();
-      localWatchdog = setTimeout(() => {
-        localWatchdog = null;
-        setLocalTransitioning(false);
-      }, fallbackMs + 120);
-    };
-    const endLocal = () => {
-      clearLocalWatchdog();
-      setLocalTransitioning(false);
+
+    const scheduleFocusWake = (delayMs: number) => {
+      clearPending();
+      if (reducedMotion) {
+        setFocused(true);
+        return;
+      }
+      focusTimer = setTimeout(() => {
+        focusTimer = null;
+        if (wantFocusedRef.current) setFocused(true);
+      }, delayMs);
     };
 
-    const unsubFocus = navigation.addListener('focus', () => setFocused(true));
+    const unsubFocus = navigation.addListener('focus', () => {
+      wantFocusedRef.current = true;
+      // Wait for the closing transition above us to finish before waking idle loops
+      // so returning to Home / parent screens triggers ZERO mid-transition renders.
+      scheduleFocusWake(340);
+    });
+
     const unsubBlur = navigation.addListener('blur', () => {
-      setFocused(false);
-      endLocal();
+      wantFocusedRef.current = false;
+      clearPending();
+      if (reducedMotion) {
+        setFocused(false);
+        return;
+      }
+      // Defer pausing until the incoming screen finishes covering us (350ms),
+      // avoiding a synchronous Frame-0 re-render of heavy outgoing trees like Home.
+      focusTimer = setTimeout(() => {
+        focusTimer = null;
+        if (!wantFocusedRef.current) setFocused(false);
+      }, 380);
     });
+
     const unsubBeforeRemove = navigation.addListener('beforeRemove', () => {
-      setFocused(false);
-      startLocal();
+      wantFocusedRef.current = false;
+      clearPending();
+      if (reducedMotion) {
+        setFocused(false);
+        return;
+      }
+      focusTimer = setTimeout(() => {
+        focusTimer = null;
+        if (!wantFocusedRef.current) setFocused(false);
+      }, 300);
     });
-    const unsubStart = navigation.addListener('transitionStart', () => {
-      startLocal();
-    });
-    const unsubEnd = navigation.addListener('transitionEnd', () => {
-      endLocal();
+
+    const unsubEnd = navigation.addListener('transitionEnd', (event) => {
+      if (!wantFocusedRef.current || event.data?.closing) return;
+      clearPending();
+      if (reducedMotion || typeof requestAnimationFrame !== 'function') {
+        setFocused(true);
+        return;
+      }
+      raf1 = requestAnimationFrame(() => {
+        raf1 = null;
+        raf2 = requestAnimationFrame(() => {
+          raf2 = null;
+          focusTimer = setTimeout(() => {
+            focusTimer = null;
+            if (wantFocusedRef.current) setFocused(true);
+          }, 60);
+        });
+      });
     });
 
     return () => {
-      clearLocalWatchdog();
+      clearPending();
       unsubFocus?.();
       unsubBlur?.();
       unsubBeforeRemove?.();
-      unsubStart?.();
       unsubEnd?.();
     };
-  }, [fallbackMs, navigation, reducedMotion]);
+  }, [navigation, reducedMotion]);
 
   if (reducedMotion) return focused;
-  return focused && pushedSettled && !isTransitioning && !localTransitioning;
+  return focused && pushedSettled && !isTransitioning;
 }
