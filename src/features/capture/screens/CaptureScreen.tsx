@@ -36,6 +36,7 @@ import {
   WAVE_INPUT_17,
 } from '../../../shared/motion/nativeMotion';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
+import { getCachedCameraPermission, setCachedCameraPermission } from '../services/cameraPermissionCache';
 import { deleteTransientCapturedSource } from '../services/temporaryImages';
 import { colors, fonts, radii } from '../../../shared/theme';
 import type { CaptureSource, FlowMode, RootStackParamList } from '../../../shared/types';
@@ -97,8 +98,13 @@ export function CaptureScreen({ navigation, route }: Props) {
   const topSpace = Math.max(liveInsets.top, 0);
   const bottomSpace = Math.max(liveInsets.bottom, 12);
   const zoomValue = ZOOM_PRESETS[zoomIndex]?.value ?? 0;
-  const showPermissionPrompt = permission !== null && !permission.granted;
-  const showScannerChrome = !showPermissionPrompt;
+  const effectivePermission = permission ?? getCachedCameraPermission();
+  const showPermissionPrompt = effectivePermission !== null && !effectivePermission.granted;
+  const showScannerChrome = effectivePermission?.granted === true;
+
+  useEffect(() => {
+    if (permission) setCachedCameraPermission(permission);
+  }, [permission]);
 
   useEffect(() => {
     setActiveMode(route.params.mode);
@@ -661,7 +667,7 @@ export function CaptureScreen({ navigation, route }: Props) {
       </View>
 
       {/* Precision Viewfinder Cutout + Optical Scan Beam + Shutter Blink */}
-      {!showPermissionPrompt ? (
+      {showScannerChrome ? (
         finderRect ? (
           <View
             pointerEvents="none"
@@ -701,7 +707,7 @@ export function CaptureScreen({ navigation, route }: Props) {
             <View style={[styles.corner, styles.cornerBR, isCheck && styles.cornerCheck]} />
           </View>
         ) : null
-      ) : (
+      ) : showPermissionPrompt ? (
         <View style={styles.permissionScreen}>
           <ComicBackdrop />
           <View style={styles.permissionCanopyOuter}>
@@ -766,11 +772,11 @@ export function CaptureScreen({ navigation, route }: Props) {
             <View style={styles.permissionActions}>
               <ComicButton
                 compact
-                title={permission.canAskAgain ? 'Permite accesul' : 'Deschide setările'}
+                title={effectivePermission?.canAskAgain !== false ? 'Permite accesul' : 'Deschide setările'}
                 trailingIcon="next"
                 tone={isCheck ? 'gold' : 'lime'}
                 onPress={() => {
-                  if (permission.canAskAgain) void requestPermission();
+                  if (effectivePermission?.canAskAgain !== false) void requestPermission();
                   else void Linking.openSettings();
                 }}
               />
@@ -809,10 +815,10 @@ export function CaptureScreen({ navigation, route }: Props) {
             </View>
           </ScrollView>
         </View>
-      )}
+      ) : null}
 
       {/* Bottom Studio Dock: Zoom (1× / 1.5× / 2×) + Hint + Galerie · Shutter · Ajutor */}
-      {!showPermissionPrompt ? (
+      {showScannerChrome ? (
         <View style={[styles.bottomChrome, { bottom: bottomSpace + 10, paddingHorizontal: gutter + 10 }]}>
           <View style={styles.utilityRow}>
             <View style={styles.zoomBar}>

@@ -2,11 +2,12 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { Animated, BackHandler, Keyboard, StyleSheet, View } from 'react-native';
+import { Animated, AppState, BackHandler, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCommercial } from '../../features/access/context/CommercialContext';
 import { WelcomeOnboardingScreen } from '../../features/account/screens/WelcomeOnboardingScreen';
 import { getPreparedPendingAnalysis } from '../../features/analysis/services/pendingAnalysis';
+import { warmCameraPermissionCache } from '../../features/capture/services/cameraPermissionCache';
 import { getExamGuide } from '../../features/exams/data/examGuidesCatalog';
 import { getExamSimulationById } from '../../features/exams/data/examSimulationsCatalog';
 import { useExamDraft } from '../../features/exams/services/examDraftStorage';
@@ -213,6 +214,10 @@ export function StudioScreen() {
   // Pre-warm offscreen Învață and Caiet tabs quietly after onboarding is done and Home entrance settles.
   useEffect(() => {
     if (!effectiveHomeMotionReady || !ageConsentConfirmed) return undefined;
+    void warmCameraPermissionCache();
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void warmCameraPermissionCache();
+    });
     const studyTimer = setTimeout(() => {
       setMountedTabs((current) => (current.study ? current : { ...current, study: true }));
     }, 1_900);
@@ -220,6 +225,7 @@ export function StudioScreen() {
       setMountedTabs((current) => (current.notebook ? current : { ...current, notebook: true }));
     }, 2_600);
     return () => {
+      appStateSub.remove();
       clearTimeout(studyTimer);
       clearTimeout(notebookTimer);
     };
