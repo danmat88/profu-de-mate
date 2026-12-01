@@ -494,9 +494,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 46,
-    alignItems: 'center',
+    height: 38,
+    alignItems: 'flex-end',
     justifyContent: 'flex-end',
+    paddingRight: 12,
     paddingBottom: 7,
   },
   scrollFade: {
@@ -504,7 +505,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 46,
+    height: 36,
   },
   scrollCueBtnWrap: {
     zIndex: 2,

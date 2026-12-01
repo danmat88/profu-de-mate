@@ -455,8 +455,8 @@ export function SummaryScreen({ navigation, route }: Props) {
           topFlat
           shadow={LIQUID_SHADOWS.canopyArchOutset}
           padTop={0}
-          padX={10}
-          padBottom={18}
+          padX={0}
+          padBottom={28}
         />
         <View
           style={[
@@ -698,9 +698,9 @@ export function SummaryScreen({ navigation, route }: Props) {
                 <CachedOutsetShadow
                   borderRadius={radii.pill}
                   shadow={saved ? LIQUID_SHADOWS.mintSoftOutset : LIQUID_SHADOWS.cardOutsetSoft}
-                  padTop={3}
-                  padX={6}
-                  padBottom={9}
+                  padTop={6}
+                  padX={11}
+                  padBottom={15}
                 />
               }
               contentStyle={[
@@ -734,9 +734,9 @@ export function SummaryScreen({ navigation, route }: Props) {
               <CachedOutsetShadow
                 borderRadius={radii.pill}
                 shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                padTop={3}
-                padX={5}
-                padBottom={9}
+                padTop={6}
+                padX={11}
+                padBottom={15}
               />
             }
             contentStyle={[styles.shareAction, isLargeText && styles.secondaryActionLargeText]}
@@ -759,9 +759,9 @@ export function SummaryScreen({ navigation, route }: Props) {
               <CachedOutsetShadow
                 borderRadius={radii.pill}
                 shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                padTop={3}
-                padX={5}
-                padBottom={9}
+                padTop={6}
+                padX={11}
+                padBottom={15}
               />
             }
             contentStyle={[styles.reportButton, isLargeText && styles.secondaryActionLargeText]}
@@ -1081,7 +1081,7 @@ const styles = StyleSheet.create({
   },
   documentInner: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFFFF' },
 
-  actionDock: { backgroundColor: colors.canvas, paddingTop: 7, gap: 7 },
+  actionDock: { backgroundColor: 'transparent', paddingTop: 6, gap: 7, zIndex: 3 },
   secondaryActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   saveActionWrap: { flex: 1.5 },
   saveAction: {

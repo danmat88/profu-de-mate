@@ -1006,12 +1006,12 @@ export function LessonScreen({ navigation, route }: Props) {
       {/* Compact curved 3D Liquid-Glass Lesson Canopy */}
       <View style={styles.canopyWrap}>
         <CachedOutsetShadow
-          borderRadius={26}
+          borderRadius={24}
           topFlat
           shadow={LIQUID_SHADOWS.canopyArchOutset}
           padTop={0}
-          padX={10}
-          padBottom={18}
+          padX={0}
+          padBottom={28}
         />
         <View style={[styles.canopy, { paddingTop: insets.top ?? 0 }]}>
           <LinearGradient
@@ -1026,7 +1026,7 @@ export function LessonScreen({ navigation, route }: Props) {
             showGradient={false}
             bottomRightAccent={isCheck ? '#FFD447' : '#D8FF3E'}
           />
-          <CachedInsetRelief borderRadius={26} topFlat shadow={LIQUID_SHADOWS.canopyArchInset} zIndex={2} />
+          <CachedInsetRelief borderRadius={24} topFlat shadow={LIQUID_SHADOWS.canopyArchInset} zIndex={2} />
 
           <View style={[styles.canopyInner, { paddingHorizontal: gutter }]}>
             <View style={styles.canopyRow}>
@@ -1096,7 +1096,7 @@ export function LessonScreen({ navigation, route }: Props) {
               { transform: [{ translateX: cardShiftX }] },
             ]}
           >
-            <CachedOutsetShadow borderRadius={26} shadow={LIQUID_SHADOWS.cardOutset} />
+            <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.cardOutset} padTop={10} padX={16} padBottom={22} />
             <View collapsable={false} style={styles.cardFace}>
               <View style={styles.cardRibbon}>
                 <LinearGradient
@@ -1128,6 +1128,15 @@ export function LessonScreen({ navigation, route }: Props) {
                     pressedScale={0.94}
                     haptic="selection"
                     onPress={openProblem}
+                    backdrop={(
+                      <CachedOutsetShadow
+                        borderRadius={999}
+                        shadow="0 3px 6px -1px rgba(68, 18, 192, 0.28)"
+                        padTop={4}
+                        padX={8}
+                        padBottom={10}
+                      />
+                    )}
                     contentStyle={styles.problemActionPill}
                   >
                     <LinearGradient
@@ -1158,9 +1167,9 @@ export function LessonScreen({ navigation, route }: Props) {
                       borderWidth={1.1}
                       borderColor="#FFFFFF"
                       shadow={LIQUID_SHADOWS.chipSurface}
-                      padTop={2}
-                      padX={4}
-                      padBottom={5}
+                      padTop={4}
+                      padX={7}
+                      padBottom={9}
                     />
                     <View collapsable={false} style={styles.stepStampInner}>
                       <View style={[styles.stepStampDot, { backgroundColor: ribbonColors[tone] }]} />
@@ -1186,9 +1195,9 @@ export function LessonScreen({ navigation, route }: Props) {
                       borderWidth={1.1}
                       borderColor={readingScale > 1 ? '#D3BFFC' : '#FFFFFF'}
                       shadow={LIQUID_SHADOWS.chipSurface}
-                      padTop={2}
-                      padX={4}
-                      padBottom={5}
+                      padTop={4}
+                      padX={7}
+                      padBottom={9}
                     />
                     <View collapsable={false} style={styles.pillInner}>
                       <Text style={[styles.scalePillText, readingScale > 1 && styles.scalePillTextActive]}>
@@ -1213,9 +1222,9 @@ export function LessonScreen({ navigation, route }: Props) {
                         borderWidth={1.1}
                         borderColor="#FFF5BE"
                         shadow={LIQUID_SHADOWS.orbGoldSurface}
-                        padTop={2}
-                        padX={4}
-                        padBottom={5}
+                        padTop={4}
+                        padX={8}
+                        padBottom={10}
                       />
                       <View collapsable={false} style={styles.pillRow}>
                         <Text style={styles.quickResultStar}>★</Text>
@@ -1230,9 +1239,9 @@ export function LessonScreen({ navigation, route }: Props) {
                         borderWidth={1.1}
                         borderColor="#F5FFB8"
                         shadow={LIQUID_SHADOWS.orbMintSurface}
-                        padTop={2}
-                        padX={4}
-                        padBottom={5}
+                        padTop={4}
+                        padX={8}
+                        padBottom={10}
                       />
                       <View collapsable={false} style={styles.pillRowCompact}>
                         <Text style={styles.quickResultStar}>★</Text>
@@ -1273,9 +1282,9 @@ export function LessonScreen({ navigation, route }: Props) {
                 <CachedOutsetShadow
                   borderRadius={radii.pill}
                   shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                  padTop={3}
-                  padX={5}
-                  padBottom={9}
+                  padTop={6}
+                  padX={11}
+                  padBottom={15}
                 />
               }
               contentStyle={styles.prevStepAction}
@@ -1296,9 +1305,9 @@ export function LessonScreen({ navigation, route }: Props) {
               <CachedOutsetShadow
                 borderRadius={radii.pill}
                 shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                padTop={3}
-                padX={6}
-                padBottom={9}
+                padTop={6}
+                padX={11}
+                padBottom={15}
               />
             }
             contentStyle={styles.secondaryAction}
@@ -1347,9 +1356,9 @@ export function LessonScreen({ navigation, route }: Props) {
               <CachedOutsetShadow
                 borderRadius={radii.pill}
                 shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                padTop={3}
-                padX={5}
-                padBottom={9}
+                padTop={6}
+                padX={11}
+                padBottom={15}
               />
             }
             contentStyle={styles.reportAction}
@@ -1443,7 +1452,7 @@ const styles = StyleSheet.create({
   canopyWrap: {
     width: '100%',
     position: 'relative',
-    zIndex: 4,
+    zIndex: 1,
   },
   canopy: {
     width: '100%',
@@ -1506,8 +1515,8 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
 
-  progressBlock: { marginTop: 7, marginBottom: 7 },
-  stage: { flex: 1, minHeight: 0, paddingBottom: 2 },
+  progressBlock: { marginTop: 8, marginBottom: 8, zIndex: 3 },
+  stage: { flex: 1, minHeight: 0, paddingBottom: 4, zIndex: 2 },
   verdictMicroChip: {
     flexShrink: 0,
     minHeight: 18,
@@ -1571,6 +1580,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.96)',
     backgroundColor: '#FFFFFF',
     overflow: 'hidden',
+    zIndex: 1,
   },
   cardRibbon: {
     height: 4,
@@ -1586,9 +1596,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.72)',
   },
   cardMetaBar: {
-    minHeight: 40,
+    minHeight: 42,
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(124, 60, 255, 0.08)',
     flexDirection: 'row',
@@ -1743,7 +1753,7 @@ const styles = StyleSheet.create({
   documentFrame: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFFFF' },
 
   // Action dock
-  actionDock: { backgroundColor: colors.canvas, paddingTop: 7, gap: 7 },
+  actionDock: { backgroundColor: 'transparent', paddingTop: 6, gap: 7, zIndex: 3 },
   secondaryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   prevStepAction: {
     width: 46,

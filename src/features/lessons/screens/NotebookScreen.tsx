@@ -26,7 +26,7 @@ import { bundledImageSource } from '../../../shared/services/bundledImages';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
-import type { FlowMode, RootStackParamList, StoredLesson } from '../../../shared/types';
+import type { FlowMode, MathContentBlock, RichContent, RootStackParamList, StoredLesson } from '../../../shared/types';
 import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon, type AppIconName } from '../../../shared/ui/AppIcon';
 import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
@@ -53,6 +53,7 @@ import { useStudyProfile } from '../../study/services/studyStorage';
 import { type FormulaEntry } from '../../study/types';
 import { toggleFormulaFavoriteWithToast } from '../../study/utils/favoriteFormulaFeedback';
 import { getFormulaById } from '../../study/utils/studyDocumentBuilder';
+import { LessonCardMathPreview } from '../components/LessonCardMathPreview';
 import { RemoveFromNotebookModal } from '../components/RemoveFromNotebookModal';
 import { getCachedFavoriteLessons, setLessonFavorite, subscribeToFavoriteLessons } from '../services/lessons';
 import { formatLessonShareMessage } from '../utils/lessonShare';
@@ -135,6 +136,75 @@ function sameLessonList(previous: StoredLesson[], next: StoredLesson[]): boolean
   return true;
 }
 
+const TOPIC_ACTIVE_SHADOW = '0 3px 7px -1px rgba(68, 18, 192, 0.28), inset 0 1.5px 2.5px rgba(255, 255, 255, 0.36), inset 0 -2px 4px rgba(24, 4, 82, 0.26)';
+
+function pickCardProblemMath(problem: RichContent): MathContentBlock | undefined {
+  const maths = problem.filter(
+    (block): block is MathContentBlock => block.type === 'math' && Boolean(block.rendered?.svg),
+  );
+  if (maths.length === 0) return undefined;
+  const substantial = maths.find((block) => block.rendered.widthEx >= 4.2 || block.latex.trim().length >= 4);
+  if (substantial) return substantial;
+  if (maths.length === 1) {
+    const nonMathLen = problem
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text.trim())
+      .join(' ')
+      .length;
+    if (nonMathLen <= 28) return maths[0];
+  }
+  return undefined;
+}
+
+function pickCardAnswerMath(
+  finalAnswer: RichContent,
+): { block: MathContentBlock; extraCount: number } | undefined {
+  const maths = finalAnswer.filter(
+    (block): block is MathContentBlock => block.type === 'math' && Boolean(block.rendered?.svg),
+  );
+  if (maths.length === 0) return undefined;
+  const substantial = maths.find((block) => block.rendered.widthEx >= 3.2 || block.latex.trim().length >= 3);
+  if (substantial) {
+    return { block: substantial, extraCount: maths.length - 1 };
+  }
+  const nonMathLen = finalAnswer
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text.replace(/^[a-d]\)\s*/i, '').trim())
+    .join(' ')
+    .replace(/[.,:;!?·•-]+/g, '')
+    .trim().length;
+  if (nonMathLen > 16) return undefined;
+  return { block: maths[0], extraCount: maths.length - 1 };
+}
+
+function footerMetaLabel(
+  topic: string,
+  title: string,
+  stepLabel: string,
+  requestCount: number,
+  takeawayCount: number,
+): string {
+  if (requestCount >= 2) {
+    return `${requestCount} cerințe · ${stepLabel}`;
+  }
+  const cleanTopic = topic.trim();
+  const normTopic = cleanTopic.toLocaleLowerCase('ro-RO');
+  const normTitle = title.trim().toLocaleLowerCase('ro-RO');
+  const prefixLen = Math.min(10, normTopic.length, normTitle.length);
+  const duplicatesTitle =
+    normTopic.length === 0
+    || (prefixLen >= 6 && (
+      normTitle.startsWith(normTopic.slice(0, prefixLen))
+      || normTopic.startsWith(normTitle.slice(0, prefixLen))
+    ));
+  if (duplicatesTitle) {
+    return takeawayCount > 0
+      ? `${stepLabel} · ${takeawayCount} ${takeawayCount === 1 ? 'idee' : 'idei'}`
+      : stepLabel;
+  }
+  return `${stepLabel} · ${cleanTopic}`;
+}
+
 function sameProblemPreview(previous: StoredLesson, next: StoredLesson) {
   const previousPreview = notebookProblemPresentation(previous);
   const nextPreview = notebookProblemPresentation(next);
@@ -142,7 +212,10 @@ function sameProblemPreview(previous: StoredLesson, next: StoredLesson) {
     && previousPreview.title === nextPreview.title
     && previousPreview.prettySnippet === nextPreview.prettySnippet
     && previousPreview.answerPreview === nextPreview.answerPreview
-    && previousPreview.takeawayCount === nextPreview.takeawayCount;
+    && previousPreview.requestCount === nextPreview.requestCount
+    && previousPreview.takeawayCount === nextPreview.takeawayCount
+    && pickCardProblemMath(previous.problem)?.rendered.svg === pickCardProblemMath(next.problem)?.rendered.svg
+    && pickCardAnswerMath(previous.finalAnswer)?.block.rendered.svg === pickCardAnswerMath(next.finalAnswer)?.block.rendered.svg;
 }
 
 /**
@@ -248,6 +321,7 @@ type LessonRowProps = {
   newest: boolean;
   motionActive: boolean;
   isNarrow: boolean;
+  mathWidth: number;
   onOpen: (lesson: StoredLesson) => void;
   onOpenSummary: (lesson: StoredLesson) => void;
   onShare: (lesson: StoredLesson) => void;
@@ -256,14 +330,15 @@ type LessonRowProps = {
 
 /**
  * Flagship editorial study card: slim color-coded accent bar, single crisp
- * meta line, bold title, clean formula preview, highlighted final answer,
- * minimal chapter/step footer, and zero elevation overdraw for locked 60fps.
+ * meta line, bold title, native vector Fira Math formula stage, highlighted
+ * SVG final answer strip, compact metadata footer, and locked 120fps scrolling.
  */
 const LessonRow = memo(function LessonRow({
   lesson,
   newest,
   motionActive,
   isNarrow,
+  mathWidth,
   onOpen,
   onOpenSummary,
   onShare,
@@ -288,6 +363,15 @@ const LessonRow = memo(function LessonRow({
   const actionLabel = checked ? 'Vezi verificarea' : 'Vezi rezolvarea';
   const stepLabel = `${lesson.steps.length} ${lesson.steps.length === 1 ? 'pas' : 'pași'}`;
   const snippetDisplay = presentation.prettySnippet ?? presentation.snippet;
+  const problemMath = pickCardProblemMath(lesson.problem);
+  const answerMath = pickCardAnswerMath(lesson.finalAnswer);
+  const footerMeta = footerMetaLabel(
+    lesson.topic,
+    presentation.title,
+    stepLabel,
+    presentation.requestCount,
+    presentation.takeawayCount,
+  );
   const pressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -382,13 +466,52 @@ const LessonRow = memo(function LessonRow({
 
           <Text numberOfLines={2} style={styles.problemIdentity}>{presentation.title}</Text>
 
-          {snippetDisplay ? (
+          {problemMath ? (
+            <View style={styles.formulaStage}>
+              <LessonCardMathPreview
+                rendered={problemMath.rendered}
+                color={colors.ink}
+                maxWidth={mathWidth}
+                maxHeight={52}
+                unitPx={8.4}
+              />
+            </View>
+          ) : snippetDisplay ? (
             <View style={styles.snippetBox}>
               <Text numberOfLines={2} style={styles.snippetText}>{snippetDisplay}</Text>
             </View>
           ) : null}
 
-          {presentation.answerPreview ? (
+          {answerMath ? (
+            <View
+              collapsable={false}
+              style={[
+                styles.answerStrip,
+                styles.answerStripMath,
+                { backgroundColor: answerTone.bg, borderColor: answerTone.border },
+              ]}
+            >
+              <View style={[styles.answerStarBadge, { backgroundColor: answerTone.badgeBg }]}>
+                <Text style={styles.answerStarBadgeText}>★</Text>
+              </View>
+              <View style={styles.answerMathInner}>
+                <LessonCardMathPreview
+                  rendered={answerMath.block.rendered}
+                  color={answerTone.text}
+                  maxWidth={mathWidth - 36 - (answerMath.extraCount > 0 ? 44 : 0)}
+                  maxHeight={42}
+                  unitPx={7.4}
+                />
+              </View>
+              {answerMath.extraCount > 0 ? (
+                <View collapsable={false} style={[styles.answerMorePill, { borderColor: answerTone.border }]}>
+                  <Text style={[styles.answerMoreText, { color: answerTone.text }]}>
+                    +{answerMath.extraCount}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : presentation.answerPreview ? (
             <View
               collapsable={false}
               style={[
@@ -396,7 +519,9 @@ const LessonRow = memo(function LessonRow({
                 { backgroundColor: answerTone.bg, borderColor: answerTone.border },
               ]}
             >
-              <Text style={styles.answerStar}>★</Text>
+              <View style={[styles.answerStarBadge, { backgroundColor: answerTone.badgeBg }]}>
+                <Text style={styles.answerStarBadgeText}>★</Text>
+              </View>
               <Text numberOfLines={1} style={[styles.answerPreviewText, { color: answerTone.text }]}>
                 {presentation.answerPreview}
               </Text>
@@ -405,7 +530,7 @@ const LessonRow = memo(function LessonRow({
 
           <View style={styles.lessonFooter}>
             <Text numberOfLines={1} style={styles.footerMetaText}>
-              {lesson.topic} · {stepLabel}
+              {footerMeta}
             </Text>
 
             <View style={styles.quickActions}>
@@ -430,8 +555,8 @@ const LessonRow = memo(function LessonRow({
                   borderColor="#FFE48E"
                   shadow={LIQUID_SHADOWS.orbGoldSurface}
                   padTop={4}
-                  padX={6}
-                  padBottom={7}
+                  padX={8}
+                  padBottom={10}
                 />
                 <Text style={styles.summaryActionText}>★ Rezultat</Text>
               </Pressable>
@@ -456,8 +581,8 @@ const LessonRow = memo(function LessonRow({
                   borderColor="#FFFFFF"
                   shadow={LIQUID_SHADOWS.orbSurface}
                   padTop={4}
-                  padX={6}
-                  padBottom={7}
+                  padX={8}
+                  padBottom={10}
                 />
                 <Text style={styles.shareIconGlyph}>↗</Text>
               </Pressable>
@@ -482,8 +607,8 @@ const LessonRow = memo(function LessonRow({
                   borderColor="#FFFFFF"
                   shadow={LIQUID_SHADOWS.orbRoseSurface}
                   padTop={4}
-                  padX={6}
-                  padBottom={7}
+                  padX={8}
+                  padBottom={10}
                 />
                 <View style={styles.frontLayer}>
                   <MiniGlyph name="close" size={12} color={colors.berryDeep} />
@@ -507,6 +632,7 @@ const LessonRow = memo(function LessonRow({
   && previous.newest === next.newest
   && previous.motionActive === next.motionActive
   && previous.isNarrow === next.isNarrow
+  && previous.mathWidth === next.mathWidth
   && previous.onOpen === next.onOpen
   && previous.onOpenSummary === next.onOpenSummary
   && previous.onShare === next.onShare
@@ -975,6 +1101,7 @@ export function NotebookScreen({
     setSubscriptionAttempt((attempt) => attempt + 1);
   }, [notes.length]);
 
+  const lessonMathWidth = Math.max(170, Math.min(contentWidth, frame.width - gutter * 2) - 64);
   const newestNoteId = filter === 'all' && !normalizedQuery && !effectiveTopic ? notes[0]?.id : undefined;
   const renderLesson = useCallback<ListRenderItem<StoredLesson>>(({ item, index }) => (
     <StaggerCardSlot
@@ -990,13 +1117,14 @@ export function NotebookScreen({
         newest={item.id === newestNoteId}
         motionActive={motionActive}
         isNarrow={isNarrow}
+        mathWidth={lessonMathWidth}
         onOpen={openNote}
         onOpenSummary={openSummary}
         onShare={shareNote}
         onRemove={requestRemove}
       />
     </StaggerCardSlot>
-  ), [direction, generation, isNarrow, motionActive, newestNoteId, openNote, openSummary, reducedMotion, requestRemove, shareNote]);
+  ), [direction, generation, isNarrow, lessonMathWidth, motionActive, newestNoteId, openNote, openSummary, reducedMotion, requestRemove, shareNote]);
   const keyExtractor = useCallback((item: StoredLesson) => item.id, []);
   const activeTabLabel = tabOptions.find((tab) => tab.value === filter)?.label ?? 'Toate';
   const resultLabel = normalizedQuery
@@ -1574,12 +1702,12 @@ export function NotebookScreen({
                 <CachedSurface
                   borderRadius={radii.pill}
                   backgroundColor={effectiveTopic === null ? colors.violet : '#FFFFFF'}
-                  shadow={effectiveTopic === null ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                  shadow={effectiveTopic === null ? TOPIC_ACTIVE_SHADOW : LIQUID_SHADOWS.chipSurface}
                   borderWidth={1.1}
                   borderColor={effectiveTopic === null ? 'rgba(255, 255, 255, 0.34)' : '#FFFFFF'}
-                  padTop={5}
-                  padX={7}
-                  padBottom={9}
+                  padTop={6}
+                  padX={9}
+                  padBottom={11}
                 />
                 <View collapsable={false} style={styles.topicFilterPillInner}>
                   <Text style={[styles.topicFilterText, effectiveTopic === null && styles.topicFilterTextActive]}>
@@ -1597,17 +1725,17 @@ export function NotebookScreen({
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     onPress={() => chooseTopic(item.topic)}
-                    style={({ pressed }) => [styles.topicFilterPill, pressed && styles.actionPressed]}
+                    style={({ pressed }) => [styles.topicFilterPill, styles.topicFilterPillChapter, pressed && styles.actionPressed]}
                   >
                     <CachedSurface
                       borderRadius={radii.pill}
                       backgroundColor={active ? colors.violet : '#FFFFFF'}
-                      shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                      shadow={active ? TOPIC_ACTIVE_SHADOW : LIQUID_SHADOWS.chipSurface}
                       borderWidth={1.1}
                       borderColor={active ? 'rgba(255, 255, 255, 0.34)' : '#FFFFFF'}
-                      padTop={5}
-                      padX={7}
-                      padBottom={9}
+                      padTop={6}
+                      padX={9}
+                      padBottom={11}
                     />
                     <View collapsable={false} style={styles.topicFilterPillInner}>
                       <View style={[styles.topicFilterDot, { backgroundColor: active ? colors.lime : dotColor }]} />
@@ -1949,13 +2077,16 @@ const styles = StyleSheet.create({
   },
   controls: { paddingTop: 2, gap: 9 },
 
-  topicStripWrap: { marginTop: 8 },
-  topicStripContent: { gap: 8, paddingVertical: 5, alignItems: 'center' },
+  topicStripWrap: { marginTop: 6 },
+  topicStripContent: { gap: 8, paddingTop: 6, paddingBottom: 11, alignItems: 'center' },
   topicFilterPill: {
     minHeight: 34,
     borderRadius: radii.pill,
     justifyContent: 'center',
     position: 'relative',
+  },
+  topicFilterPillChapter: {
+    maxWidth: 215,
   },
   topicFilterPillInner: {
     flexDirection: 'row',
@@ -1969,8 +2100,10 @@ const styles = StyleSheet.create({
     width: 6.5,
     height: 6.5,
     borderRadius: 4,
+    flexShrink: 0,
   },
   topicFilterText: {
+    flexShrink: 1,
     fontFamily: fonts.bodyBold,
     color: colors.inkSoft,
     fontSize: 11.5,
@@ -2219,12 +2352,25 @@ const styles = StyleSheet.create({
     lineHeight: 22.5,
   },
 
+  formulaStage: {
+    marginTop: 9,
+    minHeight: 44,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 60, 255, 0.10)',
+    backgroundColor: '#F7F3FF',
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    justifyContent: 'center',
+  },
   snippetBox: {
     marginTop: 8,
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 60, 255, 0.08)',
     backgroundColor: '#F8F4FF',
-    paddingHorizontal: 11,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
   snippetText: {
     fontFamily: fonts.bodyMedium,
@@ -2234,21 +2380,55 @@ const styles = StyleSheet.create({
   },
 
   answerStrip: {
-    marginTop: 7,
-    minHeight: 33,
+    marginTop: 8,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 13,
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 14,
     borderWidth: 1,
   },
-  answerStar: {
+  answerStripMath: {
+    minHeight: 42,
+    paddingVertical: 8,
+  },
+  answerStarBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  answerStarBadgeText: {
     fontFamily: fonts.display,
-    color: colors.limeDeep,
-    fontSize: 12,
-    lineHeight: 15,
+    color: colors.ink,
+    fontSize: 11,
+    lineHeight: 13,
+    includeFontPadding: false,
+  },
+  answerMathInner: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+  },
+  answerMorePill: {
+    flexShrink: 0,
+    minWidth: 28,
+    height: 22,
+    paddingHorizontal: 7,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  answerMoreText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 10.5,
+    lineHeight: 13,
     includeFontPadding: false,
   },
   answerPreviewText: {
