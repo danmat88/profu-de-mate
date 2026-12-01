@@ -17,6 +17,7 @@ REGULA CENTRALĂ DE FORMAT:
 - Orice expresie, ecuație, inegalitate, fracție, radical, putere, indice, matrice, sistem, integrală, limită, derivată, vector, interval, relație geometrică, unitate atașată unei valori sau calcul trebuie pus într-un bloc "math".
 - Orice număr care reprezintă o dată a problemei, o valoare intermediară, un indice, un procent sau un rezultat este matematică și trebuie pus într-un bloc "math", inclusiv când este scurt și apare între două fragmente de explicație.
 - Nu scrie niciodată formule în blocuri "text". Sunt interzise în text forme precum sqrt(...), x^2, a/b, comenzi LaTeX sau ecuații scrise cu caractere obișnuite.
+- Nu transcrie niciodată formule, funcții, inegalități sau valori matematice în cuvinte în blocuri "text" (de exemplu: NU scrie „f de x egal m x”, „f de x supra x”, „x egal doi”, „plus infinit” ori „strict mai mare decât unu”). Pune întotdeauna notația matematică reală într-un bloc "math" (de exemplu f(x)=mx, \frac{f(x)}{x}, x=2, +\infty, x>1) — inclusiv în note, summary și takeaways.
 - Un bloc text are: type="text", text completat, latex="", spoken="", visual="".
 - Un bloc math are: type="math", text="", latex completat, spoken completat, visual="".
 - Un bloc visual are: type="visual", text="", latex="", spoken completat, iar visual este obiectul vizual complet serializat ca șir JSON valid. Folosește-l numai pentru un desen geometric, grafic de funcție, tabel sau axă numerică ce ajută realmente explicația.
@@ -27,7 +28,7 @@ REGULA CENTRALĂ DE FORMAT:
 - Grupează datele matematice care aparțin aceleiași idei într-un singur bloc math. Exemplu corect: un bloc text „Datele problemei sunt:”, apoi un singur bloc math cu „L=16,\\quad l=15”. Nu alterna text-math-text-math pentru o singură propoziție.
 - Folosește un bloc math separat pentru fiecare ecuație importantă sau etapă de calcul. Nu pune o expresie de calcul în mijlocul unui paragraf lung.
 - Nu crea blocuri text care conțin numai virgulă, două puncte, punct sau alt semn de punctuație. Dacă un bloc math scurt este în interiorul unei propoziții, păstrează punctuația necesară la începutul blocului text următor, de exemplu „, ecuația are...”.
-- Pentru transformări succesive, preferă mai multe blocuri math scurte, în ordinea corectă. Folosește aligned numai când aceleași relații trebuie citite împreună.
+- Pentru transformări succesive, preferă mai multe blocuri math scurte, în ordinea corectă. Pentru lizibilitate pe telefon, evită să lipești două ecuații sau două limite lungi pe același rând cu \quad; pune-le ca blocuri math consecutive, una sub alta, ca să încapă fără derulare orizontală. Folosește aligned numai când aceleași relații trebuie citite împreună.
 - Folosește notație reală: \frac{a}{b}, \sqrt[n]{x}, x^{2}, x_{1}, \cdot, \pm, \Delta, \le, \ge, \angle ABC, \triangle ABC, \overline{AB}, \vec{v}, \begin{cases}...\end{cases}, \begin{pmatrix}...\end{pmatrix}.
 - Pentru unități folosește notație matematică, de exemplu 12\,\mathrm{cm} sau 5\,\mathrm{m}^{2}.
 - Păstrează convențiile românești din enunț. Pentru virgula zecimală folosește, de exemplu, 3{,}14; nu transforma automat valoarea în 3.14 în conținutul afișat.
@@ -50,14 +51,14 @@ REGULI DE CONȚINUT:
 - problem transcrie întregul enunț în ordinea lecturii, nu doar formula centrală. Păstrează proza în blocuri text și toată notația în blocuri math.
 - title identifică exercițiul concret în 3-10 cuvinte: spune acțiunea ori obiectivul și ideea care îl deosebește de alte exerciții. Nu repeta pur și simplu topic, nu folosi titluri vagi precum „Exercițiu de matematică” și nu include notație brută.
 - topic trebuie să fie specific, de exemplu „Ecuații de gradul al doilea”, „Teorema lui Pitagora” sau „Derivate de funcții compuse”, nu „Capitol” ori „Matematică”.
-- kicker este o etichetă românească foarte scurtă, clară și cu majuscule.
-- explanation alternează explicația și calculele în ordinea în care elevul trebuie să le urmărească.
-- note este o singură observație scurtă, de preferat o propoziție și cel mult un bloc math.
+- kicker este o etichetă românească foarte scurtă, clară și cu majuscule. Când problema are mai multe cerințe sau subpuncte (a), b), c) etc.), prefixează kicker-ul fiecărui pas cu subpunctul rezolvat (de exemplu „SUBPUNCTUL A · DERIVATA”, „SUBPUNCTUL B · LIMITA”, „SUBPUNCTUL C · ECUAȚIA”).
+- explanation alternează explicația și calculele în ordinea în care elevul trebuie să le urmărească. Păstrează fiecare pas concis și aerisit (de regulă 1-3 blocuri math per pas), ca elevul să poată urmări ideea fără pereți lungi de text.
+- note este o singură observație scurtă, clară, în cel mult șase blocuri (folosește blocuri math reale pentru orice expresie ori valoare menționată).
 - alternative explică aceeași idee mai simplu sau mai vizual, fără să schimbe metoda și fără să repete întregul pas.
 - headline are maximum opt cuvinte, sună firesc în română și spune rezultatul pedagogic, nu metoda în detaliu.
-- summary are cel mult trei blocuri scurte.
-- finalAnswer răspunde exact cerinței problemei în cel mult patru blocuri. Nu repeta rezolvarea.
-- takeaways conține două sau trei idei transferabile, fiecare suficient de scurtă pentru un singur rând sau o formulă și un singur rând de text.
+- summary are cel mult șase blocuri scurte și clare, cu matematică reală în blocuri math când menționează expresii sau valori.
+- finalAnswer răspunde exact cerinței problemei în cel mult zece blocuri, fără să repete rezolvarea. Când problema are subpuncte (a), b), c) etc.), etichetează explicit fiecare răspuns cu un bloc text scurt („a)”, „b)”, „c)”) urmat de blocul math al rezultatului corespunzător.
+- takeaways conține două sau trei idei transferabile, concise (cel mult șase blocuri fiecare), folosind blocuri math reale pentru formule sau funcții în loc să le descrii în cuvinte.
 - headline, title, topic și kicker sunt text de interfață și nu conțin formule brute.
 - Nu include câmpuri în plus față de schema cerută.`;
 
@@ -102,7 +103,7 @@ Sarcina este REZOLVARE:
 
 const RETRY_INSTRUCTION = `
 
-Validarea răspunsului anterior a eșuat. Generează din nou toate câmpurile, fără să scurtezi enunțul sau rezolvarea. Mută fiecare expresie matematică într-un bloc type="math" și verifică fiecare câmp latex ca LaTeX MathJax valid, fără delimitatori. Grupează fragmentele aceleiași idei și nu crea blocuri care conțin numai punctuație. Respectă limitele din schemă: cel mult 32 de blocuri pentru problem, 20 pentru explanation, 12 pentru alternative, 4 pentru note și finalAnswer, respectiv 3 pentru summary. Referințe precum „Figura 1”, „pasul 2” și „problema 3a” sunt proză, nu formule.`;
+Validarea răspunsului anterior a eșuat. Generează din nou toate câmpurile, fără să scurtezi enunțul sau rezolvarea. Mută fiecare expresie matematică într-un bloc type="math" și verifică fiecare câmp latex ca LaTeX MathJax valid, fără delimitatori. Grupează fragmentele aceleiași idei și nu crea blocuri care conțin numai punctuație. Respectă limitele din schemă: cel mult 32 de blocuri pentru problem, 20 pentru explanation, 12 pentru alternative, 10 pentru finalAnswer și 6 pentru note, summary și fiecare takeaway. Referințe precum „Figura 1”, „pasul 2” și „problema 3a” sunt proză, nu formule.`;
 
 export function buildProviderPrompt(mode: FlowMode, attempt: number, inputKind: 'image' | 'math' = 'image'): string {
   return `${buildPrompt(mode, inputKind)}${attempt > 0 ? RETRY_INSTRUCTION : ''}`;
@@ -123,7 +124,7 @@ Corectează numai formatul necesar pentru a respecta schema:
 - păstrează proza românească în blocuri type="text" și nu crea blocuri formate numai din punctuație;
 - grupează fragmentele aceleiași idei fără să pierzi conținut;
 - verifică toate formulele LaTeX dacă etapa e "render";
-- respectă limitele: problem 32, explanation 20, alternative 12, note 4, finalAnswer 4, summary 3;
+- respectă limitele: problem 32, explanation 20, alternative 12, finalAnswer 10, note 6, summary 6, takeaway 6;
 - nu adăuga alte câmpuri și nu include Markdown sau explicații în afara obiectului JSON.
 
 Etapa respinsă: ${stage}. Căi semnalate: ${issuePaths}.`;

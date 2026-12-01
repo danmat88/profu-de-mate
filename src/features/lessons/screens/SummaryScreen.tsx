@@ -77,6 +77,7 @@ export function SummaryScreen({ navigation, route }: Props) {
   const [showSaveCoach, setShowSaveCoach] = useState(false);
   const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
   const [celebrationReady, setCelebrationReady] = useState(reducedMotion);
+  const [hasWideHorizontalScroll, setHasWideHorizontalScroll] = useState(false);
   const [tabState, setTabState] = useState<{ tab: SummaryTab; direction: -1 | 0 | 1 }>({
     tab: 'answer',
     direction: 0,
@@ -161,8 +162,9 @@ export function SummaryScreen({ navigation, route }: Props) {
 
   const swipeGesture = useMemo(
     () => Gesture.Pan()
+      .enabled(!hasWideHorizontalScroll)
       .activeOffsetX([-34, 34])
-      .failOffsetY([-16, 16])
+      .failOffsetY([-12, 12])
       .onEnd((event) => {
         if (event.translationX < -60 || event.velocityX < -520) {
           scheduleOnRN(swipeToIdeas);
@@ -170,7 +172,7 @@ export function SummaryScreen({ navigation, route }: Props) {
           scheduleOnRN(swipeToAnswer);
         }
       }),
-    [swipeToAnswer, swipeToIdeas],
+    [hasWideHorizontalScroll, swipeToAnswer, swipeToIdeas],
   );
 
   const summaryDocument = useMemo<MathDocumentDefinition>(() => {
@@ -181,15 +183,12 @@ export function SummaryScreen({ navigation, route }: Props) {
           ...lesson.takeaways.map((item) => contentToAccessibleText(item.content)),
         ].join('. '),
         variant: 'summary',
-        sections: [
-          { kind: 'section_title', eyebrow: 'DE PĂSTRAT', title: 'Ideile importante' },
-          ...lesson.takeaways.map((item, index) => ({
-            kind: 'takeaway' as const,
-            index: index + 1,
-            content: item.content,
-            tone: takeawayTones[index % takeawayTones.length],
-          })),
-        ],
+        sections: lesson.takeaways.map((item, index) => ({
+          kind: 'takeaway' as const,
+          index: index + 1,
+          content: item.content,
+          tone: takeawayTones[index % takeawayTones.length],
+        })),
       };
     }
 
@@ -674,6 +673,7 @@ export function SummaryScreen({ navigation, route }: Props) {
                       readingScale={readingScale}
                       transitionDirection={tabState.direction}
                       testID="summary-math-document"
+                      onHorizontalScrollChange={setHasWideHorizontalScroll}
                     />
                   ) : null}
                 </View>
@@ -894,7 +894,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.92)',
     backgroundColor: '#FFFFFF',
   },
-  celebration: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  celebration: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', position: 'relative', zIndex: 2 },
   celebrationShort: { width: 74, height: 74 },
   mascotGlassDisc: {
     position: 'absolute',
@@ -910,7 +910,7 @@ const styles = StyleSheet.create({
     borderRadius: 31,
   },
   mascot: { zIndex: 6 },
-  heroCopy: { flex: 1, minWidth: 0, gap: 3 },
+  heroCopy: { flex: 1, minWidth: 0, gap: 3, zIndex: 8 },
   heroBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   verdictPill: {
     paddingHorizontal: 9,

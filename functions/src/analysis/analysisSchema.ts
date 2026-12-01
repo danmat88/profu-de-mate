@@ -10,12 +10,12 @@ const punctuationOnlyPattern = /^[,.;:!?…\s]+$/u;
 
 export const analysisContentLimits = {
   problem: 32,
-  summary: 3,
-  finalAnswer: 4,
+  summary: 6,
+  finalAnswer: 10,
   explanation: 20,
-  note: 4,
+  note: 6,
   alternative: 12,
-  takeaway: 4,
+  takeaway: 6,
 } as const;
 
 function containsRawMathNotation(value: string): boolean {

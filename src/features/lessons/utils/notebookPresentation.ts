@@ -96,14 +96,92 @@ const LATEX_SYMBOLS: readonly (readonly [RegExp, string])[] = [
   [/\\parallel\b/g, ' ∥ '],
   [/\\cong\b/g, ' ≅ '],
   [/\\sim\b/g, ' ~ '],
-  [/\\(?:degree|circ)\b/g, '°'],
-  [/\\int\b/g, '∫'],
-  [/\\sum\b/g, '∑'],
-  [/\\prod\b/g, '∏'],
-  [/\\lim\b/g, 'lim'],
-  [/\\mid\b/g, ' | '],
-  [/\\(sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|ln|log|lg|tg|ctg)\b/g, '$1'],
+  [/\\(?:degree|circ)(?![A-Za-z])/g, '°'],
+  [/\\int(?![A-Za-z])/g, '∫'],
+  [/\\sum(?![A-Za-z])/g, '∑'],
+  [/\\prod(?![A-Za-z])/g, '∏'],
+  [/\\lim(?![A-Za-z])/g, 'lim'],
+  [/\\mid(?![A-Za-z])/g, ' | '],
+  [/\\(sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|ln|log|lg|tg|ctg)(?![A-Za-z])/g, '$1'],
 ];
+
+function readBalancedGroup(source: string, openIndex: number, openChar = '{', closeChar = '}'): { content: string; nextIndex: number } | null {
+  if (source[openIndex] !== openChar) return null;
+  let depth = 0;
+  for (let index = openIndex; index < source.length; index += 1) {
+    const ch = source[index];
+    if (ch === '\\') {
+      index += 1;
+      continue;
+    }
+    if (ch === openChar) depth += 1;
+    else if (ch === closeChar) {
+      depth -= 1;
+      if (depth === 0) {
+        return { content: source.slice(openIndex + 1, index), nextIndex: index + 1 };
+      }
+    }
+  }
+  return null;
+}
+
+function replaceLatexFractionsAndRoots(input: string): string {
+  let out = input;
+  for (let pass = 0; pass < 6; pass += 1) {
+    let changed = false;
+    let cursor = 0;
+    let result = '';
+    while (cursor < out.length) {
+      if (out.startsWith('\\frac', cursor) && !/[A-Za-z]/.test(out[cursor + 5] ?? '')) {
+        let pos = cursor + 5;
+        while (pos < out.length && /\s/.test(out[pos])) pos += 1;
+        const num = readBalancedGroup(out, pos);
+        if (num) {
+          let denPos = num.nextIndex;
+          while (denPos < out.length && /\s/.test(out[denPos])) denPos += 1;
+          const den = readBalancedGroup(out, denPos);
+          if (den) {
+            const cleanNum = replaceLatexFractionsAndRoots(num.content.trim());
+            const cleanDen = replaceLatexFractionsAndRoots(den.content.trim());
+            const left = isSimpleToken(cleanNum) ? cleanNum : `(${cleanNum})`;
+            const right = isSimpleToken(cleanDen) ? cleanDen : `(${cleanDen})`;
+            result += `${left}/${right}`;
+            cursor = den.nextIndex;
+            changed = true;
+            continue;
+          }
+        }
+      }
+      if (out.startsWith('\\sqrt', cursor) && !/[A-Za-z]/.test(out[cursor + 5] ?? '')) {
+        let pos = cursor + 5;
+        while (pos < out.length && /\s/.test(out[pos])) pos += 1;
+        let idxText: string | null = null;
+        if (out[pos] === '[') {
+          const idxGroup = readBalancedGroup(out, pos, '[', ']');
+          if (idxGroup) {
+            idxText = idxGroup.content.trim();
+            pos = idxGroup.nextIndex;
+            while (pos < out.length && /\s/.test(out[pos])) pos += 1;
+          }
+        }
+        const body = readBalancedGroup(out, pos);
+        if (body) {
+          const cleanBody = replaceLatexFractionsAndRoots(body.content.trim());
+          const prefix = idxText ? (toMappedScript(idxText, SUPERSCRIPT_MAP) ?? idxText) : '';
+          result += isSimpleToken(cleanBody) ? `${prefix}√${cleanBody}` : `${prefix}√(${cleanBody})`;
+          cursor = body.nextIndex;
+          changed = true;
+          continue;
+        }
+      }
+      result += out[cursor];
+      cursor += 1;
+    }
+    out = result;
+    if (!changed) break;
+  }
+  return out;
+}
 
 function toMappedScript(raw: string, map: Record<string, string>): string | null {
   const compact = raw.replace(/\s+/g, '');
@@ -149,27 +227,8 @@ export function prettyLatexText(latex: string): string {
     out = out.replace(pattern, replacement);
   }
 
-  // Iteratively simplify fractions and square/n-th roots from innermost outward.
-  for (let pass = 0; pass < 4; pass += 1) {
-    const before = out;
-    out = out.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, (_m, num: string, den: string) => {
-      const cleanNum = num.trim();
-      const cleanDen = den.trim();
-      const left = isSimpleToken(cleanNum) ? cleanNum : `(${cleanNum})`;
-      const right = isSimpleToken(cleanDen) ? cleanDen : `(${cleanDen})`;
-      return `${left}/${right}`;
-    });
-    out = out.replace(/\\sqrt\[([^\]]+)\]\{([^{}]+)\}/g, (_m, idx: string, body: string) => {
-      const cleanIdx = toMappedScript(idx.trim(), SUPERSCRIPT_MAP) ?? `${idx.trim()}`;
-      const cleanBody = body.trim();
-      return isSimpleToken(cleanBody) ? `${cleanIdx}√${cleanBody}` : `${cleanIdx}√(${cleanBody})`;
-    });
-    out = out.replace(/\\sqrt\{([^{}]+)\}/g, (_m, body: string) => {
-      const cleanBody = body.trim();
-      return isSimpleToken(cleanBody) ? `√${cleanBody}` : `√(${cleanBody})`;
-    });
-    if (out === before) break;
-  }
+  // Simplify nested fractions and square/n-th roots using balanced-brace parsing.
+  out = replaceLatexFractionsAndRoots(out);
 
   out = out
     .replace(/\^\{([^{}]+)\}/g, (_m, exp: string) => {
@@ -180,7 +239,8 @@ export function prettyLatexText(latex: string): string {
     .replace(/\^([A-Za-z0-9])/g, (_m, ch: string) => SUPERSCRIPT_MAP[ch] ?? `^${ch}`)
     .replace(/_\{([^{}]+)\}/g, (_m, sub: string) => {
       const trimmed = sub.trim();
-      return toMappedScript(trimmed, SUBSCRIPT_MAP) ?? `_${trimmed}`;
+      const mapped = toMappedScript(trimmed, SUBSCRIPT_MAP);
+      return mapped ?? `(${trimmed})`;
     })
     .replace(/_([A-Za-z0-9])/g, (_m, ch: string) => SUBSCRIPT_MAP[ch] ?? `_${ch}`)
     // Drop any leftover LaTeX control commands gracefully and strip grouping braces.
@@ -253,7 +313,29 @@ function buildPrettySnippet(content: RichContent, title: string, topic: string):
 }
 
 function buildAnswerPreview(content: RichContent): string | null {
-  const clean = richContentToPrettyText(content)
+  const prepared = prepareRichContentForPresentation(content);
+  const parts: string[] = [];
+  let prevWasMath = false;
+  for (const block of prepared) {
+    if (block.type === 'text') {
+      const text = block.text.trim();
+      if (text) {
+        parts.push(text);
+        prevWasMath = false;
+      }
+    } else if (block.type === 'math') {
+      const pretty = prettyLatexText(block.latex) || block.spoken.trim();
+      if (pretty) {
+        if (prevWasMath) parts.push('·');
+        parts.push(pretty);
+        prevWasMath = true;
+      }
+    }
+  }
+  const clean = parts
+    .join(' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/\s+/g, ' ')
     .replace(/^(?:răspuns(?:\s+final)?|rezultat(?:\s+final)?)\s*:\s*/iu, '')
     .trim();
   if (!clean) return null;

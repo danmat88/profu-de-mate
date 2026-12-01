@@ -147,6 +147,8 @@ test('formats readable Unicode math previews, final answer snippets, and topic f
   assert.equal(prettyLatexText('\\sqrt{18}'), '√18');
   assert.equal(prettyLatexText('\\angle ABC = 60^\\circ'), '∠ABC = 60°');
   assert.equal(prettyLatexText('S = \\{2, 5\\}'), 'S = {2, 5}');
+  assert.match(prettyLatexText("f'(x) = \\frac{e^{x-2}(2x-3)}{2(x-1)\\sqrt{x-1}}"), /\//);
+  assert.match(prettyLatexText('\\lim_{x\\to 2}(f(x))^{\\frac{1}{x-2}} = \\sqrt{e}'), /^lim\(/);
 
   const eq = lesson('eq', 'solve', [
     { type: 'text', text: 'Rezolvați', latex: '', spoken: '' },
