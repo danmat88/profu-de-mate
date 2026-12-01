@@ -244,6 +244,8 @@ export function ExamGuideScreen({ navigation, route }: Props) {
   }, []);
 
   const openFormula = useCallback((formulaId: string) => {
+    if (navLockRef.current) return;
+    navLockRef.current = true;
     Haptics.selection();
     beginAppTransition();
     navigation.navigate('FormulaDetail', {
@@ -264,7 +266,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
           end={{ x: 0.95, y: 1 }}
           style={styles.fill}
         />
-        <RoyalHeroCanopyBackdrop showGradient={false} />
+        <RoyalHeroCanopyBackdrop rimRadius={30} showGradient={false} />
 
         <View style={[styles.canopyInner, { width: contentWidth }]}>
           <View style={styles.canopyRow}>
@@ -370,12 +372,12 @@ export function ExamGuideScreen({ navigation, route }: Props) {
                 <CachedSurface
                   borderRadius={radii.pill}
                   backgroundColor={active ? colors.violet : '#FFFFFF'}
-                  shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                  shadow={active ? LIQUID_SHADOWS.pillActiveViolet : LIQUID_SHADOWS.chipSurface}
                   borderWidth={1.1}
                   borderColor={active ? 'rgba(255, 255, 255, 0.36)' : 'rgba(255, 255, 255, 0.94)'}
-                  padTop={3}
-                  padX={5}
-                  padBottom={7}
+                  padTop={6}
+                  padX={9}
+                  padBottom={11}
                 />
                 <Text style={[styles.examPillText, active && styles.examPillTextActive]}>
                   {item.shortTitle}
@@ -970,7 +972,8 @@ const styles = StyleSheet.create({
   },
   examPickerRow: {
     gap: 8,
-    paddingVertical: 5,
+    paddingTop: 6,
+    paddingBottom: 12,
     alignItems: 'center',
   },
   examPill: {

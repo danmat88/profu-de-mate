@@ -207,7 +207,7 @@ test('exam grading normalization enforces rubric maxPoints/length, rejects inval
   assert.equal(examGradingResultSchema.safeParse(invalidStatus).success, false);
 
   // Max tier allocates 6144 tokens and retries once with effort=low on incomplete output
-  const attempts: Array<{ effort: string; maxTokens: number }> = [];
+  const attempts: { effort: string; maxTokens: number }[] = [];
   const retryClient = {
     responses: {
       create: async (request: any) => {

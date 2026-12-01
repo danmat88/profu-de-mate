@@ -249,8 +249,8 @@ export function MathProcessingScreen({ route, navigation }: Props) {
           borderRadius={30}
           shadow={LIQUID_SHADOWS.canopyArchOutset}
           padTop={0}
-          padX={8}
-          padBottom={20}
+          padX={0}
+          padBottom={32}
         />
         <View
           style={[
@@ -473,7 +473,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas, overflow: 'hidden' },
   frontLayer: { zIndex: 2 },
-  canopyOuter: { position: 'relative', zIndex: 4 },
+  canopyOuter: { position: 'relative', zIndex: 1 },
   compactCanopy: {
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
@@ -517,7 +517,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   homeText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 12, letterSpacing: 0.8, zIndex: 2 },
-  scroll: { flex: 1 },
+  scroll: { flex: 1, zIndex: 2 },
   content: { flexGrow: 1, paddingVertical: 16, justifyContent: 'center', gap: 18 },
   contentCompact: { paddingVertical: 10, gap: 12 },
   stage: { height: 238, justifyContent: 'center', alignItems: 'center' },

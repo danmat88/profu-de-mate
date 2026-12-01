@@ -1,6 +1,7 @@
+import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
@@ -71,7 +72,14 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
         ? 'Ești pe drumul cel bun!'
         : 'Bun antrenament — continuă!';
 
+  const navLockRef = useRef(false);
+  useFocusEffect(useCallback(() => {
+    navLockRef.current = false;
+  }, []));
+
   const startAnotherSession = () => {
+    if (navLockRef.current) return;
+    navLockRef.current = true;
     Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
     beginAppTransition();
     navigation.replace('PracticeSession', {
@@ -82,6 +90,8 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
   };
 
   const startMistakesNow = () => {
+    if (navLockRef.current) return;
+    navLockRef.current = true;
     Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
     beginAppTransition();
     navigation.replace('PracticeSession', { mode: 'mistakes' });
@@ -101,7 +111,7 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
           end={{ x: 0.94, y: 1 }}
           style={styles.fill}
         />
-        <RoyalHeroCanopyBackdrop showGradient={false} />
+        <RoyalHeroCanopyBackdrop rimRadius={30} showGradient={false} />
 
         <View style={[styles.canopyInner, { width: contentWidth }]}>
           <View style={styles.canopyRow}>

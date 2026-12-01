@@ -22,6 +22,8 @@ type Props = {
   onNotebook?: () => void;
   /** Set `false` when embedded inside a parent host that manages the StatusBar. */
   manageStatusBar?: boolean;
+  /** Bottom clearance when embedded above a floating tab dock. */
+  bottomClearance?: number;
 };
 
 /** An explicit preparation/error boundary matching LaunchSplash studio craft. */
@@ -32,16 +34,21 @@ export function ReadinessScreen({
   onRetry,
   onNotebook,
   manageStatusBar = true,
+  bottomClearance = 0,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const safeBottom = bottomClearance > 0 ? 0 : (insets.bottom ?? 0);
   return (
-    <View style={[styles.safe, { paddingTop: insets.top ?? 0, paddingBottom: insets.bottom ?? 0 }]}>
+    <View style={[styles.safe, { paddingTop: insets.top ?? 0, paddingBottom: safeBottom }]}>
       {manageStatusBar ? <StatusBar style="dark" /> : null}
       <ComicBackdrop />
       <ScrollView
         bounces={false}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          bottomClearance > 0 && { paddingBottom: Math.max(22, bottomClearance + 12) },
+        ]}
       >
         <Enter delay={0} distance={10}>
           <View style={styles.brandWrap}>

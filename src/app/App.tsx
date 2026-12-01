@@ -212,14 +212,23 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
     previousSessionKey.current = authSessionKey;
     const rootState = navigationRef.getRootState();
     const routes = rootState?.routes ?? [];
-    const currentRoute = routes[rootState?.index ?? routes.length - 1]?.name as keyof RootStackParamList | undefined;
+    const topRouteObj = routes[rootState?.index ?? routes.length - 1];
+    const currentRoute = topRouteObj?.name as keyof RootStackParamList | undefined;
     if (!currentRoute) return;
     const nextState = navigationStateAfterIdentityChange(
       routes.map((route) => route.name as keyof RootStackParamList),
       currentRoute,
     );
     if (nextState) {
-      navigationRef.resetRoot(nextState);
+      // Preserve the active top route key when the same screen (e.g. Paywall
+      // during 1-tap connect-then-buy) remains on top so React Navigation strips
+      // account-owned screens underneath without unmounting the running flow.
+      const preservedRoutes = nextState.routes.map((route, idx) => (
+        idx === nextState.index && topRouteObj && route.name === topRouteObj.name
+          ? { ...route, key: topRouteObj.key }
+          : route
+      ));
+      navigationRef.resetRoot({ ...nextState, routes: preservedRoutes });
     }
   }, [authSessionKey, navReady, navigationRef]);
 

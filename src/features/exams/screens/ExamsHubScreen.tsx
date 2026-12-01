@@ -389,12 +389,12 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                 <CachedSurface
                   borderRadius={radii.pill}
                   backgroundColor={active ? colors.violet : '#FFFFFF'}
-                  shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                  shadow={active ? LIQUID_SHADOWS.pillActiveViolet : LIQUID_SHADOWS.chipSurface}
                   borderWidth={1.15}
                   borderColor={active ? 'rgba(255, 255, 255, 0.36)' : '#FFFFFF'}
-                  padTop={5}
-                  padX={7}
-                  padBottom={9}
+                  padTop={6}
+                  padX={9}
+                  padBottom={11}
                 />
                 <Text style={[styles.examPillText, active && styles.examPillTextActive]}>
                   {item.shortTitle}
@@ -1172,8 +1172,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  examPickerWrap: { marginTop: -20, paddingBottom: 10, zIndex: 8 },
-  examPickerRow: { gap: 8, alignItems: 'center', paddingVertical: 5 },
+  examPickerWrap: { marginTop: -20, paddingBottom: 6, zIndex: 8 },
+  examPickerRow: { gap: 8, alignItems: 'center', paddingTop: 6, paddingBottom: 12 },
   examPill: {
     minHeight: 38,
     paddingHorizontal: 15,

@@ -901,9 +901,9 @@ test('Streak milestones, StatusBar root lock, and delayed AI cancel stay intact'
   assert.match(appSource, /<StatusBar style="light" \/>/);
   assert.doesNotMatch(appSource, /<StatusBar style=\{dark \? 'light' : 'dark'\} \/>/);
 
-  // Delayed escape-hatch cancel and 45s client timeout exist for AI practice generation.
+  // Delayed escape-hatch cancel and 75s client timeout (> 65s backend pipeline) exist for AI practice generation.
   const aiPracticeSource = await readFile(path.resolve('src/features/practice/services/aiPractice.ts'), 'utf8');
-  assert.match(aiPracticeSource, /AI_PRACTICE_TIMEOUT_MS\s*=\s*45_000/);
+  assert.match(aiPracticeSource, /AI_PRACTICE_TIMEOUT_MS\s*=\s*75_000/);
   const overlaySource = await readFile(path.resolve('src/shared/ui/AiBlockingOverlay.tsx'), 'utf8');
   assert.match(overlaySource, /AI_OVERLAY_CANCEL_REVEAL_MS\s*=\s*12_000/);
   assert.match(overlaySource, /onCancel\?:\s*\(\)\s*=>\s*void/);

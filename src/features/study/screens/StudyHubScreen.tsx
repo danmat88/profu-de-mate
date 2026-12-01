@@ -1665,7 +1665,9 @@ const styles = StyleSheet.create({
   },
   categoriesRow: {
     gap: 8,
-    paddingVertical: 5,
+    paddingTop: 6,
+    paddingBottom: 10,
+    paddingLeft: 8,
   },
   categoryPill: {
     minHeight: 38,

@@ -130,7 +130,9 @@ export function friendlyAiPracticeError(error: unknown): string {
   return 'Nu am putut genera exercițiul AI acum. Încearcă din nou sau folosește testele rapide.';
 }
 
-export const AI_PRACTICE_TIMEOUT_MS = 45_000;
+export const AI_PRACTICE_TIMEOUT_MS = 75_000;
+
+const MAX_SEED_PROBLEM_CHARS = 400;
 
 export async function generateAiPracticeExercise(
   params: GenerateAiExerciseRequest,
@@ -147,12 +149,13 @@ export async function generateAiPracticeExercise(
     { timeout: AI_PRACTICE_TIMEOUT_MS },
   );
 
+  const clampedSeed = params.seedProblemText?.trim().slice(0, MAX_SEED_PROBLEM_CHARS);
   const response = await callable({
     track: params.track,
     category: params.category,
     difficulty: params.difficulty,
     ...(params.formulaTitle ? { formulaTitle: params.formulaTitle } : {}),
-    ...(params.seedProblemText ? { seedProblemText: params.seedProblemText } : {}),
+    ...(clampedSeed ? { seedProblemText: clampedSeed } : {}),
     requestId: createAnalysisRequestId(),
     installationToken,
   });

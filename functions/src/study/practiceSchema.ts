@@ -196,7 +196,7 @@ function clampString(value: string, maxLength: number): string {
 function normalizeBlockList(rawList: unknown, maxBlocks: number): unknown {
   if (!Array.isArray(rawList)) return rawList;
 
-  const normalized: Array<{ type: 'text' | 'math'; text: string; latex: string; spoken: string }> = [];
+  const normalized: { type: 'text' | 'math'; text: string; latex: string; spoken: string }[] = [];
 
   for (const item of rawList) {
     if (typeof item === 'string') {

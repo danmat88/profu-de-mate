@@ -188,7 +188,7 @@ export function SpeechBubble({
         shadow={cardMode ? outset : LIQUID_SHADOWS.canopyGlassOutset}
         padTop={8}
         padX={12}
-        padBottom={14}
+        padBottom={16}
       />
       {onPress ? (
         <Pressable

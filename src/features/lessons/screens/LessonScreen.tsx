@@ -2,7 +2,7 @@ import { useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Image, Modal, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Animated, BackHandler, Easing, Image, Modal, Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -217,8 +217,11 @@ function LessonAlternateModal({
     closeTimer.current = setTimeout(finish, 260);
   }, [onClosed, reducedMotion, reveal]);
 
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetOffscreenY = Math.max(520, Math.round(windowHeight * 0.92));
   const scrimOpacity = reveal.interpolate({ inputRange: [0, 0.72, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
-  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [400, 0], extrapolate: 'clamp' });
+  const sheetOpacity = reveal.interpolate({ inputRange: [0, 0.04, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
+  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [sheetOffscreenY, 0], extrapolate: 'clamp' });
   const sheetScale = reveal.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1], extrapolate: 'clamp' });
 
   return (
@@ -238,7 +241,7 @@ function LessonAlternateModal({
           accessibilityViewIsModal
           style={[
             styles.sheet,
-            { paddingBottom: bottomSpace + 14, transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }] },
+            { paddingBottom: bottomSpace + 14, opacity: sheetOpacity, transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }] },
           ]}
         >
           <LinearGradient
@@ -247,10 +250,10 @@ function LessonAlternateModal({
             end={{ x: 0.5, y: 1 }}
             style={styles.sheetGradient}
           />
-          <CachedInsetRelief borderRadius={32} shadow={LIQUID_SHADOWS.sheetInset} />
+          <CachedInsetRelief borderRadius={32} bottomFlat shadow={LIQUID_SHADOWS.sheetInset} />
           <View style={styles.sheetHandle} />
           <View style={styles.sheetBannerWrap}>
-            <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={6} padBottom={10} />
+            <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={5} padX={10} padBottom={14} />
             <View style={styles.sheetBanner}>
               <LinearGradient
                 pointerEvents="none"
@@ -461,8 +464,11 @@ function LessonProblemModal({
     }).start();
   };
 
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetOffscreenY = Math.max(520, Math.round(windowHeight * 0.92));
   const scrimOpacity = reveal.interpolate({ inputRange: [0, 0.72, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
-  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [400, 0], extrapolate: 'clamp' });
+  const sheetOpacity = reveal.interpolate({ inputRange: [0, 0.04, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
+  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [sheetOffscreenY, 0], extrapolate: 'clamp' });
   const sheetScale = reveal.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1], extrapolate: 'clamp' });
   const statementOpacity = tabProgress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   const statementShift = tabProgress.interpolate({ inputRange: [0, 1], outputRange: [0, -18] });
@@ -486,7 +492,7 @@ function LessonProblemModal({
           accessibilityViewIsModal
           style={[
             styles.problemSheet,
-            { paddingBottom: bottomSpace + 14, transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }] },
+            { paddingBottom: bottomSpace + 14, opacity: sheetOpacity, transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }] },
           ]}
         >
           <LinearGradient
@@ -495,10 +501,10 @@ function LessonProblemModal({
             end={{ x: 0.5, y: 1 }}
             style={styles.sheetGradient}
           />
-          <CachedInsetRelief borderRadius={32} shadow={LIQUID_SHADOWS.sheetInset} />
+          <CachedInsetRelief borderRadius={32} bottomFlat shadow={LIQUID_SHADOWS.sheetInset} />
           <View style={styles.sheetHandle} />
           <View style={styles.sheetBannerWrap}>
-            <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={6} padBottom={10} />
+            <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={5} padX={10} padBottom={14} />
             <View style={styles.sheetBanner}>
               <LinearGradient
                 pointerEvents="none"
@@ -570,7 +576,7 @@ function LessonProblemModal({
                   style={[styles.problemPaneOverlay, { opacity: photoOpacity, transform: [{ translateX: photoShift }] }]}
                 >
                   <View accessible accessibilityRole="image" accessibilityLabel="Fotografia originală a problemei" style={styles.sourceImageCard}>
-                    <Image accessible={false} source={{ uri: sourceImage.uri }} resizeMode="contain" style={styles.sourceImage} />
+                    <Image accessible={false} source={{ uri: sourceImage.uri }} resizeMode="contain" fadeDuration={0} style={styles.sourceImage} />
                   </View>
                 </Animated.View>
               ) : null}
@@ -1011,7 +1017,7 @@ export function LessonScreen({ navigation, route }: Props) {
           shadow={LIQUID_SHADOWS.canopyArchOutset}
           padTop={0}
           padX={0}
-          padBottom={28}
+          padBottom={32}
         />
         <View style={[styles.canopy, { paddingTop: insets.top ?? 0 }]}>
           <LinearGradient
@@ -1023,10 +1029,10 @@ export function LessonScreen({ navigation, route }: Props) {
             style={styles.fill}
           />
           <RoyalHeroCanopyBackdrop
+            rimRadius={24}
             showGradient={false}
             bottomRightAccent={isCheck ? '#FFD447' : '#D8FF3E'}
           />
-          <CachedInsetRelief borderRadius={24} topFlat shadow={LIQUID_SHADOWS.canopyArchInset} zIndex={2} />
 
           <View style={[styles.canopyInner, { paddingHorizontal: gutter }]}>
             <View style={styles.canopyRow}>
@@ -1039,8 +1045,8 @@ export function LessonScreen({ navigation, route }: Props) {
                     borderRadius={20}
                     shadow={LIQUID_SHADOWS.canopyGlassOutset}
                     padTop={4}
-                    padX={6}
-                    padBottom={10}
+                    padX={8}
+                    padBottom={12}
                   />
                 }
                 style={styles.canopyActionBtn}

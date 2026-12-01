@@ -27,6 +27,7 @@ function ErrorFallback({ onRetry }: { onRetry: () => void }) {
             accessible={false}
             source={bundledImageSource(require('../../../assets/mascot/owl_oops.png'))}
             resizeMode="contain"
+            fadeDuration={0}
             style={styles.mascot}
           />
         </View>

@@ -63,11 +63,13 @@ export async function removeOrRetainCommercialUsage(
           batch.delete(document.ref);
           return;
         }
+        const hadNonGuestUsage = document.data().hasNonGuestUsage === true;
         batch.set(document.ref, {
           principalId: principal.principalId,
           day: window.day,
           requests: count,
           ...(retainedTransferHashes.length > 0 ? { transferHashes: retainedTransferHashes } : {}),
+          ...(hadNonGuestUsage ? { hasNonGuestUsage: true } : {}),
           retainedFor: 'quota-abuse-prevention',
           updatedAt: FieldValue.serverTimestamp(),
           expiresAt: Timestamp.fromMillis(Date.parse(window.resetAt)),

@@ -1,5 +1,5 @@
 import type { StackScreenProps } from '@react-navigation/stack';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Linking } from 'react-native';
 import { useCommercial } from '../context/CommercialContext';
 import { PremiumSurface, type PlanTabId, type PremiumAction } from '../components/PremiumSurface';
@@ -46,6 +46,12 @@ export function PaywallScreen({ navigation, route }: Props) {
   const { authSessionKey, access: contextAccess, identity: sessionIdentity, loading: accessLoading, identityTransitionBusy, refresh, connectGoogle, applyServerAccess } = useCommercial();
   const [initialSessionKey] = useState(() => authSessionKey);
   const [allowRouteAccessFallback, setAllowRouteAccessFallback] = useState(true);
+  const mountedRef = useRef(true);
+  const closingRef = useRef(false);
+
+  useEffect(() => () => {
+    mountedRef.current = false;
+  }, []);
   // Route data makes the first paint immediate, but it belongs to the identity
   // that opened this screen. Never reuse it after a Google identity operation.
   const allowRouteAccess = allowRouteAccessFallback && authSessionKey === initialSessionKey;
@@ -153,6 +159,7 @@ export function PaywallScreen({ navigation, route }: Props) {
       setBusy('google');
       try {
         const connectedAccess = await connectGoogle();
+        if (!mountedRef.current) return;
         if (!connectedAccess || connectedAccess.identity !== 'google') {
           setBusy(null);
           return;
@@ -168,6 +175,7 @@ export function PaywallScreen({ navigation, route }: Props) {
           return;
         }
       } catch (connectError) {
+        if (!mountedRef.current) return;
         if (!isGoogleSignInCancelledError(connectError)) {
           setError(friendlyGoogleConnectError(connectError));
         }
@@ -175,19 +183,23 @@ export function PaywallScreen({ navigation, route }: Props) {
         return;
       }
 
+      if (!mountedRef.current) return;
       setBusy('purchase');
       try {
         const identifiedOffer = await getPremiumOffer({ purchaseUserId: effectiveAccess.purchaseUserId, force: true });
+        if (!mountedRef.current) return;
         setOfferState({ status: 'ready', value: identifiedOffer });
         const identifiedTierOffer = packagesForTier(identifiedOffer, targetTier);
         planToBuy = identifiedTierOffer[selectedPlan] ?? identifiedTierOffer.annual ?? identifiedTierOffer.monthly;
       } catch (offerError) {
+        if (!mountedRef.current) return;
         setError(friendlyPurchaseError(offerError));
         setBusy(null);
         return;
       }
     }
 
+    if (!mountedRef.current) return;
     if (!planToBuy || !effectiveAccess) {
       setError(`Planul Profu’ ${targetTier === 'max' ? 'Max' : 'Pro'} nu este disponibil momentan în Google Play.`);
       setBusy(null);
@@ -201,14 +213,16 @@ export function PaywallScreen({ navigation, route }: Props) {
         replaceProductId: effectiveAccess.premium.active ? effectiveAccess.premium.productId : null,
       });
       assertSessionActive(session);
+      if (!mountedRef.current) return;
       setSuccessLimit(next.limit);
       setSuccessTier(next.premium.tier ?? targetTier);
       applyServerAccess(next);
       setSuccess(true);
     } catch (purchaseError) {
+      if (!mountedRef.current) return;
       if (!isPurchaseCancellation(purchaseError)) setError(friendlyPurchaseError(purchaseError));
     } finally {
-      setBusy(null);
+      if (mountedRef.current) setBusy(null);
     }
   };
 
@@ -221,6 +235,7 @@ export function PaywallScreen({ navigation, route }: Props) {
       setBusy('google');
       try {
         const connectedAccess = await connectGoogle();
+        if (!mountedRef.current) return;
         if (!connectedAccess || connectedAccess.identity !== 'google') return;
         effectivePurchaseUserId = connectedAccess.purchaseUserId;
         if (connectedAccess.premium.active) {
@@ -230,20 +245,23 @@ export function PaywallScreen({ navigation, route }: Props) {
           return;
         }
       } catch (connectError) {
+        if (!mountedRef.current) return;
         if (!isGoogleSignInCancelledError(connectError)) {
           setError(friendlyGoogleConnectError(connectError));
         }
         return;
       } finally {
-        setBusy(null);
+        if (mountedRef.current) setBusy(null);
       }
     }
 
+    if (!mountedRef.current) return;
     setBusy('restore');
     try {
       const session = captureSession();
       const next = await restorePremium({ purchaseUserId: effectivePurchaseUserId });
       assertSessionActive(session);
+      if (!mountedRef.current) return;
       applyServerAccess(next);
       if (next.premium.active) {
         setSuccessLimit(next.limit);
@@ -253,9 +271,10 @@ export function PaywallScreen({ navigation, route }: Props) {
         setError('Nu am găsit un abonament activ pentru acest cont Google Play.');
       }
     } catch (restoreError) {
+      if (!mountedRef.current) return;
       setError(friendlyPurchaseError(restoreError));
     } finally {
-      setBusy(null);
+      if (mountedRef.current) setBusy(null);
     }
   };
 
@@ -295,7 +314,12 @@ export function PaywallScreen({ navigation, route }: Props) {
       successTier={successTier}
       active={ambientActive}
       timerActive={screenFocused}
-      onClose={() => { if (!activeBusy) { beginAppTransition(); navigation.goBack(); } }}
+      onClose={() => {
+        if (activeBusy || closingRef.current) return;
+        closingRef.current = true;
+        beginAppTransition();
+        navigation.goBack();
+      }}
       onBuy={() => void buy()}
       onRestore={() => void restore()}
       onManage={() => void manage()}

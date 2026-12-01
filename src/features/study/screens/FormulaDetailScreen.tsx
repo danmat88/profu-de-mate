@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -77,6 +78,10 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
   const [aiSheetEverOpened, setAiSheetEverOpened] = useState(false);
 
   const scrollRef = useRef<ScrollView>(null);
+  const navLockRef = useRef(false);
+  useFocusEffect(useCallback(() => {
+    navLockRef.current = false;
+  }, []));
 
   useEffect(() => {
     setStepTransition({ direction: 0, animate: false });
@@ -184,7 +189,9 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
   }, [formula.id, navigation]);
 
   const handlePrimaryPractice = useCallback(() => {
+    if (navLockRef.current) return;
     if (hasFormulaPractice) {
+      navLockRef.current = true;
       beginAppTransition();
       navigation.navigate('PracticeSession', {
         mode: 'formula',

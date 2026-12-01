@@ -10,7 +10,7 @@ const palettes: Record<ChipTone, { bg: string; fg: string; border: string; shado
   lime: { bg: colors.lime, fg: colors.ink, border: 'rgba(255, 255, 255, 0.72)', shadow: LIQUID_SHADOWS.orbMintSurface },
   peach: { bg: colors.peach, fg: colors.ink, border: 'rgba(255, 255, 255, 0.64)', shadow: LIQUID_SHADOWS.orbRoseSurface },
   gold: { bg: colors.gold, fg: colors.ink, border: 'rgba(255, 255, 255, 0.74)', shadow: LIQUID_SHADOWS.orbGoldSurface },
-  violet: { bg: colors.violet, fg: colors.paper, border: 'rgba(255, 255, 255, 0.32)', shadow: LIQUID_SHADOWS.violetOutset },
+  violet: { bg: colors.violet, fg: colors.paper, border: 'rgba(255, 255, 255, 0.32)', shadow: LIQUID_SHADOWS.pillActiveViolet },
   violetSoft: { bg: colors.violetSoft, fg: colors.violetDeep, border: 'rgba(255, 255, 255, 0.92)', shadow: LIQUID_SHADOWS.chipSurface },
   cyanSoft: { bg: colors.cyanSoft, fg: colors.cyanDeep, border: 'rgba(255, 255, 255, 0.92)', shadow: LIQUID_SHADOWS.orbCyanSurface },
   paper: { bg: colors.paper, fg: colors.ink, border: '#FFFFFF', shadow: LIQUID_SHADOWS.chipSurface },
@@ -46,9 +46,9 @@ export function Chip({
         shadow={palette.shadow}
         borderWidth={outlined ? 1.1 : 0}
         borderColor={palette.border}
-        padTop={5}
-        padX={7}
-        padBottom={9}
+        padTop={6}
+        padX={9}
+        padBottom={11}
       />
       {leading ? <View style={styles.frontLayer}>{leading}</View> : null}
       <Text

@@ -131,6 +131,7 @@ export function MathInputScreen({ navigation, route }: Props) {
   });
   const draftRef = useRef(draft);
   const modeRef = useRef(activeMode);
+  const lastRouteModeRef = useRef(route.params.mode);
   const [field, setField] = useState<Field>('problem');
   const [fieldTrackWidth, setFieldTrackWidth] = useState(0);
   const fieldInnerWidth = fieldTrackWidth - FIELD_TRACK_BORDER * 2 - FIELD_TRACK_PADDING * 2;
@@ -170,7 +171,8 @@ export function MathInputScreen({ navigation, route }: Props) {
     let activeSession = session.current;
     try { activeSession = captureSession(); } catch { /* Keep previous session fallback. */ }
     const sessionChanged = activeSession?.sessionKey !== session.current?.sessionKey;
-    const modeChanged = !userEdited.current && route.params.mode !== modeRef.current;
+    const modeChanged = route.params.mode !== lastRouteModeRef.current && !userEdited.current && route.params.mode !== modeRef.current;
+    lastRouteModeRef.current = route.params.mode;
     if (sessionChanged || modeChanged) {
       session.current = activeSession;
       const targetMode = route.params.mode;
@@ -420,6 +422,7 @@ export function MathInputScreen({ navigation, route }: Props) {
           style={styles.fill}
         />
         <RoyalHeroCanopyBackdrop
+          rimRadius={compact ? 18 : 22}
           showGradient={false}
           bottomRightAccent={isCheck ? '#FFD447' : '#D8FF3E'}
         />
@@ -436,14 +439,14 @@ export function MathInputScreen({ navigation, route }: Props) {
             size={compact ? 38 : 42}
             backdrop={
               <CachedOutsetShadow
-                borderRadius={21}
+                borderRadius={compact ? 19 : 21}
                 shadow={LIQUID_SHADOWS.canopyGlassOutset}
                 padTop={4}
-                padX={6}
-                padBottom={10}
+                padX={8}
+                padBottom={12}
               />
             }
-            style={styles.canopyActionBtn}
+            style={[styles.canopyActionBtn, compact && styles.canopyActionBtnCompact]}
           >
             <MiniGlyph name="back" size={compact ? 18 : 19} color={colors.violetDeep} />
           </IconButton>
@@ -668,6 +671,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.92)',
     backgroundColor: '#FFFFFF',
   },
+  canopyActionBtnCompact: {
+    borderRadius: 19,
+  },
   headerCopy: { flex: 1, minWidth: 0 },
   headerMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   eyebrow: { ...typography.kicker, fontSize: 10, color: 'rgba(242, 240, 255, 0.92)', includeFontPadding: false },
@@ -769,7 +775,7 @@ const styles = StyleSheet.create({
   tabText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.inkSoft, fontSize: 12.5 },
   tabTextActive: { color: colors.ink },
 
-  editor: { flex: 1, minHeight: 0, overflow: 'hidden' },
+  editor: { flex: 1, minHeight: 0 },
 
   errorBanner: {
     flexShrink: 0,

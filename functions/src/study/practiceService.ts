@@ -196,7 +196,7 @@ export async function generateRenderedPracticeExercise(params: {
   const client = params.client ?? createOpenAiClient(params.apiKey, runtime);
   const promptText = buildPracticePrompt(params.request);
 
-  let nextContent: Array<{ type: 'input_text'; text: string }> = [{ type: 'input_text', text: promptText }];
+  let nextContent: { type: 'input_text'; text: string }[] = [{ type: 'input_text', text: promptText }];
   let lastStage: 'empty' | 'incomplete' | 'json' | 'schema' = 'empty';
   const deadline = Date.now() + PRACTICE_PIPELINE_TIMEOUT_MS;
 

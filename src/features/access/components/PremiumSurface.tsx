@@ -398,6 +398,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
           style={styles.fill}
         />
         <RoyalHeroCanopyBackdrop
+          rimRadius={24}
           showGradient={false}
           topLeftAccent={viewingMax || maxActive ? '#FFD447' : '#43D6E6'}
           bottomRightAccent={viewingMax || maxActive ? '#FFE57F' : '#D8FF3E'}

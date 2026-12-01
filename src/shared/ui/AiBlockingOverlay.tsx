@@ -335,7 +335,7 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
                     borderColor="#DFD3FA"
                     padTop={6}
                     padX={10}
-                    padBottom={10}
+                    padBottom={14}
                   />
                   <Text style={styles.cancelBtnText}>{cancelLabel}</Text>
                 </Pressable>

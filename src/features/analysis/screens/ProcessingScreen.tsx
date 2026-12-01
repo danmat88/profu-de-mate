@@ -353,8 +353,8 @@ export function ProcessingScreen({ navigation, route }: Props) {
             borderRadius={28}
             shadow={LIQUID_SHADOWS.canopyArchOutset}
             padTop={0}
-            padX={8}
-            padBottom={18}
+            padX={0}
+            padBottom={32}
           />
           <View style={[styles.compactCanopy, { paddingTop: topSpace + 4, paddingHorizontal: gutter }]}>
             <RoyalHeroCanopyBackdrop
@@ -526,8 +526,8 @@ export function ProcessingScreen({ navigation, route }: Props) {
             borderRadius={30}
             shadow={LIQUID_SHADOWS.canopyArchOutset}
             padTop={0}
-            padX={8}
-            padBottom={20}
+            padX={0}
+            padBottom={32}
           />
           <View style={[styles.heroCanopy, isVeryShort && styles.heroCanopyShort, { paddingTop: topSpace + 4, paddingHorizontal: gutter }]}>
             <RoyalHeroCanopyBackdrop
@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas, overflow: 'hidden' },
   sceneContent: { flex: 1 },
   frontLayer: { zIndex: 2 },
-  canopyOuter: { position: 'relative', zIndex: 4 },
+  canopyOuter: { position: 'relative', zIndex: 1 },
   compactCanopy: {
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
@@ -679,7 +679,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   heroCanopyShort: { paddingBottom: 10 },
-  analysisBody: { flex: 1, justifyContent: 'space-between', paddingTop: 12 },
+  analysisBody: { flex: 1, justifyContent: 'space-between', paddingTop: 12, zIndex: 2 },
   top: { height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 2 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   brandDotHalo: {

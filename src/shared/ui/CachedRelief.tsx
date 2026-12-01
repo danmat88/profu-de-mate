@@ -53,6 +53,7 @@ export const LIQUID_SHADOWS = {
   orbMintSurface: '0 3px 6px -1px rgba(12, 125, 96, 0.15), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(14, 166, 127, 0.14)',
   orbRoseSurface: '0 3px 6px -1px rgba(196, 31, 88, 0.15), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(214, 34, 92, 0.15)',
   chipSurface: '0 2px 5px -1px rgba(72, 26, 184, 0.11), inset 0 1.5px 2.5px rgba(255, 255, 255, 0.98), inset 0 -2px 3.5px rgba(114, 62, 232, 0.11)',
+  pillActiveViolet: '0 3px 7px -1px rgba(68, 18, 192, 0.28), inset 0 1.5px 2.5px rgba(255, 255, 255, 0.36), inset 0 -2px 4px rgba(24, 4, 82, 0.26)',
   trackOutset: '0 5px 10px -2px rgba(56, 18, 160, 0.16)',
   trackRecess: 'inset 0 2.5px 6px rgba(66, 22, 178, 0.13), inset 0 -2px 4px rgba(255, 255, 255, 0.94)',
   sheetInset: 'inset 0 3px 6px rgba(255, 255, 255, 0.96), inset 0 -2px 4px rgba(82, 24, 210, 0.06)',
@@ -72,6 +73,7 @@ type InsetProps = {
   borderRadius: number;
   shadow: string;
   topFlat?: boolean;
+  bottomFlat?: boolean;
   zIndex?: number;
 };
 
@@ -101,9 +103,9 @@ export const CachedOutsetShadow = memo(function CachedOutsetShadow({
   borderRadius,
   shadow,
   topFlat = false,
-  padTop = 8,
-  padX = 12,
-  padBottom = 16,
+  padTop = 10,
+  padX = 14,
+  padBottom = 20,
   zIndex = 0,
 }: OutsetProps) {
   const outerStyle = useMemo<ViewStyle>(() => ({
@@ -151,6 +153,7 @@ export const CachedInsetRelief = memo(function CachedInsetRelief({
   borderRadius,
   shadow,
   topFlat = false,
+  bottomFlat = false,
   zIndex = 1,
 }: InsetProps) {
   const style = useMemo<ViewStyle>(() => ({
@@ -161,10 +164,17 @@ export const CachedInsetRelief = memo(function CachedInsetRelief({
           borderBottomLeftRadius: borderRadius,
           borderBottomRightRadius: borderRadius,
         }
-      : { borderRadius }),
+      : bottomFlat
+        ? {
+            borderTopLeftRadius: borderRadius,
+            borderTopRightRadius: borderRadius,
+            borderBottomLeftRadius: 0,
+            borderBottomRightRadius: 0,
+          }
+        : { borderRadius }),
     boxShadow: shadow,
     zIndex,
-  }), [borderRadius, shadow, topFlat, zIndex]);
+  }), [borderRadius, bottomFlat, shadow, topFlat, zIndex]);
 
   return (
     <View

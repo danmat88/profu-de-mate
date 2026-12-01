@@ -1,6 +1,7 @@
+import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
@@ -85,7 +86,14 @@ export function ExamResultScreen({ navigation, route }: Props) {
         ? 'Antrenament solid!'
         : 'Revizuiește baremul și mai încearcă!';
 
+  const navLockRef = useRef(false);
+  useFocusEffect(useCallback(() => {
+    navLockRef.current = false;
+  }, []));
+
   const handleRestart = () => {
+    if (navLockRef.current) return;
+    navLockRef.current = true;
     Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
     beginAppTransition();
     navigation.replace('ExamSimulation', { variantId, scope, fresh: true });
@@ -105,7 +113,7 @@ export function ExamResultScreen({ navigation, route }: Props) {
           end={{ x: 0.94, y: 1 }}
           style={styles.fill}
         />
-        <RoyalHeroCanopyBackdrop showGradient={false} />
+        <RoyalHeroCanopyBackdrop rimRadius={30} showGradient={false} />
 
         <View style={[styles.canopyInner, { width: contentWidth }]}>
           <View style={styles.canopyRow}>

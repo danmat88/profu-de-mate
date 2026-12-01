@@ -1022,6 +1022,7 @@ export function NotebookScreen({
       lesson,
       lessonId: lesson.id,
       isFavorite: true,
+      source: 'notebook',
     });
   }, [navigation]);
 

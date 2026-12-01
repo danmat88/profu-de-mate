@@ -520,12 +520,12 @@ export function FormulasScreen({ navigation, route }: Props) {
               <CachedSurface
                 borderRadius={radii.pill}
                 backgroundColor={selectedCategory === 'all' ? colors.violet : '#FFFFFF'}
-                shadow={selectedCategory === 'all' ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                shadow={selectedCategory === 'all' ? LIQUID_SHADOWS.pillActiveViolet : LIQUID_SHADOWS.chipSurface}
                 borderWidth={1.1}
                 borderColor={selectedCategory === 'all' ? 'rgba(255, 255, 255, 0.34)' : '#FFFFFF'}
-                padTop={5}
-                padX={7}
-                padBottom={9}
+                padTop={6}
+                padX={9}
+                padBottom={11}
               />
               <Text style={[styles.catPillText, selectedCategory === 'all' && styles.catPillTextActive]}>
                 Toate
@@ -545,12 +545,12 @@ export function FormulasScreen({ navigation, route }: Props) {
                   <CachedSurface
                     borderRadius={radii.pill}
                     backgroundColor={active ? colors.violet : '#FFFFFF'}
-                    shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                    shadow={active ? LIQUID_SHADOWS.pillActiveViolet : LIQUID_SHADOWS.chipSurface}
                     borderWidth={1.1}
                     borderColor={active ? 'rgba(255, 255, 255, 0.34)' : '#FFFFFF'}
-                    padTop={5}
-                    padX={7}
-                    padBottom={9}
+                    padTop={6}
+                    padX={9}
+                    padBottom={11}
                   />
                   <View style={[styles.catDot, { backgroundColor: active ? colors.lime : category.accent }]} />
                   <Text style={[styles.catPillText, active && styles.catPillTextActive]}>
@@ -883,7 +883,8 @@ const styles = StyleSheet.create({
   },
   categoryStrip: {
     gap: 8,
-    paddingVertical: 5,
+    paddingTop: 6,
+    paddingBottom: 12,
     alignItems: 'center',
   },
   catPill: {

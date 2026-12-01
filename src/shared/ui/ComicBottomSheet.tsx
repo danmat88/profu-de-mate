@@ -6,6 +6,7 @@ import {
   Modal,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
   type DimensionValue,
   type StyleProp,
@@ -208,6 +209,9 @@ export function ComicBottomSheet({
     return undefined;
   }, [clearTimers, launchOpenSpring, progress, reducedMotion, visible]);
 
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetOffscreenY = Math.max(520, Math.round(windowHeight * 0.92));
+
   const scrimAnimated = useMemo(() => ({
     opacity: progress.interpolate({
       inputRange: [0, 0.72, 1],
@@ -217,11 +221,16 @@ export function ComicBottomSheet({
   }), [progress]);
 
   const sheetAnimated = useMemo(() => ({
+    opacity: progress.interpolate({
+      inputRange: [0, 0.04, 1],
+      outputRange: [0, 1, 1],
+      extrapolate: 'clamp',
+    }),
     transform: [
       {
         translateY: progress.interpolate({
           inputRange: [0, 1],
-          outputRange: [400, 0],
+          outputRange: [sheetOffscreenY, 0],
           extrapolate: 'clamp',
         }),
       },
@@ -233,7 +242,7 @@ export function ComicBottomSheet({
         }),
       },
     ],
-  }), [progress]);
+  }), [progress, sheetOffscreenY]);
 
   if (!rendered) return null;
 
@@ -279,7 +288,7 @@ export function ComicBottomSheet({
             end={{ x: 0.5, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
-          <CachedInsetRelief borderRadius={32} shadow={LIQUID_SHADOWS.sheetInset} zIndex={0} />
+          <CachedInsetRelief borderRadius={32} bottomFlat shadow={LIQUID_SHADOWS.sheetInset} zIndex={0} />
           {showHandle ? <View pointerEvents="none" style={styles.handle} /> : null}
           {children}
         </Animated.View>

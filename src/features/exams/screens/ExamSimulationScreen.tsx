@@ -1,3 +1,4 @@
+import { useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -107,13 +108,14 @@ function formatCountdown(secondsLeft: number): string {
  * during AI photo grading, and airtight interaction locks.
  */
 export function ExamSimulationScreen({ navigation, route }: Props) {
+  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const { keyboardInset, keyboardVisible } = useKeyboardHeight();
   const { runAfterKeyboardDismiss } = useAfterKeyboardDismiss(keyboardVisible);
-  const { access, refresh: refreshAccess, applyServerAccess } = useCommercial();
+  const { authSessionKey, access, refresh: refreshAccess, applyServerAccess } = useCommercial();
   const { variantId, scope, fresh } = route.params;
 
   const variant = useMemo(
@@ -178,7 +180,11 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   );
 
   const mountedRef = useRef(true);
+  const focusedRef = useRef(isFocused);
+  const initialSessionKeyRef = useRef(authSessionKey);
+  const latestSessionKeyRef = useRef(authSessionKey);
   const gradingLockRef = useRef(false);
+  const gradingRequestSeqRef = useRef(0);
   const confirmModeRef = useRef<'submit' | 'exit' | null>(null);
   const leavingAllowedRef = useRef(false);
   const submittedOrDiscardedRef = useRef(false);
@@ -227,8 +233,20 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     textAnswers,
   ]);
 
+  useEffect(() => {
+    focusedRef.current = isFocused;
+    if (isFocused) {
+      initialSessionKeyRef.current = latestSessionKeyRef.current;
+    }
+  }, [isFocused]);
+
+  useEffect(() => {
+    latestSessionKeyRef.current = authSessionKey;
+  }, [authSessionKey]);
+
   const persistDraftNow = useCallback((force: boolean) => {
     if (submittedOrDiscardedRef.current) return;
+    if (!focusedRef.current && latestSessionKeyRef.current !== initialSessionKeyRef.current) return;
     const snap = latestDraftRef.current;
     const effectiveNow = pausedAtRef.current ?? Date.now();
     const elapsed = startedAtRef.current !== null
@@ -297,9 +315,11 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   }, []);
 
   // Automatically freeze timer and persist draft if the app moves to background
-  // (e.g. phone locked, incoming call, switching apps), except while launching camera/gallery.
+  // (e.g. phone locked, incoming call, switching apps), except while launching camera/gallery
+  // or while another screen (e.g. Paywall) covers the exam.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
+      if (!focusedRef.current) return;
       if (nextState !== 'active') {
         if (pausedAtRef.current === null) {
           pausedAtRef.current = Date.now();
@@ -343,8 +363,8 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     return () => task.cancel();
   }, [currentIndex, items]);
 
-  // Pause the exam countdown fairly while AI grades a photo, manually paused, or confirming exit/submit.
-  const timerPaused = gradingBusy || examPaused || confirmMode !== null;
+  // Pause the exam countdown fairly while unfocused (e.g. Paywall), AI grading, manually paused, or confirming exit/submit.
+  const timerPaused = !isFocused || gradingBusy || examPaused || confirmMode !== null;
   useEffect(() => {
     if (timerPaused) {
       if (pausedAtRef.current === null) pausedAtRef.current = Date.now();
@@ -360,7 +380,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     }
     let tickCount = 0;
     const interval = setInterval(() => {
-      if (startedAtRef.current === null || pausedAtRef.current !== null) return;
+      if (startedAtRef.current === null || pausedAtRef.current !== null || !focusedRef.current) return;
       const elapsed = Math.floor((Date.now() - startedAtRef.current) / 1000);
       setSecondsLeft(Math.max(0, totalSeconds - elapsed));
       tickCount += 1;
@@ -372,13 +392,13 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   }, [initialElapsedSeconds, persistDraftNow, totalSeconds]);
 
   useEffect(() => {
-    if (secondsLeft > 0 || timeExpiredNotifiedRef.current || timerPaused) return;
+    if (!isFocused || secondsLeft > 0 || timeExpiredNotifiedRef.current || timerPaused) return;
     timeExpiredNotifiedRef.current = true;
     Keyboard.dismiss();
     Haptics.notification(Haptics.NotificationFeedbackType.Warning);
     setRubricSheetOpen(false);
     setConfirmMode('submit');
-  }, [secondsLeft, timerPaused]);
+  }, [isFocused, secondsLeft, timerPaused]);
 
   // Auto-scroll smoothly into short-answer input when the soft keyboard opens.
   useEffect(() => {
@@ -441,7 +461,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   };
 
   const saveAndExitSimulation = () => {
-    if (gradingBusy) return;
+    if (gradingBusy || submittedOrDiscardedRef.current || leavingAllowedRef.current) return;
     Keyboard.dismiss();
     Haptics.selection();
     if (pausedAtRef.current === null) pausedAtRef.current = Date.now();
@@ -458,7 +478,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   };
 
   const discardAndExitSimulation = () => {
-    if (gradingBusy) return;
+    if (gradingBusy || submittedOrDiscardedRef.current || leavingAllowedRef.current) return;
     Keyboard.dismiss();
     Haptics.selection();
     submittedOrDiscardedRef.current = true;
@@ -567,6 +587,15 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     });
   };
 
+  const handleCancelGrading = useCallback(() => {
+    gradingRequestSeqRef.current += 1;
+    gradingLockRef.current = false;
+    latestDraftRef.current.gradingBusy = false;
+    setGradingBusy(false);
+    setGradingError('Corectarea a durat prea mult. Poți reîncerca sau completa baremul manual.');
+    Haptics.selection();
+  }, []);
+
   const launchPhotoGrading = async (source: 'camera' | 'gallery') => {
     if (gradingLockRef.current || gradingBusy) return;
     Keyboard.dismiss();
@@ -577,6 +606,8 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     }
 
     const targetItem = currentItem;
+    const requestSeq = gradingRequestSeqRef.current + 1;
+    gradingRequestSeqRef.current = requestSeq;
     gradingLockRef.current = true;
     setGradingError(null);
     try {
@@ -603,7 +634,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
           exif: false,
         });
       }
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || gradingRequestSeqRef.current !== requestSeq) return;
       if (picked.canceled || !picked.assets?.[0]?.uri) {
         gradingLockRef.current = false;
         resumeTimerIfUnlocked();
@@ -618,7 +649,10 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
         item: targetItem,
         imageUri: picked.assets[0].uri,
       });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || gradingRequestSeqRef.current !== requestSeq) {
+        void refreshAccess();
+        return;
+      }
       void refreshAccess();
       setAiGradingResults((map) => ({ ...map, [targetItem.id]: grading }));
       if (grading.status === 'graded') {
@@ -630,7 +664,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
       gradingLockRef.current = false;
       setGradingBusy(false);
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || gradingRequestSeqRef.current !== requestSeq) return;
       const wasBusy = latestDraftRef.current.gradingBusy;
       gradingLockRef.current = false;
       latestDraftRef.current.gradingBusy = false;
@@ -657,9 +691,10 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   };
 
   const finishExam = () => {
-    if (gradingBusy) return;
+    if (gradingBusy || submittedOrDiscardedRef.current || leavingAllowedRef.current) return;
     Keyboard.dismiss();
     submittedOrDiscardedRef.current = true;
+    leavingAllowedRef.current = true;
     clearExamDraft();
     setConfirmMode(null);
     setExamPaused(false);
@@ -779,7 +814,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
           end={{ x: 0.95, y: 1 }}
           style={styles.fill}
         />
-        <RoyalHeroCanopyBackdrop showGradient={false} />
+        <RoyalHeroCanopyBackdrop rimRadius={26} showGradient={false} />
 
         <View style={[styles.topBar, { paddingHorizontal: gutter }]}>
           <Pressable
@@ -1010,12 +1045,12 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 <CachedSurface
                   borderRadius={radii.pill}
                   backgroundColor={chipBg}
-                  shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.chipSurface}
+                  shadow={active ? LIQUID_SHADOWS.pillActiveViolet : LIQUID_SHADOWS.chipSurface}
                   borderWidth={1.1}
                   borderColor={chipBorder}
-                  padTop={3}
-                  padX={4}
-                  padBottom={6}
+                  padTop={6}
+                  padX={9}
+                  padBottom={11}
                 />
                 <Text style={[styles.navChipText, active && styles.navChipTextActive]}>
                   {item.numberLabel}
@@ -1883,6 +1918,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
         title="Profu’ AI corectează rezolvarea"
         stages={GRADING_AI_STAGES}
         subtitle="Cronometrul simulării este pus pe pauză până terminăm corectarea."
+        onCancel={gradingBusy ? handleCancelGrading : undefined}
       />
     </View>
   );
@@ -2019,7 +2055,8 @@ const styles = StyleSheet.create({
   },
   navStrip: {
     gap: 7,
-    paddingVertical: 5,
+    paddingTop: 6,
+    paddingBottom: 12,
     alignItems: 'center',
   },
   navChip: {

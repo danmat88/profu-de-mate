@@ -8,7 +8,6 @@ import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { computeHeroGeometry } from '../../../shared/layout/heroGeometry';
 import {
   createNativeLoop,
-  SILKY_EASE_IN_OUT,
   SILKY_EASE_OUT,
 } from '../../../shared/motion/nativeMotion';
 import { bundledImageSource } from '../../../shared/services/bundledImages';
@@ -349,7 +348,6 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   const exitLock = useRef(false);
   const previousCanProceed = useRef(false);
   const tapChatTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const exitTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   // Pure native-driver Animated values (100% Android RenderThread).
   const canopyEnter = useRef(new Animated.Value(reducedMotion || !animateCanopy ? 1 : 0)).current;
@@ -382,8 +380,6 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   // Clean up any pending timers on unmount.
   useEffect(() => () => {
     if (tapChatTimer.current) clearTimeout(tapChatTimer.current);
-    exitTimers.current.forEach((timer) => clearTimeout(timer));
-    exitTimers.current = [];
   }, []);
 
   // Retract the single continuous full-screen Royal-Violet curtain smoothly into onboardingCanopyHeight
@@ -696,7 +692,8 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     });
   };
 
-  // Choreographed celebratory exit onto the warm cream canvas before Home unfurls.
+  // Trigger celebratory sparks & Mascot jump while keeping Onboarding 100% intact
+  // so StudioScreen mounts solid Home off-screen and glides it over smoothly.
   const handleSubmit = () => {
     if (!selectedGroup || !canProceed || exitLock.current) return;
     exitLock.current = true;
@@ -714,41 +711,12 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     celebrateBurst.setValue(0);
     Animated.timing(celebrateBurst, {
       toValue: 1,
-      duration: 560,
+      duration: 460,
       easing: SILKY_EASE_OUT,
       useNativeDriver: true,
     }).start();
 
-    const startExitTimer = setTimeout(() => {
-      Animated.parallel([
-        Animated.timing(footerExit, {
-          toValue: 1,
-          duration: 210,
-          easing: SILKY_EASE_IN_OUT,
-          useNativeDriver: true,
-        }),
-        Animated.timing(bodyExit, {
-          toValue: 1,
-          duration: 230,
-          delay: 25,
-          easing: SILKY_EASE_IN_OUT,
-          useNativeDriver: true,
-        }),
-        Animated.timing(canopyExit, {
-          toValue: 1,
-          duration: 250,
-          delay: 45,
-          easing: SILKY_EASE_IN_OUT,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }, 140);
-
-    const handoffTimer = setTimeout(() => {
-      onConfirm(selectedGroup, selectedTrack);
-    }, 450);
-
-    exitTimers.current.push(startExitTimer, handoffTimer);
+    onConfirm(selectedGroup, selectedTrack);
   };
 
   const chosenTrackMeta = selectedTrack
@@ -887,15 +855,22 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
   const canopyExitStyle = useMemo(() => ({
     opacity: canopyExit.interpolate({
-      inputRange: [0, 1],
-      outputRange: [1, 0],
+      inputRange: [0, 0.72, 1],
+      outputRange: [1, 0, 0],
       extrapolate: 'clamp',
     }),
     transform: [
       {
         translateY: canopyExit.interpolate({
           inputRange: [0, 1],
-          outputRange: [0, -38],
+          outputRange: [0, -16],
+          extrapolate: 'clamp',
+        }),
+      },
+      {
+        scale: canopyExit.interpolate({
+          inputRange: [0, 1],
+          outputRange: [1, 0.96],
           extrapolate: 'clamp',
         }),
       },
@@ -986,15 +961,15 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
   const bodyExitStyle = useMemo(() => ({
     opacity: bodyExit.interpolate({
-      inputRange: [0, 1],
-      outputRange: [1, 0],
+      inputRange: [0, 0.76, 1],
+      outputRange: [1, 0, 0],
       extrapolate: 'clamp',
     }),
     transform: [
       {
         translateY: bodyExit.interpolate({
           inputRange: [0, 1],
-          outputRange: [0, -20],
+          outputRange: [0, -18],
           extrapolate: 'clamp',
         }),
       },
@@ -1027,8 +1002,8 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
   const footerExitStyle = useMemo(() => ({
     opacity: footerExit.interpolate({
-      inputRange: [0, 1],
-      outputRange: [1, 0],
+      inputRange: [0, 0.76, 1],
+      outputRange: [1, 0, 0],
       extrapolate: 'clamp',
     }),
     transform: [
@@ -1158,10 +1133,10 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       {statusBarReady ? <StatusBar style="light" /> : null}
       <ComicBackdrop />
 
-      {/* Permanent, rock-solid curved Royal-Violet 3D Liquid-Glass canopy backdrop (zIndex: 3, strictly behind live header & above scrolled body) */}
-      <Animated.View
+      {/* Permanent, rock-solid curved Royal-Violet 3D Liquid-Glass canopy backdrop (stays anchored at opacity 1 across onboarding -> Home handoff) */}
+      <View
         pointerEvents="none"
-        style={[styles.canopyBackdropWrap, canopyExitStyle]}
+        style={styles.canopyBackdropWrap}
       >
         <Animated.View
           style={[
@@ -1176,7 +1151,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
             shadow={LIQUID_SHADOWS.canopyArchOutset}
             padTop={0}
             padX={0}
-            padBottom={24}
+            padBottom={32}
           />
           <View
             style={[
@@ -1195,7 +1170,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
             />
           </View>
         </Animated.View>
-      </Animated.View>
+      </View>
 
       {/* Temporary full-screen counter-translated Splash curtain (zIndex: 3, strictly behind live header & in front of lower canvas).
           Unmounts cleanly once docked onto the pixel-identical permanent canopy underneath! */}
@@ -1263,8 +1238,8 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
         </Animated.View>
       ) : null}
 
-      {/* Live hero header & Profu companion (zIndex: 4 — animates LIVE on top of the retracting purple curtain!) */}
-      <Animated.View style={[styles.canopyExitWrap, canopyExitStyle]}>
+      {/* Live hero header & Profu companion (zIndex: 4 — top-left brand badge stays anchored while onboarding copy glides out into Home) */}
+      <View style={styles.canopyExitWrap}>
         <Animated.View
           style={[
             styles.canopy,
@@ -1313,47 +1288,51 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                   </View>
                 </Animated.View>
                 <Animated.View style={[styles.brandTitleWrap, heroCopyEnterStyle]}>
-                  <Text
-                    maxFontSizeMultiplier={1.25}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.72}
-                    style={[styles.brandTitle, (hero.compact || hero.isVeryNarrow) && styles.brandTitleCompact]}
-                  >
-                    Profu’ <Text style={styles.brandTitleAccent}>de mate</Text>
-                  </Text>
+                  <Animated.View style={[styles.brandTitleWrap, canopyExitStyle]}>
+                    <Text
+                      maxFontSizeMultiplier={1.25}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
+                      style={[styles.brandTitle, (hero.compact || hero.isVeryNarrow) && styles.brandTitleCompact]}
+                    >
+                      Profu’ <Text style={styles.brandTitleAccent}>de mate</Text>
+                    </Text>
+                  </Animated.View>
                 </Animated.View>
               </View>
 
               <Animated.View style={heroCopyEnterStyle}>
-                <Animated.View
-                  style={[
-                    styles.statusBadge,
-                    badgePopStyle,
-                  ]}
-                >
-                  <CachedSurface
-                    borderRadius={radii.pill}
-                    backgroundColor={canProceed ? colors.lime : 'rgba(255, 255, 255, 0.16)'}
-                    borderWidth={1.1}
-                    borderColor={canProceed ? '#FFFFFF' : 'rgba(216, 255, 62, 0.56)'}
-                    shadow={canProceed ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.canopyGlassOutset}
-                    padTop={6}
-                    padX={8}
-                    padBottom={10}
-                  />
-                  <Text
-                    maxFontSizeMultiplier={1.08}
-                    style={[styles.statusBadgeText, canProceed && styles.statusBadgeTextReady]}
+                <Animated.View style={canopyExitStyle}>
+                  <Animated.View
+                    style={[
+                      styles.statusBadge,
+                      badgePopStyle,
+                    ]}
                   >
-                    {exiting ? '✦ PORNIM!' : canProceed ? '✦ GATA DE START' : '✦ BUN VENIT'}
-                  </Text>
+                    <CachedSurface
+                      borderRadius={radii.pill}
+                      backgroundColor={canProceed ? colors.lime : 'rgba(255, 255, 255, 0.16)'}
+                      borderWidth={1.1}
+                      borderColor={canProceed ? '#FFFFFF' : 'rgba(216, 255, 62, 0.56)'}
+                      shadow={canProceed ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.canopyGlassOutset}
+                      padTop={6}
+                      padX={10}
+                      padBottom={16}
+                    />
+                    <Text
+                      maxFontSizeMultiplier={1.08}
+                      style={[styles.statusBadgeText, canProceed && styles.statusBadgeTextReady]}
+                    >
+                      {exiting ? '✦ PORNIM!' : canProceed ? '✦ GATA DE START' : '✦ BUN VENIT'}
+                    </Text>
+                  </Animated.View>
                 </Animated.View>
               </Animated.View>
             </View>
 
-            {/* Live Profu companion row mirroring Home's sky speech dialogue & spotlight mascot */}
-            <View style={[styles.heroRow, compact && styles.heroRowCompact]}>
+            {/* Live Profu companion row mirroring Home sky dialogue & spotlight mascot */}
+            <Animated.View style={[styles.heroRow, compact && styles.heroRowCompact, canopyExitStyle]}>
               <Animated.View style={[styles.heroBubbleWrap, heroCopyEnterStyle]}>
                 <SpeechBubble
                   variant="sky"
@@ -1393,8 +1372,8 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                     borderColor="rgba(255, 255, 255, 0.30)"
                     shadow={LIQUID_SHADOWS.mascotStageSurface}
                     padTop={10}
-                    padX={12}
-                    padBottom={16}
+                    padX={14}
+                    padBottom={20}
                   />
                 </View>
                 <View pointerEvents="none" style={styles.mascotFloorGlow} />
@@ -1432,10 +1411,10 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                   onPress={handleMascotTap}
                 />
               </Animated.View>
-            </View>
+            </Animated.View>
           </View>
         </Animated.View>
-      </Animated.View>
+      </View>
 
       {/* Main setup workspace */}
       <Animated.View style={[styles.scrollExitWrap, bodyExitStyle]}>

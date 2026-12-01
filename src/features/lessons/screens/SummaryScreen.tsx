@@ -456,7 +456,7 @@ export function SummaryScreen({ navigation, route }: Props) {
           shadow={LIQUID_SHADOWS.canopyArchOutset}
           padTop={0}
           padX={0}
-          padBottom={28}
+          padBottom={32}
         />
         <View
           style={[
@@ -475,10 +475,10 @@ export function SummaryScreen({ navigation, route }: Props) {
             style={styles.fill}
           />
           <RoyalHeroCanopyBackdrop
+            rimRadius={28}
             showGradient={false}
             bottomRightAccent={isPositive ? '#D8FF3E' : '#FFD447'}
           />
-          <CachedInsetRelief borderRadius={28} topFlat shadow={LIQUID_SHADOWS.canopyArchInset} zIndex={2} />
 
           <View style={[styles.heroRow, { paddingHorizontal: gutter }, isShort && styles.heroRowShort]}>
           <Animated.View style={[styles.celebration, isShort && styles.celebrationShort, { transform: [{ scale: heroPop }] }]}>
@@ -491,9 +491,9 @@ export function SummaryScreen({ navigation, route }: Props) {
                 borderWidth={1.1}
                 borderColor="rgba(255, 255, 255, 0.28)"
                 shadow={LIQUID_SHADOWS.mascotStageSurface}
-                padTop={4}
-                padX={6}
-                padBottom={8}
+                padTop={8}
+                padX={14}
+                padBottom={20}
               />
             </View>
             <Mascot pose={mascotPose} size={isShort ? 68 : 78} active={motionActive} interactive style={styles.mascot} />
@@ -508,9 +508,9 @@ export function SummaryScreen({ navigation, route }: Props) {
                   borderWidth={1.1}
                   borderColor={isPositive ? '#F4FFA6' : '#FFF1A6'}
                   shadow={isPositive ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.goldSoftOutset}
-                  padTop={3}
-                  padX={5}
-                  padBottom={6}
+                  padTop={6}
+                  padX={10}
+                  padBottom={16}
                 />
                 <Text numberOfLines={1} style={styles.verdictPillText}>{sticker}</Text>
               </View>
@@ -538,8 +538,8 @@ export function SummaryScreen({ navigation, route }: Props) {
                 borderRadius={20}
                 shadow={LIQUID_SHADOWS.canopyGlassOutset}
                 padTop={4}
-                padX={6}
-                padBottom={10}
+                padX={8}
+                padBottom={12}
               />
             }
             style={styles.canopyActionBtn}
@@ -602,9 +602,9 @@ export function SummaryScreen({ navigation, route }: Props) {
                       borderWidth={1.1}
                       borderColor="#FFFFFF"
                       shadow={LIQUID_SHADOWS.chipSurface}
-                      padTop={2}
-                      padX={4}
-                      padBottom={5}
+                      padTop={4}
+                      padX={6}
+                      padBottom={8}
                     />
                     <View style={styles.pageStampInner}>
                       <Text style={styles.pageStampGlyph}>{activeTab === 'ideas' ? '✦' : '★'}</Text>
@@ -630,9 +630,9 @@ export function SummaryScreen({ navigation, route }: Props) {
                         borderWidth={1.1}
                         borderColor={readingScale > 1 ? '#D3BFFC' : '#FFFFFF'}
                         shadow={LIQUID_SHADOWS.chipSurface}
-                        padTop={2}
-                        padX={4}
-                        padBottom={5}
+                        padTop={4}
+                        padX={6}
+                        padBottom={8}
                       />
                       <View collapsable={false} style={styles.pillInner}>
                         <Text style={[styles.scalePillText, readingScale > 1 && styles.scalePillTextActive]}>
@@ -656,9 +656,9 @@ export function SummaryScreen({ navigation, route }: Props) {
                         borderWidth={1.1}
                         borderColor="#FFFFFF"
                         shadow={LIQUID_SHADOWS.chipSurface}
-                        padTop={2}
-                        padX={4}
-                        padBottom={5}
+                        padTop={4}
+                        padX={6}
+                        padBottom={8}
                       />
                       <View collapsable={false} style={styles.pillInner}>
                         <Text style={styles.reviewStepsText}>← Pași</Text>
@@ -858,7 +858,7 @@ const styles = StyleSheet.create({
   canopyWrap: {
     width: '100%',
     position: 'relative',
-    zIndex: 4,
+    zIndex: 1,
   },
   canopy: {
     width: '100%',
@@ -948,7 +948,7 @@ const styles = StyleSheet.create({
   },
 
   tabsWrap: { marginTop: -20, marginBottom: 6, zIndex: 8 },
-  main: { flex: 1, minHeight: 0, paddingTop: 2 },
+  main: { flex: 1, minHeight: 0, paddingTop: 2, zIndex: 2 },
   mainNoTabs: { paddingTop: 10 },
 
   // Pure-white 3D porcelain paper canvas

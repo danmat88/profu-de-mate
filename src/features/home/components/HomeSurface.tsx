@@ -67,6 +67,7 @@ type Props = {
   embedded?: boolean;
   animateSkyDome?: boolean;
   splashCurtain?: boolean;
+  fromOnboardingCurtain?: boolean;
   bottomClearance?: number;
   onDismissGuide?: () => void;
   onClearGalleryError?: () => void;
@@ -253,6 +254,7 @@ export const HomeSurface = memo(function HomeSurface({
   embedded = false,
   animateSkyDome = true,
   splashCurtain = false,
+  fromOnboardingCurtain = false,
   bottomClearance = 8,
   onDismissGuide,
   onClearGalleryError,
@@ -583,7 +585,7 @@ export const HomeSurface = memo(function HomeSurface({
   const skyDomeAnimatedStyle = useMemo(() => ({
     opacity: skyDomeEnter.interpolate({
       inputRange: [0, 0.45, 1],
-      outputRange: [0.01, 1, 1],
+      outputRange: [0, 1, 1],
       extrapolate: 'clamp',
     }),
     transform: [
@@ -874,11 +876,10 @@ export const HomeSurface = memo(function HomeSurface({
             <View style={[styles.brandRow, isVeryNarrow && styles.brandRowNarrow]}>
               <Enter
                 ready={motionReady}
-                delay={isPostOnboarding ? 30 : 980}
-                duration={isPostOnboarding ? 340 : 100}
-                distance={isPostOnboarding ? -10 : 0}
-                scaleFrom={isPostOnboarding ? 0.88 : 1}
-                preRasterize
+                delay={fromOnboardingCurtain ? 290 : isPostOnboarding ? 30 : 980}
+                duration={fromOnboardingCurtain ? 480 : isPostOnboarding ? 340 : 100}
+                distance={fromOnboardingCurtain ? -14 : isPostOnboarding ? -10 : 0}
+                scaleFrom={fromOnboardingCurtain ? 0.86 : isPostOnboarding ? 0.88 : 1}
               >
                 <PressableScale
                   accessibilityRole="button"
@@ -907,6 +908,7 @@ export const HomeSurface = memo(function HomeSurface({
                     accessible={false}
                     source={bundledImageSource(require('../../../../assets/brand/profu_mark_v2.png'))}
                     resizeMode="contain"
+                    fadeDuration={0}
                     style={[styles.logoImage, (compact || isVeryNarrow) && styles.logoImageCompact]}
                   />
                 </PressableScale>
@@ -917,7 +919,6 @@ export const HomeSurface = memo(function HomeSurface({
                 duration={isPostOnboarding ? 360 : 500}
                 distance={-14}
                 scaleFrom={0.9}
-                preRasterize
                 style={styles.trackPillEnter}
               >
                 <PressableScale
@@ -1005,7 +1006,6 @@ export const HomeSurface = memo(function HomeSurface({
               duration={isPostOnboarding ? 360 : 500}
               distance={-14}
               scaleFrom={0.9}
-              preRasterize
               style={[styles.allowanceWrap, isVeryNarrow && styles.allowanceWrapNarrow]}
             >
               <PressableScale
@@ -1122,7 +1122,6 @@ export const HomeSurface = memo(function HomeSurface({
               duration={isPostOnboarding ? 360 : 500}
               distance={-14}
               scaleFrom={0.86}
-              preRasterize
               style={styles.settingsWrap}
             >
               <IconButton
@@ -1151,7 +1150,6 @@ export const HomeSurface = memo(function HomeSurface({
               duration={isPostOnboarding ? 380 : 540}
               distance={16}
               scaleFrom={0.95}
-              preRasterize
               style={styles.tutorSpeechEnter}
             >
               <SpeechBubble
@@ -1172,7 +1170,6 @@ export const HomeSurface = memo(function HomeSurface({
               distance={26}
               scaleFrom={0.74}
               tiltFrom={9}
-              preRasterize
             >
               <View style={[styles.tutorMascotStage, { width: mascotSize + 4, height: mascotSize + 2 }]}>
                 <SpotlightAura size={spotlightSize} tone={auraTone} active={ambientReady} />
@@ -1194,8 +1191,8 @@ export const HomeSurface = memo(function HomeSurface({
                     borderColor="rgba(255, 255, 255, 0.30)"
                     shadow={LIQUID_SHADOWS.mascotStageSurface}
                     padTop={10}
-                    padX={12}
-                    padBottom={16}
+                    padX={14}
+                    padBottom={20}
                   />
                 </View>
                 <View pointerEvents="none" style={[styles.mascotFloorGlow, compact && styles.mascotFloorGlowCompact]} />
@@ -1226,7 +1223,6 @@ export const HomeSurface = memo(function HomeSurface({
             duration={isPostOnboarding ? 380 : 500}
             distance={16}
             scaleFrom={0.94}
-            preRasterize
             style={styles.modeSwitchEnter}
           >
             <SegmentedToggle
@@ -1246,7 +1242,6 @@ export const HomeSurface = memo(function HomeSurface({
             duration={isPostOnboarding ? 420 : 540}
             distance={24}
             scaleFrom={0.95}
-            preRasterize
             style={styles.cameraStageEnter}
           >
             <Animated.View
@@ -1778,7 +1773,6 @@ export const HomeSurface = memo(function HomeSurface({
                 duration={isPostOnboarding ? 420 : 520}
                 distance={22}
                 scaleFrom={0.955}
-                preRasterize
               >
                 <PressableScale
                   accessibilityRole="button"
@@ -2188,7 +2182,7 @@ export const HomeSurface = memo(function HomeSurface({
           shadow={LIQUID_SHADOWS.canopyArchOutset}
           padTop={0}
           padX={0}
-          padBottom={24}
+          padBottom={32}
         />
         <View
           style={[

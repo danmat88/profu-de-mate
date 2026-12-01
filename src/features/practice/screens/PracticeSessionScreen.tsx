@@ -1,4 +1,4 @@
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -111,27 +111,30 @@ function formatTimer(totalSeconds: number): string {
 }
 
 function extractSeedProblemText(question: PracticeQuestion): string {
+  const clamp = (raw: string) => raw.replace(/\s+/g, ' ').trim().slice(0, 400);
   if (question.prompt.length > 0) {
-    const joined = question.prompt
-      .map((block) => (
-        block.type === 'text' || block.type === 'subpoint' || block.type === 'step'
-          ? block.text
-          : block.type === 'math'
-            ? block.spoken
-            : ''
-      ))
-      .join(' ')
-      .trim();
+    const joined = clamp(
+      question.prompt
+        .map((block) => (
+          block.type === 'text' || block.type === 'subpoint' || block.type === 'step'
+            ? block.text
+            : block.type === 'math'
+              ? block.spoken
+              : ''
+        ))
+        .join(' '),
+    );
     if (joined) return joined;
   }
   if (question.renderedPrompt && question.renderedPrompt.length > 0) {
-    const joined = question.renderedPrompt
-      .map((block) => (block.type === 'text' ? block.text : block.type === 'math' ? block.spoken : ''))
-      .join(' ')
-      .trim();
+    const joined = clamp(
+      question.renderedPrompt
+        .map((block) => (block.type === 'text' ? block.text : block.type === 'math' ? block.spoken : ''))
+        .join(' '),
+    );
     if (joined) return joined;
   }
-  return question.title;
+  return clamp(question.title);
 }
 
 /**
@@ -141,6 +144,7 @@ function extractSeedProblemText(question: PracticeQuestion): string {
  * interaction locks during AI operations.
  */
 export function PracticeSessionScreen({ navigation, route }: Props) {
+  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth, isNarrow } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
@@ -386,7 +390,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   );
 
   const leaveToPrevious = useCallback(() => {
-    if (aiBusy) return;
+    if (aiBusy || leavingAllowedRef.current) return;
     cancelPendingKeyboardAction();
     Keyboard.dismiss();
     Haptics.selection();
@@ -396,7 +400,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   }, [aiBusy, cancelPendingKeyboardAction, navigation]);
 
   const requestCloseSession = useCallback(() => {
-    if (aiBusy) return;
+    if (aiBusy || leavingAllowedRef.current) return;
     Haptics.selection();
     if (answers.length > 0 && !isTargetedMistake) {
       runAfterKeyboardDismiss(() => {
@@ -518,13 +522,14 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   }, [advanceToIndex, aiBusy, leaveToPrevious, questions.length, remainingOtherMistakeIds]);
 
   const handleNext = useCallback(() => {
-    if (!submitted || aiBusy) return;
+    if (!submitted || aiBusy || leavingAllowedRef.current) return;
     Keyboard.dismiss();
     Haptics.selection();
     if (currentIndex + 1 < questions.length) {
       advanceToIndex(currentIndex + 1);
       return;
     }
+    leavingAllowedRef.current = true;
     const totalElapsed = Math.max(1, Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000));
     const correctCount = answers.filter((item) => item.correct).length;
     recordCompletedPracticeSession({
@@ -537,7 +542,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       totalCount: answers.length,
       elapsedSeconds: totalElapsed,
     });
-    leavingAllowedRef.current = true;
     beginAppTransition();
     navigation.replace('PracticeSummary', {
       mode,
@@ -561,7 +565,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   };
 
   const handleOpenFormula = useCallback(() => {
-    if (!linkedFormula || aiBusy) return;
+    if (!linkedFormula || aiBusy || leavingAllowedRef.current) return;
     Keyboard.dismiss();
     setExplanationOpen(false);
     beginAppTransition();
@@ -643,8 +647,12 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
         aiPayloadToPracticeQuestion(enriched, sessionTrack),
         Date.now(),
       );
-      const nextIdx = questions.length;
-      setQuestions((prev) => [...prev, nextQuestion]);
+      const nextIdx = Math.min(questions.length, currentIndex + 1);
+      setQuestions((prev) => [
+        ...prev.slice(0, nextIdx),
+        nextQuestion,
+        ...prev.slice(nextIdx),
+      ]);
       aiLockRef.current = false;
       setSimilarBusy(false);
       advanceToIndex(nextIdx);
@@ -673,7 +681,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   if (!currentQuestion) {
     return (
       <View style={[styles.safe, styles.emptyWrap, { paddingTop: insets.top ?? 0 }]}>
-        <StatusBar style="dark" />
+        {isFocused ? <StatusBar style="dark" /> : null}
         <ComicBackdrop />
         <Mascot pose="cheer" size={118} active />
         <Text style={styles.emptyTitle}>Nu ai nicio greșeală rămasă!</Text>
@@ -744,7 +752,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
           end={{ x: 0.94, y: 1 }}
           style={styles.fill}
         />
-        <RoyalHeroCanopyBackdrop showGradient={false} />
+        <RoyalHeroCanopyBackdrop rimRadius={24} showGradient={false} />
 
         <View style={[styles.topBar, { paddingHorizontal: gutter }]}>
           <Pressable

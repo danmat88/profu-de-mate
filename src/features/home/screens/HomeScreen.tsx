@@ -47,6 +47,7 @@ export type HomeScreenProps = {
   active?: boolean;
   animateSkyDome?: boolean;
   splashCurtain?: boolean;
+  fromOnboardingCurtain?: boolean;
   bottomClearance?: number;
   studyTrackLabel?: string;
   studyTrackChosen?: boolean;
@@ -65,6 +66,7 @@ export function HomeScreen(props?: HomeScreenProps) {
     active = true,
     animateSkyDome = true,
     splashCurtain = false,
+    fromOnboardingCurtain = false,
     bottomClearance = 8,
     studyTrackLabel,
     studyTrackChosen = true,
@@ -295,6 +297,7 @@ export function HomeScreen(props?: HomeScreenProps) {
     return <ReadinessScreen
       busy={commercialStatus === 'resolving'}
       manageStatusBar={!embedded}
+      bottomClearance={embedded ? bottomClearance : 0}
       title={commercialStatus === 'resolving' ? 'Actualizăm accesul' : 'Nu putem verifica accesul'}
       message="Ecranul principal se deschide după confirmarea contului și a limitei de azi. Caietul poate fi citit separat, inclusiv offline."
       onRetry={() => void refreshCommercialAccess()}
@@ -331,6 +334,7 @@ export function HomeScreen(props?: HomeScreenProps) {
       embedded={embedded}
       animateSkyDome={animateSkyDome}
       splashCurtain={splashCurtain}
+      fromOnboardingCurtain={fromOnboardingCurtain}
       bottomClearance={bottomClearance}
       onDismissGuide={dismissGuide}
       onClearGalleryError={clearGalleryError}

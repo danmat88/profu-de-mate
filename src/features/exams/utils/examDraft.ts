@@ -228,7 +228,7 @@ export function countDraftAnsweredItems(
       if (Boolean(draft.textAnswers[item.id]?.trim())) count += 1;
     } else if (
       draft.rubricScores[item.id] !== undefined
-      || draft.aiGradingResults[item.id] !== undefined
+      || draft.aiGradingResults[item.id]?.status === 'graded'
     ) {
       count += 1;
     }

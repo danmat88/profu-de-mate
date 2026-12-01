@@ -1,8 +1,9 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { Animated, AppState, BackHandler, Keyboard, StyleSheet, View } from 'react-native';
+import { Animated, AppState, BackHandler, Easing, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCommercial } from '../../features/access/context/CommercialContext';
 import { WelcomeOnboardingScreen } from '../../features/account/screens/WelcomeOnboardingScreen';
@@ -29,6 +30,8 @@ import { getStudyTrackMeta, type StudyTrackId } from '../../features/study/types
 import { useActionToast } from '../../shared/hooks/useActionToast';
 import { useKeyboardHeight } from '../../shared/hooks/useKeyboardHeight';
 import { useReducedMotion } from '../../shared/hooks/useReducedMotion';
+import { useResponsiveLayout } from '../../shared/hooks/useResponsiveLayout';
+import { computeHeroGeometry } from '../../shared/layout/heroGeometry';
 import * as Haptics from '../../shared/services/haptics';
 import {
   hasConfirmedAgeEligibility,
@@ -37,7 +40,9 @@ import {
 import { colors } from '../../shared/theme';
 import type { RootStackParamList } from '../../shared/types';
 import { ActionToast } from '../../shared/ui/ActionToast';
+import { CachedInsetRelief, LIQUID_SHADOWS } from '../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../shared/ui/ComicBackdrop';
+import { ROYAL_HERO_GRADIENT, RoyalHeroCanopyBackdrop } from '../../shared/ui/RoyalHeroCanopyBackdrop';
 import type { AgeEligibilityGroup } from '../../shared/utils/ageEligibility';
 import { StudioTabBar, type StudioTabId } from '../components/StudioTabBar';
 
@@ -48,10 +53,16 @@ const TAB_ORDER: Record<StudioTabId, 0 | 1 | 2> = {
   notebook: 2,
 };
 
+// Tracks whether the one-shot LaunchSplash curtain handoff already completed in
+// this JS process so post-deletion navigation.reset remounts animate onboarding
+// cleanly instead of replaying a fake Splash curtain without the flying owl.
+let coldLaunchHandoffCompleted = false;
+
 const MemoHomePane = memo(function MemoHomePane({
   active,
   animateSkyDome,
   splashCurtain,
+  fromOnboardingCurtain,
   bottomClearance,
   studyTrackLabel,
   studyTrackChosen,
@@ -66,6 +77,7 @@ const MemoHomePane = memo(function MemoHomePane({
   active: boolean;
   animateSkyDome: boolean;
   splashCurtain: boolean;
+  fromOnboardingCurtain: boolean;
   bottomClearance: number;
   studyTrackLabel: string;
   studyTrackChosen: boolean;
@@ -83,6 +95,7 @@ const MemoHomePane = memo(function MemoHomePane({
       active={active}
       animateSkyDome={animateSkyDome}
       splashCurtain={splashCurtain}
+      fromOnboardingCurtain={fromOnboardingCurtain}
       bottomClearance={bottomClearance}
       studyTrackLabel={studyTrackLabel}
       studyTrackChosen={studyTrackChosen}
@@ -119,11 +132,22 @@ export function StudioScreen() {
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const frame = useSafeAreaFrame();
   const insets = useSafeAreaInsets();
+  const { fontScale } = useResponsiveLayout(frame);
+  const hero = computeHeroGeometry({
+    width: frame.width,
+    height: frame.height,
+    topInset: insets.top,
+    fontScale,
+  });
   const stageWidth = Math.max(1, Math.round(frame.width));
+  const fullCurtainHeight = Math.round(hero.height + hero.canopyRadius + 6);
+  const curtainStartY = -Math.max(100, fullCurtainHeight - hero.onboardingCanopyHeight);
   const dockClearance = 78 + Math.max(insets.bottom, 10);
   const reducedMotion = useReducedMotion();
   const motionReady = useContext(HomeMotionReadyContext);
   const { authSessionKey, access, refresh: refreshAccess } = useCommercial();
+  const hasAccessRef = useRef(Boolean(access));
+  hasAccessRef.current = Boolean(access);
   const [screenFocused, setScreenFocused] = useState(true);
   const screenFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenFocusedRef = useRef(true);
@@ -151,38 +175,39 @@ export function StudioScreen() {
     () => hasConfirmedAgeEligibility(),
   );
   const [openedFromOnboarding, setOpenedFromOnboarding] = useState(false);
-  const [onboardingFromReset, setOnboardingFromReset] = useState(false);
+  const [curtainPhase, setCurtainPhase] = useState<'idle' | 'covering' | 'dissolving'>('idle');
+  const [onboardingFromReset, setOnboardingFromReset] = useState(
+    () => !hasConfirmedAgeEligibility() && coldLaunchHandoffCompleted,
+  );
   const initialAgeConfirmedRef = useRef(ageConsentConfirmed);
+
+  useEffect(() => {
+    if (ageConsentConfirmed || motionReady) {
+      coldLaunchHandoffCompleted = true;
+    }
+  }, [ageConsentConfirmed, motionReady]);
   const { toast, showToast } = useActionToast();
   const captureActionRef = useRef<(() => void) | null>(null);
   const railPosition = useRef(new Animated.Value(TAB_ORDER.solve)).current;
+  const curtainCover = useRef(new Animated.Value(0)).current;
+  const curtainDissolve = useRef(new Animated.Value(0)).current;
+  const curtainTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const curtainAnimsRef = useRef<Animated.CompositeAnimation[]>([]);
   const activeTabRef = useRef<StudioTabId>('solve');
   const effectiveHomeMotionReady = motionReady && postOnboardingReveal;
 
-  // After completing first-launch onboarding, mount Home pre-rasterized for three
-  // VSync frames on the shared warm cream canvas so Android HWUI bakes all 3D
-  // shadow textures before Home's entrance choreography launches on RenderThread.
-  useEffect(() => {
-    if (!ageConsentConfirmed || postOnboardingReveal) return undefined;
-    if (reducedMotion) {
-      setPostOnboardingReveal(true);
-      return undefined;
-    }
-    let secondFrame: number | undefined;
-    let thirdFrame: number | undefined;
-    const firstFrame = requestAnimationFrame(() => {
-      secondFrame = requestAnimationFrame(() => {
-        thirdFrame = requestAnimationFrame(() => {
-          setPostOnboardingReveal(true);
-        });
-      });
-    });
-    return () => {
-      cancelAnimationFrame(firstFrame);
-      if (secondFrame !== undefined) cancelAnimationFrame(secondFrame);
-      if (thirdFrame !== undefined) cancelAnimationFrame(thirdFrame);
-    };
-  }, [ageConsentConfirmed, postOnboardingReveal, reducedMotion]);
+  const clearCurtainHandoff = useCallback(() => {
+    curtainTimersRef.current.forEach((timer) => clearTimeout(timer));
+    curtainTimersRef.current = [];
+    curtainAnimsRef.current.forEach((anim) => anim.stop());
+    curtainAnimsRef.current = [];
+    curtainCover.stopAnimation();
+    curtainDissolve.stopAnimation();
+  }, [curtainCover, curtainDissolve]);
+
+  useEffect(() => () => {
+    clearCurtainHandoff();
+  }, [clearCurtainHandoff]);
 
   // Keep the Caiet dock badge synchronized live whenever lessons finish
   // prewarming, arrive after Google sign-in, are saved/removed, or clear on
@@ -207,9 +232,9 @@ export function StudioScreen() {
       setStatusBarReady(false);
       return undefined;
     }
-    const timer = setTimeout(() => setStatusBarReady(true), openedFromOnboarding ? 740 : 1_380);
+    const timer = setTimeout(() => setStatusBarReady(true), 1_380);
     return () => clearTimeout(timer);
-  }, [effectiveHomeMotionReady, openedFromOnboarding, reducedMotion]);
+  }, [effectiveHomeMotionReady, reducedMotion]);
 
   // Pre-warm offscreen Învață and Caiet tabs quietly after onboarding is done and Home entrance settles.
   useEffect(() => {
@@ -251,8 +276,13 @@ export function StudioScreen() {
     const confirmed = hasConfirmedAgeEligibility();
     setAgeConsentConfirmed((prev) => (prev === confirmed ? prev : confirmed));
     if (!confirmed) {
+      clearCurtainHandoff();
       if (initialAgeConfirmedRef.current) setOnboardingFromReset(true);
+      setOpenedFromOnboarding(false);
+      setCurtainPhase('idle');
       setPostOnboardingReveal(false);
+      curtainCover.setValue(0);
+      curtainDissolve.setValue(0);
       activeTabRef.current = 'solve';
       setActiveTab('solve');
       setSettledTab('solve');
@@ -271,7 +301,7 @@ export function StudioScreen() {
         if (!screenFocusedRef.current) setScreenFocused(false);
       }, 260);
     };
-  }, [railPosition]));
+  }, [clearCurtainHandoff, curtainCover, curtainDissolve, railPosition]));
 
   useEffect(() => () => {
     if (screenFocusTimerRef.current) {
@@ -367,16 +397,68 @@ export function StudioScreen() {
       tone: 'neutral',
     });
   }, [navigation, refreshAccess, selectTab, showToast]);
+  // Sweep the curved Royal-Violet canopy down over Onboarding to full screen,
+  // swap invisibly onto Home behind the opaque curtain, then dissolve silently
+  // onto HomeSurface fullSplashCurtain so Home unveils identically to Splash.
   const handleConfirmAgeEligibility = useCallback((group: AgeEligibilityGroup, track: StudyTrackId | null) => {
     saveAgeEligibilityConfirmation(group);
     if (track) {
       setStudyTrack(track);
     }
     initialAgeConfirmedRef.current = true;
+    coldLaunchHandoffCompleted = true;
     setOpenedFromOnboarding(true);
-    setPostOnboardingReveal(reducedMotion);
-    setAgeConsentConfirmed(true);
-  }, [reducedMotion]);
+    clearCurtainHandoff();
+
+    if (reducedMotion) {
+      setCurtainPhase('idle');
+      setPostOnboardingReveal(true);
+      setAgeConsentConfirmed(true);
+      return;
+    }
+
+    curtainCover.setValue(0);
+    curtainDissolve.setValue(0);
+    setPostOnboardingReveal(false);
+    setCurtainPhase('covering');
+
+    const coverTimer = setTimeout(() => {
+      const coverAnim = Animated.timing(curtainCover, {
+        toValue: 1,
+        duration: 300,
+        easing: Easing.bezier(0.36, 0, 0.2, 1),
+        useNativeDriver: true,
+      });
+      curtainAnimsRef.current.push(coverAnim);
+      coverAnim.start();
+    }, 70);
+
+    const swapTimer = setTimeout(() => {
+      curtainCover.stopAnimation();
+      curtainCover.setValue(1);
+      setAgeConsentConfirmed(true);
+    }, 385);
+
+    const revealTimer = setTimeout(() => {
+      setPostOnboardingReveal(true);
+      setCurtainPhase('dissolving');
+      const dissolveDuration = hasAccessRef.current ? 95 : 220;
+      const dissolveAnim = Animated.timing(curtainDissolve, {
+        toValue: 1,
+        duration: dissolveDuration,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      });
+      curtainAnimsRef.current.push(dissolveAnim);
+      dissolveAnim.start();
+    }, 455);
+
+    const finishTimer = setTimeout(() => {
+      setCurtainPhase('idle');
+    }, hasAccessRef.current ? 570 : 700);
+
+    curtainTimersRef.current.push(coverTimer, swapTimer, revealTimer, finishTimer);
+  }, [clearCurtainHandoff, curtainCover, curtainDissolve, reducedMotion]);
   const handleOpenLegalFromConsent = useCallback(() => {
     navigation.navigate('Legal');
   }, [navigation]);
@@ -394,6 +476,48 @@ export function StudioScreen() {
       ],
     }),
     [railPosition, stageWidth],
+  );
+
+  const curtainOuterStyle = useMemo(
+    () => ({
+      opacity: Animated.multiply(
+        curtainCover.interpolate({
+          inputRange: [0, 0.36, 1],
+          outputRange: [0, 1, 1],
+          extrapolate: 'clamp',
+        }),
+        curtainDissolve.interpolate({
+          inputRange: [0, 1],
+          outputRange: [1, 0],
+          extrapolate: 'clamp',
+        }),
+      ),
+      transform: [
+        {
+          translateY: curtainCover.interpolate({
+            inputRange: [0, 1],
+            outputRange: [curtainStartY, 0],
+            extrapolate: 'clamp',
+          }),
+        },
+      ],
+    }),
+    [curtainCover, curtainDissolve, curtainStartY],
+  );
+
+  const curtainInnerStyle = useMemo(
+    () => ({
+      transform: [
+        {
+          translateY: curtainCover.interpolate({
+            inputRange: [0, 1],
+            outputRange: [-curtainStartY, 0],
+            extrapolate: 'clamp',
+          }),
+        },
+      ],
+    }),
+    [curtainCover, curtainStartY],
   );
 
   const pausedExam = useMemo<HomePausedExamBanner | null>(() => {
@@ -421,114 +545,188 @@ export function StudioScreen() {
   const trackShortLabel = getStudyTrackMeta(profile.track).shortLabel;
   const hasStudyAlerts = wrongCount > 0 || Boolean(pausedExam);
 
-  if (!ageConsentConfirmed) {
-    return (
-      <WelcomeOnboardingScreen
-        active={screenFocused && motionReady}
-        ready={motionReady}
-        animateCanopy={onboardingFromReset}
-        splashCurtain={!onboardingFromReset}
-        onConfirm={handleConfirmAgeEligibility}
-        onOpenLegal={handleOpenLegalFromConsent}
-      />
-    );
-  }
+  const curtainActive = curtainPhase !== 'idle';
 
   return (
-    <HomeMotionReadyContext.Provider value={effectiveHomeMotionReady}>
-    <View style={styles.root}>
-      <ComicBackdrop />
-      {statusBarReady && screenFocused && activeTab === 'solve' && !access ? (
-        <StatusBar style="dark" />
-      ) : null}
-      <View style={styles.contentStage}>
+    <View style={styles.stageRoot}>
+      {!ageConsentConfirmed ? (
+        <WelcomeOnboardingScreen
+          active={screenFocused && motionReady}
+          ready={motionReady}
+          animateCanopy={onboardingFromReset}
+          splashCurtain={!onboardingFromReset}
+          onConfirm={handleConfirmAgeEligibility}
+          onOpenLegal={handleOpenLegalFromConsent}
+        />
+      ) : (
+        <HomeMotionReadyContext.Provider value={effectiveHomeMotionReady}>
+          <View style={styles.root}>
+            <ComicBackdrop />
+            {statusBarReady && screenFocused && activeTab === 'solve' && !access ? (
+              <StatusBar style="dark" />
+            ) : null}
+            <View style={styles.contentStage}>
+              <Animated.View
+                collapsable={false}
+                style={[styles.rail, railAnimatedStyle]}
+              >
+                {/* Pane 0: Rezolvă (Home) */}
+                <View
+                  pointerEvents={activeTab === 'solve' ? 'auto' : 'none'}
+                  importantForAccessibility={activeTab === 'solve' ? 'yes' : 'no-hide-descendants'}
+                  style={[styles.pane, { width: stageWidth }]}
+                >
+                  <MemoHomePane
+                    active={screenFocused && settledTab === 'solve' && activeTab === 'solve'}
+                    animateSkyDome={false}
+                    splashCurtain={Boolean(access)}
+                    fromOnboardingCurtain={openedFromOnboarding}
+                    bottomClearance={dockClearance + 8}
+                    studyTrackLabel={trackShortLabel}
+                    studyTrackChosen={profile.hasChosenTrack}
+                    streakDays={streakDays}
+                    wrongCount={wrongCount}
+                    pausedExam={pausedExam}
+                    captureActionRef={captureActionRef}
+                    onOpenStudy={openStudyTab}
+                    onChooseStudyTrack={openHomeTrackPicker}
+                    onOpenNotebookTab={openNotebookTab}
+                  />
+                </View>
+
+                {/* Pane 1: Învață */}
+                <View
+                  pointerEvents={activeTab === 'study' ? 'auto' : 'none'}
+                  importantForAccessibility={activeTab === 'study' ? 'yes' : 'no-hide-descendants'}
+                  style={[styles.pane, { width: stageWidth }]}
+                >
+                  {mountedTabs.study ? (
+                    <MemoStudyPane
+                      active={screenFocused && settledTab === 'study' && activeTab === 'study'}
+                      bottomClearance={dockClearance + 22}
+                    />
+                  ) : null}
+                </View>
+
+                {/* Pane 2: Caiet */}
+                <View
+                  pointerEvents={activeTab === 'notebook' ? 'auto' : 'none'}
+                  importantForAccessibility={activeTab === 'notebook' ? 'yes' : 'no-hide-descendants'}
+                  style={[styles.pane, { width: stageWidth }]}
+                >
+                  {mountedTabs.notebook ? (
+                    <MemoNotebookPane
+                      active={screenFocused && settledTab === 'notebook' && activeTab === 'notebook'}
+                      bottomClearance={keyboardVisible ? 16 : dockClearance + 22}
+                    />
+                  ) : null}
+                </View>
+              </Animated.View>
+            </View>
+
+            {!keyboardVisible ? (
+              <StudioTabBar
+                activeTab={activeTab}
+                ready={effectiveHomeMotionReady}
+                active={screenFocused}
+                enterDelay={440}
+                enterDuration={520}
+                notebookBadgeCount={notebookBadgeCount}
+                studyDot={hasStudyAlerts}
+                onSelect={selectTab}
+                onQuickCapture={handleQuickCapture}
+              />
+            ) : null}
+
+            {homeTrackSheetEverOpened ? (
+              <StudyTrackSheet
+                visible={homeTrackSheetOpen}
+                selectedTrack={profile.hasChosenTrack ? profile.track : null}
+                onSelect={handleSelectHomeTrack}
+                onClose={() => setHomeTrackSheetOpen(false)}
+              />
+            ) : null}
+
+            <ActionToast toast={toast} bottomOffset={96} />
+          </View>
+        </HomeMotionReadyContext.Provider>
+      )}
+
+      {/* Seamless vertical Royal-Violet curtain matching Splash -> Home handoff */}
+      {curtainActive ? (
         <Animated.View
-          collapsable={false}
-          style={[styles.rail, railAnimatedStyle]}
+          pointerEvents={curtainPhase === 'covering' ? 'auto' : 'none'}
+          style={[
+            styles.handoffCurtainOuter,
+            {
+              height: fullCurtainHeight,
+              borderBottomLeftRadius: hero.canopyRadius,
+              borderBottomRightRadius: hero.canopyRadius,
+            },
+            curtainOuterStyle,
+          ]}
         >
-          {/* Pane 0: Rezolvă (Home) */}
-          <View
-            pointerEvents={activeTab === 'solve' ? 'auto' : 'none'}
-            importantForAccessibility={activeTab === 'solve' ? 'yes' : 'no-hide-descendants'}
-            style={[styles.pane, { width: stageWidth }]}
+          <Animated.View
+            style={[
+              styles.handoffCurtainPinned,
+              { height: fullCurtainHeight },
+              curtainInnerStyle,
+            ]}
           >
-            <MemoHomePane
-              active={screenFocused && settledTab === 'solve' && activeTab === 'solve'}
-              animateSkyDome={openedFromOnboarding}
-              splashCurtain={!openedFromOnboarding && Boolean(access)}
-              bottomClearance={dockClearance + 8}
-              studyTrackLabel={trackShortLabel}
-              studyTrackChosen={profile.hasChosenTrack}
-              streakDays={streakDays}
-              wrongCount={wrongCount}
-              pausedExam={pausedExam}
-              captureActionRef={captureActionRef}
-              onOpenStudy={openStudyTab}
-              onChooseStudyTrack={openHomeTrackPicker}
-              onOpenNotebookTab={openNotebookTab}
+            <LinearGradient
+              colors={ROYAL_HERO_GRADIENT}
+              start={{ x: 0.08, y: 0 }}
+              end={{ x: 0.92, y: 1 }}
+              style={styles.fill}
             />
-          </View>
-
-          {/* Pane 1: Învață */}
-          <View
-            pointerEvents={activeTab === 'study' ? 'auto' : 'none'}
-            importantForAccessibility={activeTab === 'study' ? 'yes' : 'no-hide-descendants'}
-            style={[styles.pane, { width: stageWidth }]}
-          >
-            {mountedTabs.study ? (
-              <MemoStudyPane
-                active={screenFocused && settledTab === 'study' && activeTab === 'study'}
-                bottomClearance={dockClearance + 22}
-              />
-            ) : null}
-          </View>
-
-          {/* Pane 2: Caiet */}
-          <View
-            pointerEvents={activeTab === 'notebook' ? 'auto' : 'none'}
-            importantForAccessibility={activeTab === 'notebook' ? 'yes' : 'no-hide-descendants'}
-            style={[styles.pane, { width: stageWidth }]}
-          >
-            {mountedTabs.notebook ? (
-              <MemoNotebookPane
-                active={screenFocused && settledTab === 'notebook' && activeTab === 'notebook'}
-                bottomClearance={keyboardVisible ? 16 : dockClearance + 22}
-              />
-            ) : null}
-          </View>
+            <RoyalHeroCanopyBackdrop
+              width={hero.width}
+              height={fullCurtainHeight}
+              showGradient={false}
+              showRim={false}
+            />
+          </Animated.View>
+          <CachedInsetRelief
+            topFlat
+            borderRadius={hero.canopyRadius}
+            shadow={LIQUID_SHADOWS.canopyArchInset}
+            zIndex={2}
+          />
         </Animated.View>
-      </View>
-
-      {!keyboardVisible ? (
-        <StudioTabBar
-          activeTab={activeTab}
-          ready={effectiveHomeMotionReady}
-          active={screenFocused}
-          enterDelay={openedFromOnboarding ? 140 : 440}
-          enterDuration={openedFromOnboarding ? 400 : 520}
-          notebookBadgeCount={notebookBadgeCount}
-          studyDot={hasStudyAlerts}
-          onSelect={selectTab}
-          onQuickCapture={handleQuickCapture}
-        />
       ) : null}
-
-      {homeTrackSheetEverOpened ? (
-        <StudyTrackSheet
-          visible={homeTrackSheetOpen}
-          selectedTrack={profile.hasChosenTrack ? profile.track : null}
-          onSelect={handleSelectHomeTrack}
-          onClose={() => setHomeTrackSheetOpen(false)}
-        />
-      ) : null}
-
-      <ActionToast toast={toast} bottomOffset={96} />
     </View>
-    </HomeMotionReadyContext.Provider>
   );
 }
 
 const styles = StyleSheet.create({
+  stageRoot: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+    overflow: 'hidden',
+  },
+  fill: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  handoffCurtainOuter: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    overflow: 'hidden',
+    backgroundColor: colors.splashRoyal,
+  },
+  handoffCurtainPinned: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    overflow: 'hidden',
+  },
   root: {
     flex: 1,
     backgroundColor: colors.canvas,

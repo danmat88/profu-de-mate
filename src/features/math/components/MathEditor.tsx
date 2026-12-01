@@ -1192,7 +1192,7 @@ export function MathEditor({
 export default MathEditor;
 
 const styles = StyleSheet.create({
-  editor: { flex: 1, minHeight: 0, overflow: 'hidden', gap: 7 },
+  editor: { flex: 1, minHeight: 0, gap: 7 },
   editorCompact: { gap: 5 },
 
   writingShadow: {

@@ -151,12 +151,36 @@ function isInlineFormula(math: MathContentBlock, hasTextNeighbor: boolean) {
 
 type SubproblemGroup = { label?: string; content: RichContent };
 
+const PROSE_BEFORE_SUBPOINT_RE = /(?:^|\s)(?:punctul|punctele|subpunctul|subpunctele|cerința|cerințele|cazul|cazurile|varianta|variantele|la|din|de|pentru|vezi|conform|după|între)\s*$/iu;
+
+function hasUnclosedOpenParen(text: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '(') depth += 1;
+    else if (text[i] === ')') depth = Math.max(0, depth - 1);
+  }
+  return depth > 0;
+}
+
 function splitSubproblems(content: RichContent): SubproblemGroup[] {
   const groups: SubproblemGroup[] = [];
   let current: SubproblemGroup = { content: [] };
-  const labelPattern = /(?:^|\s)((?:[a-zăâîșț]|[ivxlcdm]+|\d+)\))(?:\s+|$)/giu;
+  const labelPattern = /(?:^|\s)((?:[a-zăâîșț]|(?:x(?:i{1,2})?|ix|v?i{1,3}|iv|v)|\d{1,2})\))(?:\s+|$)/giu;
+  const extractValidLabels = (source: string) => {
+    const out: { label: string; start: number }[] = [];
+    for (const match of source.matchAll(labelPattern)) {
+      const matchStart = match.index ?? 0;
+      const labelOffset = match[0].indexOf(match[1]);
+      const start = matchStart + labelOffset;
+      const prefix = source.slice(0, start);
+      if (hasUnclosedOpenParen(prefix)) continue;
+      if (PROSE_BEFORE_SUBPOINT_RE.test(prefix)) continue;
+      out.push({ label: match[1], start });
+    }
+    return out;
+  };
   const documentLabelCount = content.reduce((count, block) => block.type === 'text'
-    ? count + [...block.text.trim().matchAll(labelPattern)].length
+    ? count + extractValidLabels(block.text.trim()).length
     : count, 0);
   content.forEach((block) => {
     if (block.type !== 'text') {
@@ -164,12 +188,7 @@ function splitSubproblems(content: RichContent): SubproblemGroup[] {
       return;
     }
     const source = block.text.trim();
-    const matches = [...source.matchAll(labelPattern)];
-    const labels = matches.map((match) => {
-      const matchStart = match.index ?? 0;
-      const labelOffset = match[0].indexOf(match[1]);
-      return { label: match[1], start: matchStart + labelOffset };
-    });
+    const labels = extractValidLabels(source);
     const beginsWithLabel = labels[0]?.start === 0;
     if (labels.length > 0 && (documentLabelCount > 1 || beginsWithLabel)) {
       let cursor = 0;
@@ -186,7 +205,7 @@ function splitSubproblems(content: RichContent): SubproblemGroup[] {
       return;
     }
 
-    const startMatch = source.match(/^((?:[a-zăâîșț]|[ivxlcdm]+|\d+)[.:])(?:\s+|$)(.*)$/iu);
+    const startMatch = source.match(/^((?:[a-zăâîșț]|(?:x(?:i{1,2})?|ix|v?i{1,3}|iv|v)|\d{1,2})[.:])(?:\s+|$)(.*)$/iu);
     if (startMatch) {
       if (current.label || current.content.length > 0) groups.push(current);
       current = { label: startMatch[1], content: [] };

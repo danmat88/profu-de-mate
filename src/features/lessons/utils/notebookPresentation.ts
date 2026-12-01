@@ -27,6 +27,16 @@ export type NotebookVerdictPresentation = {
 };
 
 const REQUEST_LABEL_RE = /(?:^|\s)([a-zăâîșț]\))(?:\s+|$)/giu;
+const PROSE_BEFORE_REQUEST_RE = /(?:^|\s)(?:punctul|punctele|subpunctul|subpunctele|cerința|cerințele|la|din|de|pentru|vezi)\s*$/iu;
+
+function hasOpenParenthesisBefore(text: string, index: number): boolean {
+  let depth = 0;
+  for (let i = 0; i < index; i += 1) {
+    if (text[i] === '(') depth += 1;
+    else if (text[i] === ')') depth = Math.max(0, depth - 1);
+  }
+  return depth > 0;
+}
 
 const SUPERSCRIPT_MAP: Record<string, string> = {
   '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴',
@@ -356,7 +366,10 @@ export function notebookProblemPresentation(lesson: StoredLesson): NotebookProbl
     REQUEST_LABEL_RE.lastIndex = 0;
     let match = REQUEST_LABEL_RE.exec(block.text);
     while (match) {
-      labels.add(match[1].toLowerCase());
+      const labelStart = match.index + match[0].indexOf(match[1]);
+      if (!hasOpenParenthesisBefore(block.text, labelStart) && !PROSE_BEFORE_REQUEST_RE.test(block.text.slice(0, labelStart))) {
+        labels.add(match[1].toLowerCase());
+      }
       match = REQUEST_LABEL_RE.exec(block.text);
     }
   }

@@ -716,8 +716,8 @@ export function CaptureScreen({ navigation, route }: Props) {
               borderRadius={34}
               shadow={LIQUID_SHADOWS.canopyArchOutset}
               padTop={0}
-              padX={8}
-              padBottom={22}
+              padX={0}
+              padBottom={32}
             />
             <View style={[styles.permissionCanopy, { paddingTop: topSpace + (isVeryShort ? 66 : 78) }]}>
               <RoyalHeroCanopyBackdrop
@@ -923,7 +923,7 @@ export function CaptureScreen({ navigation, route }: Props) {
                       style={StyleSheet.absoluteFill}
                     />
                     <CachedInsetRelief
-                      borderRadius={35}
+                      borderRadius={isCompact ? 30 : 34}
                       shadow={isCheck ? LIQUID_SHADOWS.goldInset : LIQUID_SHADOWS.limeInset}
                       zIndex={0}
                     />
@@ -1240,7 +1240,7 @@ const styles = StyleSheet.create({
   },
   shutterPressed: { transform: [{ scale: 0.91 }] },
   permissionScreen: { flex: 1, zIndex: 10, backgroundColor: colors.canvas },
-  permissionCanopyOuter: { position: 'relative', zIndex: 2 },
+  permissionCanopyOuter: { position: 'relative', zIndex: 1 },
   permissionCanopy: {
     borderBottomLeftRadius: 34,
     borderBottomRightRadius: 34,
@@ -1252,7 +1252,7 @@ const styles = StyleSheet.create({
   },
   permissionMascot: { width: 146, height: 138, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   permissionMascotShort: { width: 122, height: 112 },
-  permissionScroll: { flex: 1 },
+  permissionScroll: { flex: 1, zIndex: 2 },
   permissionBody: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 18, paddingTop: 14 },
   permissionCardWrap: { width: '100%', maxWidth: 356, position: 'relative' },
   permissionCard: {

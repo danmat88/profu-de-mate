@@ -646,6 +646,16 @@ export function LaunchSplash({
     return () => clearTimeout(hardDeadline);
   }, [finishOnce, imageReady, nativeSplashHidden, ready, sceneReady, visualsReady, wordmarkReady]);
 
+  // Ultimate un-gated failsafe if a bundled image callback never fires.
+  useEffect(() => {
+    if (!ready) return undefined;
+    const failsafe = setTimeout(() => {
+      void SplashScreen.hideAsync().catch(() => undefined);
+      finishOnce();
+    }, 6_000);
+    return () => clearTimeout(failsafe);
+  }, [finishOnce, ready]);
+
   // Strictly memoized Fabric-safe native interpolations.
   const gradientRevealStyle = useMemo(() => ({
     opacity: gradientReveal,
@@ -1559,6 +1569,7 @@ export function LaunchSplash({
                 resizeMode="contain"
                 fadeDuration={0}
                 onLoad={() => setImageReady(true)}
+                onError={() => setImageReady(true)}
                 style={{ width: hero.splashOwlSize, height: hero.splashOwlSize }}
               />
             </Animated.View>
