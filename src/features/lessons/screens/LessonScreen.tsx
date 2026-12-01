@@ -7,6 +7,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
+import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { useScreenMotionActive, useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
@@ -20,6 +21,7 @@ import {
 } from '../../../shared/storage/localPreferences';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { AnalysisVerdict, CapturedImage, RichContent, RootStackParamList } from '../../../shared/types';
+import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import {
   CachedInsetRelief,
@@ -56,19 +58,27 @@ type ProblemView = 'statement' | 'photo';
 
 const documentTones: MathDocumentTone[] = ['cyan', 'peach', 'lime', 'violet'];
 const ribbonColors: Record<MathDocumentTone, string> = {
-  cyan: colors.cyan,
-  peach: colors.peach,
-  lime: colors.lime,
-  violet: colors.violetBright,
-  rose: colors.rose,
+  cyan: '#17A6B8',
+  peach: '#EF6943',
+  lime: '#86BA00',
+  violet: '#7C3CFF',
+  rose: '#E33E5A',
 };
 
-const ribbonSoftBg: Record<MathDocumentTone, string> = {
-  cyan: '#E8FAFC',
-  peach: '#FFF2EC',
-  lime: '#F5FFD6',
-  violet: '#F3ECFF',
-  rose: '#FFE8EC',
+const ribbonGradients: Record<MathDocumentTone, readonly [string, string]> = {
+  cyan: ['#67E7F5', '#17A6B8'],
+  peach: ['#FFAE92', '#EB643F'],
+  lime: ['#D5FA38', '#86BA00'],
+  violet: ['#9D65FF', '#6824F2'],
+  rose: ['#FF7A8E', '#DC2F4E'],
+};
+
+const ribbonSoftGrad: Record<MathDocumentTone, readonly [string, string]> = {
+  cyan: ['#F0FCFE', '#FFFFFF'],
+  peach: ['#FFF6F2', '#FFFFFF'],
+  lime: ['#F8FFE6', '#FFFFFF'],
+  violet: ['#F5F0FF', '#FFFFFF'],
+  rose: ['#FFF2F5', '#FFFFFF'],
 };
 
 const problemViewTabs: readonly ComicTabOption<ProblemView>[] = [
@@ -81,57 +91,6 @@ function verdictChipMeta(verdict: AnalysisVerdict, isCheck: boolean): { label: s
   if (verdict === 'correct') return { label: '✓ Corectă', bg: colors.lime, color: colors.ink };
   if (verdict === 'partially_correct') return { label: '★ Aproape', bg: colors.gold, color: colors.ink };
   return { label: '! De corectat', bg: colors.roseSoft, color: '#991F33' };
-}
-
-function LessonSaveToast({ kind, reducedMotion, topOffset }: { kind: 'saved' | 'removed'; reducedMotion: boolean; topOffset: number }) {
-  const reveal = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-
-  useEffect(() => {
-    reveal.stopAnimation();
-    if (reducedMotion) {
-      reveal.setValue(1);
-      return undefined;
-    }
-    reveal.setValue(0);
-    Animated.spring(reveal, {
-      toValue: 1,
-      tension: 260,
-      friction: 18,
-      useNativeDriver: true,
-    }).start();
-    return () => {
-      reveal.stopAnimation();
-    };
-  }, [kind, reducedMotion, reveal]);
-
-  const opacity = reveal.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0, 1, 1] });
-  const translateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] });
-  const scale = reveal.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
-
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.savedToast,
-        { top: topOffset, opacity, transform: [{ translateY }, { scale }] },
-      ]}
-    >
-      <CachedSurface
-        borderRadius={999}
-        backgroundColor={kind === 'removed' ? colors.peachSoft : colors.lime}
-        shadow={kind === 'removed' ? LIQUID_SHADOWS.peachSoftOutset : LIQUID_SHADOWS.limeOutset}
-        borderWidth={1.1}
-        borderColor={kind === 'removed' ? 'rgba(255, 255, 255, 0.9)' : 'rgba(255, 255, 255, 0.72)'}
-        padTop={4}
-        padX={6}
-        padBottom={10}
-      />
-      <MiniGlyph name={kind === 'saved' ? 'check' : 'wrong'} size={15} color={colors.ink} />
-      <Text style={styles.savedText}>
-        {kind === 'saved' ? 'Lecție salvată în Caiet' : 'Scoasă din Caiet'}
-      </Text>
-    </Animated.View>
-  );
 }
 
 /** Lazily mounted alternate explanation sheet so Frame 0 carries zero hidden sheet worklets. */
@@ -291,24 +250,53 @@ function LessonAlternateModal({
           />
           <CachedInsetRelief borderRadius={32} shadow={LIQUID_SHADOWS.sheetInset} />
           <View style={styles.sheetHandle} />
-          <View style={styles.sheetBanner}>
-            <View style={styles.sheetMascotBadge}>
-              <Mascot pose="point" size={52} active />
-            </View>
-            <View style={styles.sheetCopy}>
-              <View style={styles.sheetTagRow}>
-                <View collapsable={false} style={styles.sheetLimeStamp}>
-                  <Text style={styles.sheetLimeStampText}>PASUL {stepNumber} · ALTFEL</Text>
+          <View style={styles.sheetBannerWrap}>
+            <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={6} padBottom={10} />
+            <View style={styles.sheetBanner}>
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFFFFF', '#FAF6FF']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.fill}
+              />
+              <CachedInsetRelief borderRadius={22} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+              <View style={styles.sheetMascotBadge}>
+                <CachedSurface
+                  borderRadius={16}
+                  backgroundColor="#F3ECFF"
+                  shadow={LIQUID_SHADOWS.orbSurface}
+                  borderWidth={1.1}
+                  borderColor="#FFFFFF"
+                  padTop={4}
+                  padX={6}
+                  padBottom={8}
+                />
+                <View style={styles.frontLayer}>
+                  <Mascot pose="point" size={50} active />
                 </View>
               </View>
-              <Text style={styles.sheetTitle}>Profu’ explică mai simplu</Text>
+              <View style={styles.sheetCopy}>
+                <View style={styles.sheetTagRow}>
+                  <View collapsable={false} style={styles.sheetLimeStamp}>
+                    <Text style={styles.sheetLimeStampText}>PASUL {stepNumber} · ALTFEL</Text>
+                  </View>
+                </View>
+                <Text style={styles.sheetTitle}>Profu’ explică mai simplu</Text>
+              </View>
+              <View style={styles.frontLayer}>
+                <IconButton label="Închide explicația" onPress={requestClose} size={40}>
+                  <MiniGlyph name="close" size={19} color={colors.ink} />
+                </IconButton>
+              </View>
             </View>
-            <IconButton label="Închide explicația" onPress={requestClose} size={40}>
-              <MiniGlyph name="close" size={19} color={colors.ink} />
-            </IconButton>
           </View>
-          <View style={styles.sheetPaper}>
-            <MathDocumentView definition={alternateDocument} readingScale={readingScale} style={styles.sheetDocument} testID="alternate-math-document" />
+          <View style={styles.sheetPaperWrap}>
+            <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={8} padBottom={12} />
+            <View style={styles.sheetPaper}>
+              <CachedInsetRelief borderRadius={24} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={2} />
+              <MathDocumentView definition={alternateDocument} readingScale={readingScale} style={styles.sheetDocument} testID="alternate-math-document" />
+            </View>
           </View>
           <ComicButton compact title="Am înțeles!" trailingIcon="check" tone="lime" onPress={requestClose} />
         </Animated.View>
@@ -510,24 +498,49 @@ function LessonProblemModal({
           />
           <CachedInsetRelief borderRadius={32} shadow={LIQUID_SHADOWS.sheetInset} />
           <View style={styles.sheetHandle} />
-          <View style={styles.sheetBanner}>
-            <View style={[styles.sheetIcon, styles.problemSheetIcon]}>
-              <AppIcon name="notebook" size={32} />
-            </View>
-            <View style={styles.sheetCopy}>
-              <View style={styles.sheetTagRow}>
-                <View collapsable={false} style={[styles.sheetModePill, isCheck && styles.sheetModePillCheck]}>
-                  <Text style={styles.sheetModePillText}>{isCheck ? 'VERIFICARE' : 'ENUNȚ COMPLET'}</Text>
-                </View>
-                <View collapsable={false} style={styles.sheetTopicPill}>
-                  <Text numberOfLines={1} style={styles.sheetTopicPillText}>{topic} · {stepCount} {stepCount === 1 ? 'pas' : 'pași'}</Text>
+          <View style={styles.sheetBannerWrap}>
+            <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={6} padBottom={10} />
+            <View style={styles.sheetBanner}>
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFFFFF', '#FAF6FF']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.fill}
+              />
+              <CachedInsetRelief borderRadius={22} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+              <View style={[styles.sheetIcon, styles.problemSheetIcon]}>
+                <CachedSurface
+                  borderRadius={15}
+                  backgroundColor="#F1FFCC"
+                  shadow={LIQUID_SHADOWS.orbMintSurface}
+                  borderWidth={1.1}
+                  borderColor="#FFFFFF"
+                  padTop={4}
+                  padX={6}
+                  padBottom={8}
+                />
+                <View style={styles.frontLayer}>
+                  <AppIcon name="notebook" size={30} />
                 </View>
               </View>
-              <Text numberOfLines={2} style={styles.sheetTitle}>{title}</Text>
+              <View style={styles.sheetCopy}>
+                <View style={styles.sheetTagRow}>
+                  <View collapsable={false} style={[styles.sheetModePill, isCheck && styles.sheetModePillCheck]}>
+                    <Text style={styles.sheetModePillText}>{isCheck ? 'VERIFICARE' : 'ENUNȚ COMPLET'}</Text>
+                  </View>
+                  <View collapsable={false} style={styles.sheetTopicPill}>
+                    <Text numberOfLines={1} style={styles.sheetTopicPillText}>{topic} · {stepCount} {stepCount === 1 ? 'pas' : 'pași'}</Text>
+                  </View>
+                </View>
+                <Text numberOfLines={2} style={styles.sheetTitle}>{title}</Text>
+              </View>
+              <View style={styles.frontLayer}>
+                <IconButton label="Închide enunțul" onPress={requestClose} size={40}>
+                  <MiniGlyph name="close" size={19} color={colors.ink} />
+                </IconButton>
+              </View>
             </View>
-            <IconButton label="Închide enunțul" onPress={requestClose} size={40}>
-              <MiniGlyph name="close" size={19} color={colors.ink} />
-            </IconButton>
           </View>
           {sourceImage ? (
             <ComicTabBar
@@ -538,42 +551,78 @@ function LessonProblemModal({
               style={styles.problemTabs}
             />
           ) : null}
-          <View style={styles.problemContent}>
-            <Animated.View
-              pointerEvents={problemView === 'statement' ? 'auto' : 'none'}
-              accessibilityElementsHidden={problemView !== 'statement'}
-              importantForAccessibility={problemView === 'statement' ? 'yes' : 'no-hide-descendants'}
-              style={[styles.problemPane, { opacity: statementOpacity, transform: [{ translateX: statementShift }] }]}
-            >
-              <MathDocumentView definition={problemDocument} readingScale={readingScale} testID="problem-math-document" />
-            </Animated.View>
-            {sourceImage ? (
+          <View style={styles.problemContentWrap}>
+            <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={8} padBottom={12} />
+            <View style={styles.problemContent}>
+              <CachedInsetRelief borderRadius={24} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={2} />
               <Animated.View
-                pointerEvents={problemView === 'photo' ? 'auto' : 'none'}
-                accessibilityElementsHidden={problemView !== 'photo'}
-                importantForAccessibility={problemView === 'photo' ? 'yes' : 'no-hide-descendants'}
-                style={[styles.problemPaneOverlay, { opacity: photoOpacity, transform: [{ translateX: photoShift }] }]}
+                pointerEvents={problemView === 'statement' ? 'auto' : 'none'}
+                accessibilityElementsHidden={problemView !== 'statement'}
+                importantForAccessibility={problemView === 'statement' ? 'yes' : 'no-hide-descendants'}
+                style={[styles.problemPane, { opacity: statementOpacity, transform: [{ translateX: statementShift }] }]}
               >
-                <View accessible accessibilityRole="image" accessibilityLabel="Fotografia originală a problemei" style={styles.sourceImageCard}>
-                  <Image accessible={false} source={{ uri: sourceImage.uri }} resizeMode="contain" style={styles.sourceImage} />
-                </View>
+                <MathDocumentView definition={problemDocument} readingScale={readingScale} testID="problem-math-document" />
               </Animated.View>
-            ) : null}
+              {sourceImage ? (
+                <Animated.View
+                  pointerEvents={problemView === 'photo' ? 'auto' : 'none'}
+                  accessibilityElementsHidden={problemView !== 'photo'}
+                  importantForAccessibility={problemView === 'photo' ? 'yes' : 'no-hide-descendants'}
+                  style={[styles.problemPaneOverlay, { opacity: photoOpacity, transform: [{ translateX: photoShift }] }]}
+                >
+                  <View accessible accessibilityRole="image" accessibilityLabel="Fotografia originală a problemei" style={styles.sourceImageCard}>
+                    <Image accessible={false} source={{ uri: sourceImage.uri }} resizeMode="contain" style={styles.sourceImage} />
+                  </View>
+                </Animated.View>
+              ) : null}
+            </View>
           </View>
           <View style={styles.problemSheetFooter}>
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Distribuie problema și rezolvarea"
+              pressedScale={0.965}
+              haptic="selection"
               onPress={onShare}
-              style={({ pressed }) => [styles.sheetShareButton, pressed && styles.quickResultPillPressed]}
+              style={styles.sheetShareWrap}
+              backdrop={(
+                <CachedOutsetShadow
+                  borderRadius={radii.pill}
+                  shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                  padTop={3}
+                  padX={6}
+                  padBottom={9}
+                />
+              )}
+              contentStyle={styles.sheetShareButton}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFFFFF', '#F3ECFF']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.fill}
+              />
+              <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
               <Text style={styles.sheetShareText}>↗ Trimite lecția</Text>
-            </Pressable>
-            <Pressable
+            </PressableScale>
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Înapoi la rezolvare"
+              pressedScale={0.965}
+              haptic="light"
               onPress={requestClose}
-              style={({ pressed }) => [styles.sheetDoneButton, pressed && styles.quickResultPillPressed]}
+              style={styles.sheetDoneWrap}
+              backdrop={(
+                <CachedOutsetShadow
+                  borderRadius={radii.pill}
+                  shadow={LIQUID_SHADOWS.limeOutset}
+                  padTop={4}
+                  padX={8}
+                  padBottom={11}
+                />
+              )}
+              contentStyle={styles.sheetDoneButton}
             >
               <LinearGradient
                 colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
@@ -581,9 +630,9 @@ function LessonProblemModal({
                 end={{ x: 0.92, y: 1 }}
                 style={styles.fill}
               />
-              <CachedInsetRelief borderRadius={16} shadow={LIQUID_SHADOWS.limeInset} />
+              <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
               <Text style={styles.sheetDoneText}>Înapoi la pași</Text>
-            </Pressable>
+            </PressableScale>
           </View>
         </Animated.View>
       </View>
@@ -615,7 +664,7 @@ export function LessonScreen({ navigation, route }: Props) {
   const [roadmapOpen, setRoadmapOpen] = useState(false);
   const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
   const [saved, setSaved] = useState(route.params.isFavorite ?? false);
-  const [saveToast, setSaveToast] = useState<'saved' | 'removed' | null>(null);
+  const { toast, showToast, hideToast } = useActionToast();
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
   const [removeEverOpened, setRemoveEverOpened] = useState(false);
   const [removingFromNotebook, setRemovingFromNotebook] = useState(false);
@@ -631,7 +680,6 @@ export function LessonScreen({ navigation, route }: Props) {
   const cardShiftX = useRef(new Animated.Value(0)).current;
   const ribbonSweep = useRef(new Animated.Value(0)).current;
 
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveLocked = useRef(false);
   const removedToastPending = useRef(false);
   const pagingLocked = useRef(false);
@@ -698,7 +746,7 @@ export function LessonScreen({ navigation, route }: Props) {
     playRibbonSweep();
   }, [motionActive, playRibbonSweep, reducedMotion]);
 
-  // Immediate single-phase arrival spring synchronized with MathDocumentView's instant swap.
+  // Immediate single-phase arrival spring synchronized with MathDocumentView swap.
   useLayoutEffect(() => {
     if (previousStep.current === step) return;
     previousStep.current = step;
@@ -707,18 +755,21 @@ export function LessonScreen({ navigation, route }: Props) {
 
     const direction = stepState.direction;
     cardShiftX.stopAnimation();
-    cardShiftX.setValue(direction * 12);
+    cardShiftX.setValue(direction * 11);
     Animated.spring(cardShiftX, {
       toValue: 0,
-      tension: 320,
-      friction: 26,
+      stiffness: 620,
+      damping: 44,
+      mass: 0.85,
+      overshootClamping: true,
+      restDisplacementThreshold: 0.25,
+      restSpeedThreshold: 1,
       useNativeDriver: true,
     }).start();
     playRibbonSweep();
   }, [cardShiftX, motionActive, playRibbonSweep, reducedMotion, step, stepState.direction]);
 
   useEffect(() => () => {
-    if (savedTimer.current) clearTimeout(savedTimer.current);
     if (pagingTimer.current) clearTimeout(pagingTimer.current);
     cardShiftX.stopAnimation();
     ribbonSweep.stopAnimation();
@@ -863,10 +914,22 @@ export function LessonScreen({ navigation, route }: Props) {
   };
 
   const showNotebookToast = useCallback((kind: 'saved' | 'removed') => {
-    if (savedTimer.current) clearTimeout(savedTimer.current);
-    setSaveToast(kind);
-    savedTimer.current = setTimeout(() => setSaveToast(null), 1750);
-  }, []);
+    if (kind === 'saved') {
+      showToast({
+        message: 'Lecție salvată în Caiet',
+        subtitle: lesson.title,
+        tone: 'gold',
+        durationMs: 2400,
+      });
+      return;
+    }
+    showToast({
+      message: 'Scoasă din Caiet',
+      subtitle: lesson.title,
+      tone: 'rose',
+      durationMs: 2400,
+    });
+  }, [lesson.title, showToast]);
 
   const toggleSaved = async () => {
     if (saveLocked.current || removingFromNotebook) return;
@@ -883,7 +946,7 @@ export function LessonScreen({ navigation, route }: Props) {
       await setLessonFavorite(route.params.lessonId, true);
     } catch {
       setSaved(false);
-      setSaveToast(null);
+      hideToast();
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     } finally {
       saveLocked.current = false;
@@ -939,78 +1002,81 @@ export function LessonScreen({ navigation, route }: Props) {
     <View style={styles.safe}>
       <ComicBackdrop />
 
-      {/* Compact curved Lesson Canopy */}
-      <View style={[styles.canopy, { paddingTop: insets.top ?? 0 }]}>
-        <LinearGradient
-          colors={isCheck
-            ? ['#C83B67', '#7F23A8', '#44138F']
-            : ['#7A38FF', '#581EE0', '#380E9F']}
-          start={{ x: 0.06, y: 0 }}
-          end={{ x: 0.94, y: 1 }}
-          style={styles.fill}
+      {/* Compact curved 3D Liquid-Glass Lesson Canopy */}
+      <View style={styles.canopyWrap}>
+        <CachedOutsetShadow
+          borderRadius={26}
+          topFlat
+          shadow={LIQUID_SHADOWS.canopyArchOutset}
+          padTop={0}
+          padX={10}
+          padBottom={18}
         />
-        <RoyalHeroCanopyBackdrop
-          showGradient={false}
-          bottomRightAccent={isCheck ? '#FFD447' : '#D8FF3E'}
-        />
+        <View style={[styles.canopy, { paddingTop: insets.top ?? 0 }]}>
+          <LinearGradient
+            colors={isCheck
+              ? ['#C83B67', '#7F23A8', '#44138F']
+              : ['#7A38FF', '#581EE0', '#380E9F']}
+            start={{ x: 0.06, y: 0 }}
+            end={{ x: 0.94, y: 1 }}
+            style={styles.fill}
+          />
+          <RoyalHeroCanopyBackdrop
+            showGradient={false}
+            bottomRightAccent={isCheck ? '#FFD447' : '#D8FF3E'}
+          />
+          <CachedInsetRelief borderRadius={26} topFlat shadow={LIQUID_SHADOWS.canopyArchInset} zIndex={2} />
 
-        <View style={[styles.canopyInner, { paddingHorizontal: gutter }]}>
-          <View style={styles.canopyRow}>
-            <IconButton
-              label="Înapoi"
-              onPress={back}
-              size={42}
-              backdrop={
-                <CachedOutsetShadow
-                  borderRadius={21}
-                  shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                  padTop={4}
-                  padX={6}
-                  padBottom={10}
-                />
-              }
-              style={styles.canopyActionBtn}
-            >
-              <MiniGlyph name="back" size={18} color={colors.violetDeep} />
-            </IconButton>
+          <View style={[styles.canopyInner, { paddingHorizontal: gutter }]}>
+            <View style={styles.canopyRow}>
+              <IconButton
+                label="Înapoi"
+                onPress={back}
+                size={42}
+                backdrop={
+                  <CachedOutsetShadow
+                    borderRadius={21}
+                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={4}
+                    padX={6}
+                    padBottom={10}
+                  />
+                }
+                style={styles.canopyActionBtn}
+              >
+                <MiniGlyph name="back" size={18} color={colors.violetDeep} />
+              </IconButton>
 
-            <View style={styles.canopyCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
-                {isCheck ? 'Verificarea rezolvării' : 'Rezolvarea pas cu pas'}
-              </Text>
-              <View style={styles.canopyEyebrowRow}>
-                <View style={styles.canopyEyebrowDot} />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
-                  {isFromNotebook ? 'DIN CAIETUL TĂU' : `PASUL ${step + 1} DIN ${lesson.steps.length}`}
+              <View style={styles.canopyCopy}>
+                <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+                  {isCheck ? 'Verificarea rezolvării' : 'Rezolvarea pas cu pas'}
                 </Text>
+                <View style={styles.canopyEyebrowRow}>
+                  <View style={styles.canopyEyebrowDot} />
+                  <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                    {isFromNotebook ? 'DIN CAIETUL TĂU' : `PASUL ${step + 1} DIN ${lesson.steps.length}`}
+                  </Text>
+                </View>
               </View>
+
+              <FavoriteStarButton
+                active={saved}
+                variant="canopy"
+                icon="bookmark"
+                accessibilityLabel={saved ? 'Scoate din Caiet' : 'Salvează în Caiet'}
+                onPress={toggleSaved}
+              />
             </View>
 
-            <FavoriteStarButton
-              active={saved}
-              variant="canopy"
-              icon="bookmark"
-              accessibilityLabel={saved ? 'Scoate din Caiet' : 'Salvează în Caiet'}
-              onPress={toggleSaved}
+            <LiquidProgressBar
+              progress={(step + 1) / Math.max(1, lesson.steps.length)}
+              height={6}
+              tone={isCheck ? 'warm' : 'dark'}
+              active={motionActive}
             />
           </View>
-
-          <LiquidProgressBar
-            progress={(step + 1) / Math.max(1, lesson.steps.length)}
-            height={6}
-            tone={isCheck ? 'warm' : 'dark'}
-            active={motionActive}
-          />
         </View>
       </View>
-
-      {saveToast ? (
-        <LessonSaveToast
-          kind={saveToast}
-          reducedMotion={reducedMotion}
-          topOffset={(insets.top ?? 0) + 58}
-        />
-      ) : null}
 
       <View style={[styles.progressBlock, { marginHorizontal: gutter }]}>
         <ProgressDots
@@ -1047,8 +1113,20 @@ export function LessonScreen({ navigation, route }: Props) {
             end={{ x: 0.5, y: 1 }}
             style={styles.fill}
           />
-          <CachedInsetRelief borderRadius={20} shadow={LIQUID_SHADOWS.cardInsetSoft} />
-          <View style={[styles.problemIcon, isCheck && styles.problemIconCheck]}>
+          <CachedInsetRelief borderRadius={20} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+          <View style={styles.problemIcon}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={isCheck ? ['#FFF099', '#FFD447', '#F2AE14'] : ['#F0FF88', '#D8FF3E', '#B7E80A']}
+              start={{ x: 0.1, y: 0 }}
+              end={{ x: 0.9, y: 1 }}
+              style={styles.fill}
+            />
+            <CachedInsetRelief
+              borderRadius={12}
+              shadow={isCheck ? LIQUID_SHADOWS.goldInset : LIQUID_SHADOWS.limeInset}
+              zIndex={1}
+            />
             <Text style={styles.problemIconText}>{isCheck ? '✓' : 'ƒ'}</Text>
           </View>
           <View style={styles.problemCopy}>
@@ -1063,8 +1141,18 @@ export function LessonScreen({ navigation, route }: Props) {
             <Text numberOfLines={1} style={styles.problem}>{lesson.title}</Text>
           </View>
           <View collapsable={false} style={styles.problemActionPill}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#9456FF', '#6D28F4', '#5018CC']}
+              start={{ x: 0.1, y: 0 }}
+              end={{ x: 0.9, y: 1 }}
+              style={styles.fill}
+            />
+            <CachedInsetRelief borderRadius={999} shadow={LIQUID_SHADOWS.violetInset} zIndex={1} />
             <Text style={styles.problemAction}>Enunț</Text>
-            <MiniGlyph name="next" size={11} color={colors.paper} />
+            <View style={styles.frontLayer}>
+              <MiniGlyph name="next" size={11} color={colors.paper} />
+            </View>
           </View>
         </PressableScale>
 
@@ -1078,72 +1166,131 @@ export function LessonScreen({ navigation, route }: Props) {
           >
             <CachedOutsetShadow borderRadius={26} shadow={LIQUID_SHADOWS.cardOutset} />
             <View collapsable={false} style={styles.cardFace}>
-              <View style={[styles.cardRibbon, { backgroundColor: ribbonColors[tone] }]}>
+              <View style={styles.cardRibbon}>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={ribbonGradients[tone]}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.fill}
+                />
                 <Animated.View
                   pointerEvents="none"
                   style={[styles.cardRibbonSweep, ribbonSweepStyle]}
                 />
               </View>
 
-              <View collapsable={false} style={[styles.cardMetaBar, { backgroundColor: ribbonSoftBg[tone] }]}>
-                <Pressable
+              <View collapsable={false} style={styles.cardMetaBar}>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={ribbonSoftGrad[tone]}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={styles.fill}
+                />
+                <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={`Deschide harta pașilor: ${stepStamp}`}
                   hitSlop={6}
+                  pressedScale={0.95}
+                  haptic="selection"
                   onPress={openRoadmap}
-                  style={({ pressed }) => [styles.stepStampPill, pressed && styles.quickResultPillPressed]}
+                  style={styles.stepStampWrap}
+                  contentStyle={styles.stepStampPill}
                 >
+                  <CachedSurface
+                    borderRadius={999}
+                    backgroundColor="#FFFFFF"
+                    borderWidth={1.1}
+                    borderColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.chipSurface}
+                    padTop={2}
+                    padX={4}
+                    padBottom={5}
+                  />
                   <View collapsable={false} style={styles.stepStampInner}>
                     <View style={[styles.stepStampDot, { backgroundColor: ribbonColors[tone] }]} />
                     <Text style={styles.stepStampText}>{stepStamp}</Text>
                     <Text style={styles.stepStampCaret}>▾</Text>
                   </View>
-                </Pressable>
+                </PressableScale>
 
                 <View style={styles.cardMetaRight}>
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={`Mărime text ${mathReadingScaleBadge(readingScale)}. Apasă pentru a mări sau reseta`}
                     hitSlop={6}
+                    pressedScale={0.94}
+                    haptic="selection"
                     onPress={cycleReadingScale}
-                    style={({ pressed }) => [
-                      styles.scalePill,
-                      readingScale > 1 && styles.scalePillActive,
-                      pressed && styles.quickResultPillPressed,
-                    ]}
+                    contentStyle={styles.scalePill}
                   >
+                    <CachedSurface
+                      borderRadius={999}
+                      backgroundColor={readingScale > 1 ? colors.violetSoft : '#FFFFFF'}
+                      borderWidth={1.1}
+                      borderColor={readingScale > 1 ? '#D3BFFC' : '#FFFFFF'}
+                      shadow={LIQUID_SHADOWS.chipSurface}
+                      padTop={2}
+                      padX={4}
+                      padBottom={5}
+                    />
                     <View collapsable={false} style={styles.pillInner}>
                       <Text style={[styles.scalePillText, readingScale > 1 && styles.scalePillTextActive]}>
                         {mathReadingScaleBadge(readingScale)}
                       </Text>
                     </View>
-                  </Pressable>
+                  </PressableScale>
 
                   {isFromNotebook && !isLastStep ? (
-                    <Pressable
+                    <PressableScale
                       accessibilityRole="button"
                       accessibilityLabel="Sari direct la rezultatul final"
                       hitSlop={6}
+                      pressedScale={0.94}
+                      haptic="selection"
                       onPress={jumpToResult}
-                      style={({ pressed }) => [styles.quickResultPill, pressed && styles.quickResultPillPressed]}
+                      contentStyle={styles.quickResultPill}
                     >
+                      <CachedSurface
+                        borderRadius={999}
+                        backgroundColor="#FFE478"
+                        borderWidth={1.1}
+                        borderColor="#FFF5BE"
+                        shadow={LIQUID_SHADOWS.orbGoldSurface}
+                        padTop={2}
+                        padX={4}
+                        padBottom={5}
+                      />
                       <View collapsable={false} style={styles.pillRow}>
                         <Text style={styles.quickResultStar}>★</Text>
                         <Text style={styles.quickResultText}>Rezultat</Text>
                       </View>
-                    </Pressable>
+                    </PressableScale>
                   ) : (
-                    <View collapsable={false} style={[styles.cardCuePill, isLastStep && styles.cardCuePillFinal]}>
-                      {isLastStep ? (
-                        <View collapsable={false} style={styles.pillRowCompact}>
-                          <Text style={styles.quickResultStar}>★</Text>
-                          <Text style={[styles.cardCueText, styles.cardCueTextFinal]}>Final</Text>
-                        </View>
-                      ) : (
-                        <Text style={styles.cardCueText}>
-                          {lesson.steps.length > 1 ? (step === 0 ? 'Glisează →' : '← Glisează →') : 'Explicație'}
-                        </Text>
-                      )}
+                    <View collapsable={false} style={styles.cardCuePill}>
+                      <CachedSurface
+                        borderRadius={999}
+                        backgroundColor={isLastStep ? '#E8FF7A' : '#FFFFFF'}
+                        borderWidth={1.1}
+                        borderColor={isLastStep ? '#F5FFB8' : '#FFFFFF'}
+                        shadow={isLastStep ? LIQUID_SHADOWS.orbMintSurface : LIQUID_SHADOWS.chipSurface}
+                        padTop={2}
+                        padX={4}
+                        padBottom={5}
+                      />
+                      <View collapsable={false} style={styles.pillRowCompact}>
+                        {isLastStep ? (
+                          <>
+                            <Text style={styles.quickResultStar}>★</Text>
+                            <Text style={[styles.cardCueText, styles.cardCueTextFinal]}>Final</Text>
+                          </>
+                        ) : (
+                          <Text style={styles.cardCueText}>
+                            {lesson.steps.length > 1 ? (step === 0 ? 'Glisează →' : '← Glisează →') : 'Explicație'}
+                          </Text>
+                        )}
+                      </View>
                     </View>
                   )}
                 </View>
@@ -1209,14 +1356,24 @@ export function LessonScreen({ navigation, route }: Props) {
             contentStyle={styles.secondaryAction}
           >
             <LinearGradient
-              colors={['#FAF7FF', '#F0E6FF']}
+              colors={['#FFFFFF', '#F3ECFF']}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={styles.fill}
             />
-            <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} />
+            <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
             <View style={styles.hintIconBadge}>
-              <AppIcon name="hint" size={20} />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFF099', '#FFD447', '#F2AE14']}
+                start={{ x: 0.1, y: 0 }}
+                end={{ x: 0.9, y: 1 }}
+                style={styles.fill}
+              />
+              <CachedInsetRelief borderRadius={14} shadow={LIQUID_SHADOWS.goldInset} zIndex={1} />
+              <View style={styles.frontLayer}>
+                <AppIcon name="hint" size={19} />
+              </View>
             </View>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.secondaryTitle}>
               Explică-mi altfel
@@ -1226,7 +1383,9 @@ export function LessonScreen({ navigation, route }: Props) {
                 <Text style={styles.secondaryTagText}>Mai simplu</Text>
               </View>
             ) : (
-              <MiniGlyph name="next" size={14} color={colors.violetDeep} />
+              <View style={styles.frontLayer}>
+                <MiniGlyph name="next" size={14} color={colors.violetDeep} />
+              </View>
             )}
           </PressableScale>
 
@@ -1262,6 +1421,8 @@ export function LessonScreen({ navigation, route }: Props) {
           onPress={next}
         />
       </View>
+
+      <ActionToast toast={toast} bottomOffset={bottomSpace + 114} />
 
       {alternate ? (
         <LessonAlternateModal
@@ -1329,20 +1490,27 @@ export function LessonScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  frontLayer: { zIndex: 2, alignItems: 'center', justifyContent: 'center' },
 
+  canopyWrap: {
+    width: '100%',
+    position: 'relative',
+    zIndex: 4,
+  },
   canopy: {
     width: '100%',
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
     overflow: 'hidden',
     paddingBottom: 12,
     position: 'relative',
-    zIndex: 4,
+    zIndex: 1,
   },
   canopyInner: {
     width: '100%',
     paddingTop: 5,
     gap: 8,
+    zIndex: 3,
   },
   canopyRow: {
     minHeight: 48,
@@ -1392,30 +1560,18 @@ const styles = StyleSheet.create({
   },
 
   progressBlock: { marginTop: 9, marginBottom: 8 },
-  savedToast: {
-    position: 'absolute',
-    zIndex: 20,
-    right: 18,
-    minHeight: 36,
-    borderRadius: 999,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-  },
-  savedText: { fontFamily: fonts.bodyBold, color: colors.ink, fontSize: 12.5 },
   stage: { flex: 1, minHeight: 0, gap: 9, paddingBottom: 2 },
 
   // Pure-white 3D Liquid-Glass statement header bar
   problemWrap: {},
   problemRow: {
-    minHeight: 46,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     borderRadius: 20,
     borderWidth: 1.1,
-    borderColor: 'rgba(255, 255, 255, 0.92)',
+    borderColor: 'rgba(255, 255, 255, 0.94)',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -1423,27 +1579,31 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   problemIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    borderWidth: 1.1,
+    borderColor: 'rgba(255, 255, 255, 0.84)',
     backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  problemIconCheck: {
-    backgroundColor: colors.gold,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 2,
   },
   problemIconText: {
     fontFamily: fonts.display,
     color: colors.ink,
-    fontSize: 14.5,
+    fontSize: 15,
     lineHeight: 18,
     includeFontPadding: false,
+    zIndex: 2,
   },
   problemCopy: {
     flex: 1,
     minWidth: 0,
-    gap: 1,
+    gap: 1.5,
+    zIndex: 2,
   },
   problemMetaRow: {
     flexDirection: 'row',
@@ -1485,14 +1645,19 @@ const styles = StyleSheet.create({
   },
   problemActionPill: {
     flexShrink: 0,
-    minHeight: 28,
+    minHeight: 30,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
     backgroundColor: colors.violet,
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 2,
   },
   problemAction: {
     fontFamily: fonts.bodyBold,
@@ -1500,9 +1665,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 14,
     includeFontPadding: false,
+    zIndex: 2,
   },
 
-  // Pure floating 3D paper canvas
+  // Pure floating 3D porcelain paper canvas
   cardWrap: {
     flex: 1,
     minHeight: 0,
@@ -1512,13 +1678,13 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
     borderRadius: 26,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.14)',
-    backgroundColor: '#FFFDF9',
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: '#FFFFFF',
     overflow: 'hidden',
   },
   cardRibbon: {
-    height: 4,
+    height: 4.5,
     position: 'relative',
     overflow: 'hidden',
   },
@@ -1531,27 +1697,30 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.72)',
   },
   cardMetaBar: {
-    minHeight: 38,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+    minHeight: 42,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(124, 60, 255, 0.08)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    position: 'relative',
   },
   cardMetaRight: {
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    zIndex: 2,
   },
   pillInner: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
   },
   pillRow: {
     flexDirection: 'row',
@@ -1560,27 +1729,25 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 4,
+    zIndex: 2,
   },
   pillRowCompact: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    zIndex: 2,
   },
   scalePill: {
     flexShrink: 0,
-    minWidth: 36,
+    minWidth: 38,
     minHeight: 28,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(124, 60, 255, 0.12)',
-    backgroundColor: colors.paper,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  scalePillActive: {
-    backgroundColor: colors.violetSoft,
-    borderColor: '#C9B2FA',
+    position: 'relative',
   },
   scalePillText: {
     fontFamily: fonts.bodyBold,
@@ -1593,12 +1760,16 @@ const styles = StyleSheet.create({
   scalePillTextActive: {
     color: colors.violetDeep,
   },
+  stepStampWrap: {
+    flexShrink: 1,
+    zIndex: 2,
+  },
   stepStampPill: {
     flexShrink: 1,
     minHeight: 28,
     borderRadius: 999,
-    backgroundColor: colors.paper,
     justifyContent: 'center',
+    position: 'relative',
   },
   stepStampInner: {
     flexDirection: 'row',
@@ -1606,6 +1777,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 4,
+    zIndex: 2,
   },
   stepStampDot: {
     flexShrink: 0,
@@ -1634,12 +1806,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     minHeight: 28,
     borderRadius: 999,
-    backgroundColor: colors.gold,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  quickResultPillPressed: {
-    transform: [{ scale: 0.96 }],
+    position: 'relative',
   },
   quickResultStar: {
     fontFamily: fonts.display,
@@ -1659,15 +1828,10 @@ const styles = StyleSheet.create({
   cardCuePill: {
     flexShrink: 0,
     minHeight: 28,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: colors.paper,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  cardCuePillFinal: {
-    backgroundColor: colors.lime,
+    position: 'relative',
   },
   cardCueText: {
     fontFamily: fonts.bodyBold,
@@ -1680,7 +1844,7 @@ const styles = StyleSheet.create({
   cardCueTextFinal: {
     color: colors.ink,
   },
-  documentFrame: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFDF9' },
+  documentFrame: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFFFF' },
 
   // Action dock
   actionDock: { backgroundColor: colors.canvas, paddingTop: 7, gap: 7 },
@@ -1702,12 +1866,12 @@ const styles = StyleSheet.create({
     height: 46,
     borderRadius: radii.pill,
     borderWidth: 1.1,
-    borderColor: 'rgba(255, 255, 255, 0.92)',
+    borderColor: 'rgba(255, 255, 255, 0.94)',
     backgroundColor: '#F6F1FF',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 11,
+    paddingHorizontal: 10,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -1715,17 +1879,25 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 240, 0.85)',
     backgroundColor: colors.gold,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 2,
   },
-  secondaryTitle: { flex: 1, fontFamily: fonts.bodyBold, color: colors.ink, fontSize: 12.5 },
+  secondaryTitle: { flex: 1, fontFamily: fonts.bodyBold, color: colors.ink, fontSize: 12.5, zIndex: 2 },
   secondaryTag: {
     flexShrink: 0,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
     borderRadius: 999,
-    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 60, 255, 0.14)',
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    zIndex: 2,
   },
   secondaryTagText: {
     fontFamily: fonts.bodyBold,
@@ -1792,61 +1964,74 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   sheetHandle: { width: 40, height: 4.5, borderRadius: 999, backgroundColor: '#DBD1F0', alignSelf: 'center', marginBottom: 12 },
+  sheetBannerWrap: {
+    position: 'relative',
+    marginBottom: 12,
+  },
   sheetBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
-    marginBottom: 12,
     padding: 12,
-    borderRadius: 20,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.14)',
-    backgroundColor: colors.paper,
+    borderRadius: 22,
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 1,
   },
   sheetMascotBadge: {
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: colors.violetSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+    zIndex: 2,
   },
   sheetIcon: {
     width: 44,
     height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.cyanSoft,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+    zIndex: 2,
   },
-  problemSheetIcon: { backgroundColor: colors.limeSoft },
-  sheetCopy: { flex: 1, minWidth: 0, gap: 3 },
+  problemSheetIcon: {},
+  sheetCopy: { flex: 1, minWidth: 0, gap: 3, zIndex: 2 },
   sheetTagRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 },
   sheetLimeStamp: {
     paddingHorizontal: 9,
     paddingVertical: 2.5,
     borderRadius: 999,
-    backgroundColor: colors.lime,
+    borderWidth: 1,
+    borderColor: 'rgba(138, 188, 16, 0.24)',
+    backgroundColor: '#F0FFBF',
   },
   sheetLimeStampText: {
     ...typography.kicker,
     fontSize: 9.5,
-    color: colors.ink,
+    color: colors.limeDeep,
     includeFontPadding: false,
   },
   sheetModePill: {
     paddingHorizontal: 9,
     paddingVertical: 2.5,
     borderRadius: 999,
-    backgroundColor: colors.cyanSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(24, 166, 184, 0.22)',
+    backgroundColor: '#E4F9FC',
   },
   sheetModePillCheck: {
-    backgroundColor: colors.peachSoft,
+    borderColor: 'rgba(240, 106, 67, 0.22)',
+    backgroundColor: '#FFEBE3',
   },
   sheetModePillText: {
     ...typography.kicker,
     fontSize: 9.5,
-    color: colors.ink,
+    color: colors.cyanDeep,
     includeFontPadding: false,
   },
   sheetTopicPill: {
@@ -1854,7 +2039,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2.5,
     borderRadius: 999,
-    backgroundColor: colors.violetSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 60, 255, 0.14)',
+    backgroundColor: '#F2EAFF',
   },
   sheetTopicPillText: {
     fontFamily: fonts.bodyBold,
@@ -1864,48 +2051,65 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   sheetTitle: { fontFamily: fonts.displaySemi, color: colors.ink, fontSize: 17.5, lineHeight: 21 },
+  sheetPaperWrap: {
+    flex: 1,
+    minHeight: 0,
+    marginBottom: 11,
+    position: 'relative',
+  },
   sheetPaper: {
     flex: 1,
     minHeight: 0,
-    borderRadius: 22,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.14)',
-    backgroundColor: '#FFFDF9',
+    borderRadius: 24,
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: '#FFFFFF',
     overflow: 'hidden',
-    marginBottom: 10,
     paddingHorizontal: 6,
+    position: 'relative',
+    zIndex: 1,
   },
   sheetDocument: { flex: 1 },
   problemTabs: { marginBottom: 10 },
+  problemContentWrap: {
+    flex: 1,
+    minHeight: 0,
+    position: 'relative',
+  },
   problemContent: {
     flex: 1,
     minHeight: 0,
-    borderRadius: 22,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.14)',
+    borderRadius: 24,
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.96)',
     overflow: 'hidden',
-    backgroundColor: '#FFFDF9',
+    backgroundColor: '#FFFFFF',
     position: 'relative',
     paddingHorizontal: 6,
+    zIndex: 1,
   },
   problemPane: { flex: 1 },
   problemPaneOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, padding: 8 },
   problemSheetFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 10,
+    gap: 9,
+    marginTop: 11,
+  },
+  sheetShareWrap: {
+    flex: 1,
   },
   sheetShareButton: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: 16,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.2)',
-    backgroundColor: colors.violetSoft,
+    minHeight: 48,
+    borderRadius: radii.pill,
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.94)',
+    backgroundColor: '#F3ECFF',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
+    overflow: 'hidden',
+    position: 'relative',
   },
   sheetShareText: {
     fontFamily: fonts.bodyBold,
@@ -1913,13 +2117,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 16,
     includeFontPadding: false,
+    zIndex: 2,
+  },
+  sheetDoneWrap: {
+    flex: 1.2,
   },
   sheetDoneButton: {
-    flex: 1.2,
-    minHeight: 46,
-    borderRadius: 16,
-    borderWidth: 1.1,
-    borderColor: 'rgba(255, 255, 255, 0.72)',
+    minHeight: 48,
+    borderRadius: radii.pill,
+    borderWidth: 1.15,
+    borderColor: '#F4FFA6',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
@@ -1932,7 +2139,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 17,
     includeFontPadding: false,
+    zIndex: 2,
   },
-  sourceImageCard: { flex: 1, padding: 8, borderRadius: 18, borderWidth: 1.25, borderColor: colors.borderHairline, backgroundColor: '#F6F0FF' },
+  sourceImageCard: { flex: 1, padding: 8, borderRadius: 18, borderWidth: 1.15, borderColor: colors.borderHairline, backgroundColor: '#FAF7FF' },
   sourceImage: { width: '100%', height: '100%', borderRadius: 12 },
 });

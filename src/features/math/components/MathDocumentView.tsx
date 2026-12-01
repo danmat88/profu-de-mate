@@ -112,14 +112,18 @@ export function MathDocumentView({
       Animated.parallel([
         Animated.timing(stageOpacity, {
           toValue: 1,
-          duration: 185,
+          duration: 160,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.spring(stageShiftY, {
           toValue: 0,
-          tension: 265,
-          friction: 24,
+          stiffness: 580,
+          damping: 42,
+          mass: 0.85,
+          overshootClamping: true,
+          restDisplacementThreshold: 0.25,
+          restSpeedThreshold: 1,
           useNativeDriver: true,
         }),
       ]).start();
@@ -129,14 +133,18 @@ export function MathDocumentView({
     Animated.parallel([
       Animated.timing(stageOpacity, {
         toValue: 1,
-        duration: 145,
+        duration: 135,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.spring(stageShiftX, {
         toValue: 0,
-        tension: 320,
-        friction: 26,
+        stiffness: 620,
+        damping: 44,
+        mass: 0.85,
+        overshootClamping: true,
+        restDisplacementThreshold: 0.25,
+        restSpeedThreshold: 1,
         useNativeDriver: true,
       }),
     ]).start();

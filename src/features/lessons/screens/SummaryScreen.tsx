@@ -6,6 +6,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
+import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { useScreenMotionActive, useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
@@ -21,6 +22,7 @@ import {
 } from '../../../shared/storage/localPreferences';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../shared/types';
+import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import {
   CachedInsetRelief,
@@ -62,6 +64,7 @@ export function SummaryScreen({ navigation, route }: Props) {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackEverOpened, setFeedbackEverOpened] = useState(false);
   const [saved, setSaved] = useState(route.params.isFavorite ?? false);
+  const { toast, showToast, hideToast } = useActionToast();
   const [saveBusy, setSaveBusy] = useState(false);
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
   const [removeEverOpened, setRemoveEverOpened] = useState(false);
@@ -88,6 +91,7 @@ export function SummaryScreen({ navigation, route }: Props) {
 
   const coachCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveLocked = useRef(false);
+  const removedToastPending = useRef(false);
   const previousTab = useRef<SummaryTab>('answer');
   const lesson = route.params.lesson;
   const isCheck = lesson.mode === 'check';
@@ -250,11 +254,15 @@ export function SummaryScreen({ navigation, route }: Props) {
 
     const direction = tabState.direction;
     cardShiftX.stopAnimation();
-    cardShiftX.setValue(direction * 10);
+    cardShiftX.setValue(direction * 11);
     Animated.spring(cardShiftX, {
       toValue: 0,
-      tension: 320,
-      friction: 26,
+      stiffness: 620,
+      damping: 44,
+      mass: 0.85,
+      overshootClamping: true,
+      restDisplacementThreshold: 0.25,
+      restSpeedThreshold: 1,
       useNativeDriver: true,
     }).start();
     playRibbonSweep();
@@ -369,11 +377,18 @@ export function SummaryScreen({ navigation, route }: Props) {
     }
     if (showSaveCoach) dismissSaveCoach();
     markSaveCoachSeen();
+    showToast({
+      message: 'Lecție salvată în Caiet',
+      subtitle: lesson.title,
+      tone: 'gold',
+      durationMs: 2400,
+    });
     try {
       await setLessonFavorite(route.params.lessonId, true);
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
     } catch {
       setSaved(false);
+      hideToast();
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     } finally {
       saveLocked.current = false;
@@ -389,6 +404,7 @@ export function SummaryScreen({ navigation, route }: Props) {
       await setLessonFavorite(route.params.lessonId, false);
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
       setSaved(false);
+      removedToastPending.current = true;
       setRemovingFromNotebook(false);
       setRemoveConfirmOpen(false);
     } catch {
@@ -398,8 +414,16 @@ export function SummaryScreen({ navigation, route }: Props) {
     }
   };
 
-  const ribbonColor = activeTab === 'ideas' ? colors.cyan : isPositive ? colors.lime : colors.peach;
-  const ribbonBg = activeTab === 'ideas' ? '#E8FAFC' : isPositive ? '#F5FFD6' : '#FFF2EC';
+  const ribbonGradient: readonly [string, string] = activeTab === 'ideas'
+    ? ['#67E7F5', '#17A6B8']
+    : isPositive
+      ? ['#D5FA38', '#86BA00']
+      : ['#FFAE92', '#EB643F'];
+  const ribbonBgGrad: readonly [string, string] = activeTab === 'ideas'
+    ? ['#F0FCFE', '#FFFFFF']
+    : isPositive
+      ? ['#F8FFE6', '#FFFFFF']
+      : ['#FFF6F2', '#FFFFFF'];
   const coachAnimatedStyle = useMemo(
     () => ({
       opacity: coachReveal.interpolate({ inputRange: [0, 0.8, 1], outputRange: [0, 1, 1] }),
@@ -425,29 +449,39 @@ export function SummaryScreen({ navigation, route }: Props) {
     <View style={styles.safe}>
       <ComicBackdrop />
 
-      {/* Full-bleed curved Celebration Summary Canopy */}
-      <View
-        style={[
-          styles.canopy,
-          isShort && styles.canopyShort,
-          hasTakeaways && styles.canopyWithTabs,
-          { paddingTop: insets.top ?? 0 },
-        ]}
-      >
-        <LinearGradient
-          colors={isPositive
-            ? ['#823EFF', '#5A1EE0', '#380E9F']
-            : ['#C83B67', '#8622A2', '#44138F']}
-          start={{ x: 0.06, y: 0 }}
-          end={{ x: 0.94, y: 1 }}
-          style={styles.fill}
+      {/* Full-bleed curved 3D Liquid-Glass Celebration Summary Canopy */}
+      <View style={styles.canopyWrap}>
+        <CachedOutsetShadow
+          borderRadius={28}
+          topFlat
+          shadow={LIQUID_SHADOWS.canopyArchOutset}
+          padTop={0}
+          padX={10}
+          padBottom={18}
         />
-        <RoyalHeroCanopyBackdrop
-          showGradient={false}
-          bottomRightAccent={isPositive ? '#D8FF3E' : '#FFD447'}
-        />
+        <View
+          style={[
+            styles.canopy,
+            isShort && styles.canopyShort,
+            hasTakeaways && styles.canopyWithTabs,
+            { paddingTop: insets.top ?? 0 },
+          ]}
+        >
+          <LinearGradient
+            colors={isPositive
+              ? ['#823EFF', '#5A1EE0', '#380E9F']
+              : ['#C83B67', '#8622A2', '#44138F']}
+            start={{ x: 0.06, y: 0 }}
+            end={{ x: 0.94, y: 1 }}
+            style={styles.fill}
+          />
+          <RoyalHeroCanopyBackdrop
+            showGradient={false}
+            bottomRightAccent={isPositive ? '#D8FF3E' : '#FFD447'}
+          />
+          <CachedInsetRelief borderRadius={28} topFlat shadow={LIQUID_SHADOWS.canopyArchInset} zIndex={2} />
 
-        <View style={[styles.heroRow, { paddingHorizontal: gutter }, isShort && styles.heroRowShort]}>
+          <View style={[styles.heroRow, { paddingHorizontal: gutter }, isShort && styles.heroRowShort]}>
           <Animated.View style={[styles.celebration, isShort && styles.celebrationShort, { transform: [{ scale: heroPop }] }]}>
             {isPositive && celebrationReady && motionActive ? <ConfettiBurst /> : null}
             <SpotlightAura size={isShort ? 74 : 86} tone="onViolet" active={motionActive} />
@@ -514,6 +548,7 @@ export function SummaryScreen({ navigation, route }: Props) {
             <MiniGlyph name="close" size={18} color={colors.violetDeep} />
           </IconButton>
         </View>
+        </View>
       </View>
 
       {hasTakeaways ? (
@@ -539,37 +574,62 @@ export function SummaryScreen({ navigation, route }: Props) {
             >
               <CachedOutsetShadow borderRadius={26} shadow={LIQUID_SHADOWS.cardOutset} />
               <View collapsable={false} style={styles.documentFrame}>
-                <View style={[styles.cardRibbon, { backgroundColor: ribbonColor }]}>
+                <View style={styles.cardRibbon}>
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={ribbonGradient}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={styles.fill}
+                  />
                   <Animated.View
                     pointerEvents="none"
                     style={[styles.cardRibbonSweep, ribbonSweepStyle]}
                   />
                 </View>
 
-                <View collapsable={false} style={[styles.cardMetaBar, { backgroundColor: ribbonBg }]}>
+                <View collapsable={false} style={styles.cardMetaBar}>
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={ribbonBgGrad}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
+                    style={styles.fill}
+                  />
                   <View collapsable={false} style={styles.pageStampPill}>
-                    <Text style={styles.pageStampGlyph}>{activeTab === 'ideas' ? '✦' : '★'}</Text>
-                    <Text style={styles.pageStampText}>
-                      {activeTab === 'ideas' ? 'IDEI DE REȚINUT' : 'REZULTAT FINAL'}
-                    </Text>
+                    <CachedSurface
+                      borderRadius={999}
+                      backgroundColor="#FFFFFF"
+                      borderWidth={1.1}
+                      borderColor="#FFFFFF"
+                      shadow={LIQUID_SHADOWS.chipSurface}
+                      padTop={2}
+                      padX={4}
+                      padBottom={5}
+                    />
+                    <View style={styles.pageStampInner}>
+                      <Text style={styles.pageStampGlyph}>{activeTab === 'ideas' ? '✦' : '★'}</Text>
+                      <Text style={styles.pageStampText}>
+                        {activeTab === 'ideas' ? 'IDEI DE REȚINUT' : 'REZULTAT FINAL'}
+                      </Text>
+                    </View>
                   </View>
 
                   <View style={styles.cardMetaRight}>
-                    <Pressable
+                    <PressableScale
                       accessibilityRole="button"
                       accessibilityLabel={`Mărime text ${mathReadingScaleBadge(readingScale)}. Apasă pentru a mări sau reseta`}
                       hitSlop={6}
+                      pressedScale={0.94}
+                      haptic="selection"
                       onPress={cycleReadingScale}
-                      style={({ pressed }) => [
-                        styles.scalePill,
-                        pressed && styles.reviewStepsPillPressed,
-                      ]}
+                      contentStyle={styles.scalePill}
                     >
                       <CachedSurface
                         borderRadius={999}
-                        backgroundColor={readingScale > 1 ? colors.violetSoft : colors.paper}
+                        backgroundColor={readingScale > 1 ? colors.violetSoft : '#FFFFFF'}
                         borderWidth={1.1}
-                        borderColor={readingScale > 1 ? '#C9B2FA' : '#FFFFFF'}
+                        borderColor={readingScale > 1 ? '#D3BFFC' : '#FFFFFF'}
                         shadow={LIQUID_SHADOWS.chipSurface}
                         padTop={2}
                         padX={4}
@@ -580,14 +640,16 @@ export function SummaryScreen({ navigation, route }: Props) {
                           {mathReadingScaleBadge(readingScale)}
                         </Text>
                       </View>
-                    </Pressable>
+                    </PressableScale>
 
-                    <Pressable
+                    <PressableScale
                       accessibilityRole="button"
                       accessibilityLabel="Revezi pașii rezolvării"
                       hitSlop={6}
+                      pressedScale={0.94}
+                      haptic="selection"
                       onPress={reviewSteps}
-                      style={({ pressed }) => [styles.reviewStepsPill, pressed && styles.reviewStepsPillPressed]}
+                      contentStyle={styles.reviewStepsPill}
                     >
                       <CachedSurface
                         borderRadius={999}
@@ -602,7 +664,7 @@ export function SummaryScreen({ navigation, route }: Props) {
                       <View collapsable={false} style={styles.pillInner}>
                         <Text style={styles.reviewStepsText}>← Pași</Text>
                       </View>
-                    </Pressable>
+                    </PressableScale>
                   </View>
                 </View>
 
@@ -767,12 +829,24 @@ export function SummaryScreen({ navigation, route }: Props) {
             if (removingFromNotebook) return;
             setRemoveConfirmOpen(false);
           }}
-          onAfterClose={() => setRemoveError(false)}
+          onAfterClose={() => {
+            setRemoveError(false);
+            if (removedToastPending.current) {
+              removedToastPending.current = false;
+              showToast({
+                message: 'Scoasă din Caiet',
+                subtitle: lesson.title,
+                tone: 'rose',
+                durationMs: 2400,
+              });
+            }
+          }}
         />
       ) : null}
       {feedbackEverOpened ? (
         <FeedbackSheet visible={feedbackOpen} lessonId={route.params.lessonId} onClose={() => setFeedbackOpen(false)} />
       ) : null}
+      <ActionToast toast={toast} bottomOffset={bottomSpace + 114} />
     </View>
   );
 }
@@ -781,6 +855,11 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
 
+  canopyWrap: {
+    width: '100%',
+    position: 'relative',
+    zIndex: 4,
+  },
   canopy: {
     width: '100%',
     borderBottomLeftRadius: 28,
@@ -788,7 +867,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingBottom: 14,
     position: 'relative',
-    zIndex: 4,
+    zIndex: 1,
   },
   canopyShort: {
     paddingBottom: 10,
@@ -802,6 +881,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 11,
     paddingTop: 6,
+    zIndex: 3,
   },
   heroRowShort: {
     minHeight: 76,
@@ -888,12 +968,12 @@ const styles = StyleSheet.create({
     minHeight: 0,
     overflow: 'hidden',
     borderRadius: 26,
-    borderWidth: 1.1,
-    borderColor: 'rgba(124, 60, 255, 0.14)',
-    backgroundColor: '#FFFDF9',
+    borderWidth: 1.15,
+    borderColor: 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: '#FFFFFF',
   },
   cardRibbon: {
-    height: 4,
+    height: 4.5,
     position: 'relative',
     overflow: 'hidden',
   },
@@ -906,24 +986,26 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.72)',
   },
   cardMetaBar: {
-    minHeight: 38,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+    minHeight: 42,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(124, 60, 255, 0.08)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    position: 'relative',
   },
   cardMetaRight: {
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    zIndex: 2,
   },
   pillInner: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'center',
@@ -931,7 +1013,7 @@ const styles = StyleSheet.create({
   },
   scalePill: {
     flexShrink: 0,
-    minWidth: 36,
+    minWidth: 38,
     minHeight: 28,
     borderRadius: 999,
     alignItems: 'center',
@@ -952,13 +1034,18 @@ const styles = StyleSheet.create({
   pageStampPill: {
     flexShrink: 1,
     minHeight: 28,
+    borderRadius: 999,
+    justifyContent: 'center',
+    position: 'relative',
+    zIndex: 2,
+  },
+  pageStampInner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: colors.paper,
+    zIndex: 2,
   },
   pageStampGlyph: {
     fontFamily: fonts.display,
@@ -984,9 +1071,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
-  reviewStepsPillPressed: {
-    transform: [{ scale: 0.96 }],
-  },
   reviewStepsText: {
     fontFamily: fonts.bodyBold,
     color: colors.violetDeep,
@@ -995,7 +1079,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 1,
     includeFontPadding: false,
   },
-  documentInner: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFDF9' },
+  documentInner: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFFFF' },
 
   actionDock: { backgroundColor: colors.canvas, paddingTop: 7, gap: 7 },
   secondaryActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
