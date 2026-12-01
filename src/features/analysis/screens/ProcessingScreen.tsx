@@ -1,5 +1,5 @@
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -51,7 +51,7 @@ import { AnalysisActivity } from '../components/AnalysisActivity';
 import { analyzeOrResumeMathImage, friendlyAnalysisError } from '../services/mathAnalysis';
 import { clearPendingAnalysis, savePendingAnalysis } from '../services/pendingAnalysis';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Processing'>;
+type Props = StackScreenProps<RootStackParamList, 'Processing'>;
 type ScreenState =
   | { kind: 'analyzing' }
   | { kind: 'rejected'; result: MathAnalysis }

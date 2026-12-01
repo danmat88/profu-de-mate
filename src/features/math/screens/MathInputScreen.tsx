@@ -1,10 +1,11 @@
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, AppState, BackHandler, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
+import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import * as Haptics from '../../../shared/services/haptics';
 import { assertSessionActive, captureSession, type ActiveSession } from '../../../shared/services/sessionGuard';
@@ -39,11 +40,14 @@ import {
   type MathSymbol,
 } from '../utils/mathEditor';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'MathInput'>;
+type Props = StackScreenProps<RootStackParamList, 'MathInput'>;
 type Field = keyof MathDraft;
 type SaveState = 'saved' | 'saving' | 'error';
 
 const SAVE_DELAY_MS = 420;
+const FIELD_TRACK_PADDING = 4;
+const FIELD_TRACK_BORDER = 1.2;
+const FIELD_TRACK_GAP = 6;
 
 const sym = (value: MathSymbol) => ({ type: 'symbol' as const, value });
 
@@ -116,6 +120,7 @@ export function MathInputScreen({ navigation, route }: Props) {
   const frame = useSafeAreaFrame();
   const { gutter, isVeryShort, isShort, isNarrow } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const compact = isVeryShort || isShort;
   const session = useRef<ActiveSession | null>(null);
   const userEdited = useRef(false);
@@ -127,6 +132,12 @@ export function MathInputScreen({ navigation, route }: Props) {
   const draftRef = useRef(draft);
   const modeRef = useRef(activeMode);
   const [field, setField] = useState<Field>('problem');
+  const [fieldTrackWidth, setFieldTrackWidth] = useState(0);
+  const fieldInnerWidth = fieldTrackWidth - FIELD_TRACK_BORDER * 2 - FIELD_TRACK_PADDING * 2;
+  const fieldPillWidth = fieldInnerWidth > FIELD_TRACK_GAP ? (fieldInnerWidth - FIELD_TRACK_GAP) / 2 : 0;
+  const fieldSlideX = useRef(new Animated.Value(0)).current;
+  const measuredFieldWidthRef = useRef(0);
+  const lastFieldRef = useRef<Field>('problem');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorSignal, setErrorSignal] = useState(0);
@@ -201,10 +212,6 @@ export function MathInputScreen({ navigation, route }: Props) {
       if (userEdited.current) persistDraft(false);
     };
   }, [persistDraft]);
-
-  useEffect(() => {
-    navigation.setOptions({ gestureEnabled: !busy });
-  }, [busy, navigation]);
 
   useEffect(() => {
     if (!busy) return undefined;
@@ -341,6 +348,38 @@ export function MathInputScreen({ navigation, route }: Props) {
     }
   };
 
+  const handleFieldTrackLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (nextWidth > 0 && Math.abs(nextWidth - fieldTrackWidth) > 0.5) {
+      setFieldTrackWidth(nextWidth);
+    }
+  }, [fieldTrackWidth]);
+
+  useEffect(() => {
+    if (fieldPillWidth <= 0) return undefined;
+    const target = field === 'solution' ? fieldPillWidth + FIELD_TRACK_GAP : 0;
+    const widthChanged = Math.abs(measuredFieldWidthRef.current - fieldPillWidth) > 0.5;
+    const fieldChanged = lastFieldRef.current !== field;
+    measuredFieldWidthRef.current = fieldPillWidth;
+    lastFieldRef.current = field;
+
+    fieldSlideX.stopAnimation();
+    if (reducedMotion || (widthChanged && !fieldChanged)) {
+      fieldSlideX.setValue(target);
+      return undefined;
+    }
+    Animated.spring(fieldSlideX, {
+      toValue: target,
+      tension: 255,
+      friction: 23,
+      useNativeDriver: true,
+    }).start();
+
+    return () => {
+      fieldSlideX.stopAnimation();
+    };
+  }, [field, fieldPillWidth, fieldSlideX, reducedMotion]);
+
   const saveLabel = saveState === 'saving' ? 'Salvez ciorna…' : saveState === 'error' ? 'Ciorna nu este salvată' : 'Ciornă salvată';
   const fieldLabel = field === 'problem' ? 'Problema matematică' : 'Rezolvarea mea';
   const currentExamples = isCheck
@@ -451,7 +490,26 @@ export function MathInputScreen({ navigation, route }: Props) {
 
       <View style={[styles.workspace, { paddingHorizontal: gutter }]}>
         {isCheck ? (
-          <View style={styles.tabs} accessibilityRole="tablist">
+          <View
+            collapsable={false}
+            onLayout={handleFieldTrackLayout}
+            style={styles.tabs}
+            accessibilityRole="tablist"
+          >
+            <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.trackRecess} zIndex={0} />
+            {fieldPillWidth > 0 ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.tabSlider,
+                  field === 'solution' ? styles.tabSliderCheck : styles.tabSliderSolve,
+                  {
+                    width: fieldPillWidth,
+                    transform: [{ translateX: fieldSlideX }],
+                  },
+                ]}
+              />
+            ) : null}
             <Pressable
               accessibilityRole="tab"
               accessibilityState={{ selected: field === 'problem', disabled: busy }}
@@ -459,7 +517,7 @@ export function MathInputScreen({ navigation, route }: Props) {
               onPress={() => selectField('problem')}
               style={({ pressed }) => [
                 styles.tab,
-                field === 'problem' && styles.tabActive,
+                fieldPillWidth <= 0 && field === 'problem' && styles.tabActive,
                 pressed && styles.tabPressed,
               ]}
             >
@@ -478,7 +536,7 @@ export function MathInputScreen({ navigation, route }: Props) {
               onPress={() => selectField('solution')}
               style={({ pressed }) => [
                 styles.tab,
-                field === 'solution' && styles.tabActiveCheck,
+                fieldPillWidth <= 0 && field === 'solution' && styles.tabActiveCheck,
                 pressed && styles.tabPressed,
               ]}
             >
@@ -651,23 +709,50 @@ const styles = StyleSheet.create({
   pillPressed: { transform: [{ scale: 0.96 }] },
   workspace: { flex: 1, minHeight: 0, overflow: 'hidden', maxWidth: 560, width: '100%', alignSelf: 'center', paddingTop: 7 },
 
-  tabs: { flexShrink: 0, flexDirection: 'row', gap: 8, marginBottom: 7 },
+  tabs: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    gap: FIELD_TRACK_GAP,
+    padding: FIELD_TRACK_PADDING,
+    marginBottom: 7,
+    borderRadius: radii.pill,
+    borderWidth: FIELD_TRACK_BORDER,
+    borderColor: 'rgba(255, 255, 255, 0.92)',
+    backgroundColor: '#F3ECFF',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  tabSlider: {
+    position: 'absolute',
+    top: FIELD_TRACK_PADDING,
+    bottom: FIELD_TRACK_PADDING,
+    left: FIELD_TRACK_PADDING,
+    borderRadius: radii.pill,
+    borderWidth: 1.2,
+    zIndex: 1,
+  },
+  tabSliderSolve: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(124, 60, 255, 0.55)',
+  },
+  tabSliderCheck: {
+    backgroundColor: '#FFF6F1',
+    borderColor: 'rgba(235, 118, 82, 0.6)',
+  },
   tab: {
     flex: 1,
     minWidth: 0,
-    height: 40,
+    height: 36,
     paddingHorizontal: 10,
-    borderWidth: 1.2,
-    borderColor: 'rgba(124, 60, 255, 0.16)',
     borderRadius: radii.pill,
-    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
+    zIndex: 2,
   },
-  tabActive: { borderColor: 'rgba(124, 60, 255, 0.65)', backgroundColor: '#F4EEFF' },
-  tabActiveCheck: { borderColor: 'rgba(235, 118, 82, 0.65)', backgroundColor: '#FFF2EC' },
+  tabActive: { backgroundColor: '#FFFFFF' },
+  tabActiveCheck: { backgroundColor: '#FFF6F1' },
   tabPressed: { transform: [{ scale: 0.97 }] },
   step: {
     width: 22,

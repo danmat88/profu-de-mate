@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -83,7 +83,7 @@ import {
   shuffleQuestionChoices,
 } from '../utils/practiceEngine';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'PracticeSession'>;
+type Props = StackScreenProps<RootStackParamList, 'PracticeSession'>;
 
 const CHOICE_LETTERS = ['A', 'B', 'C', 'D'] as const;
 const QUICK_MATH_SYMBOLS = ['−', ',', '/', '√', 'π'] as const;
@@ -321,11 +321,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     return () => clearInterval(timer);
   }, [currentQuestion]);
 
-  // Block gestures and navigation completely while Profu AI is generating/opening a lesson.
-  useEffect(() => {
-    navigation.setOptions({ gestureEnabled: !aiBusy && (answers.length === 0 || isTargetedMistake) });
-  }, [aiBusy, answers.length, isTargetedMistake, navigation]);
-
+  // Block hardware Back and navigation removal while Profu AI is generating/opening a lesson.
   useEffect(() => {
     if (!aiBusy) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);

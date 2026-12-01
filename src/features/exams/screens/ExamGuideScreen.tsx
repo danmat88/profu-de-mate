@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InteractionManager, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -27,6 +27,7 @@ import {
 } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
+import { DeferredReveal } from '../../../shared/ui/DeferredReveal';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { ComicTabBar, type ComicTabOption } from '../../../shared/ui/ComicTabBar';
 import { IconButton } from '../../../shared/ui/IconButton';
@@ -52,7 +53,7 @@ import { clearExamDraft, useExamDraft } from '../services/examDraftStorage';
 import { countDraftAnsweredItems, formatExamCountdown, isDraftForSimulation } from '../utils/examDraft';
 import { getScopeItems } from '../utils/examEngine';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'ExamGuide'>;
+type Props = StackScreenProps<RootStackParamList, 'ExamGuide'>;
 type SubjectId = 's1' | 's2' | 's3';
 
 const HERO_GRADIENTS: Record<ExamGuide['accent'], readonly [string, string, string]> = {
@@ -537,6 +538,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
           </Pressable>
         </View>
 
+        <DeferredReveal visible={transitionSettled} gap={14}>
         <View style={styles.subjectSection}>
           <Text style={styles.sectionKicker}>EXPLOREAZĂ SUBIECTELE</Text>
           <ComicTabBar
@@ -717,6 +719,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
           </View>
         ) : null}
         </StepTransitionStage>
+        </DeferredReveal>
         </View>
       </ScrollView>
 

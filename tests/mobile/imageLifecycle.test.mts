@@ -158,11 +158,17 @@ test('crop gestures stay on the native UI thread with 8 sibling handles, 4 scrim
 });
 
 test('heavy photo routes settle transitions cleanly without freezing camera or scanner', () => {
-  assert.match(appSource, /animation: \(reducedMotion \? 'none' : 'fade_from_bottom'\)/);
-  assert.match(appSource, /name="Review"[^>]*options=\{\{[^}]*animation: reducedMotion \? 'none' : 'fade_from_bottom'/);
-  assert.match(appSource, /name="Capture"[^>]*animation: reducedMotion \? 'none' : 'fade_from_bottom'/);
-  assert.match(appSource, /name="Processing"[^>]*animation: reducedMotion \? 'none' : 'fade_from_bottom'/);
-  assert.match(appSource, /name="Lesson"[\s\S]*animation: reducedMotion \? 'none' : 'fade_from_bottom'[\s\S]*animationTypeForReplace: 'push'/);
+  assert.match(appSource, /createStackNavigator<RootStackParamList>\(\)/);
+  assert.match(appSource, /detachInactiveScreens=\{false\}/);
+  assert.match(appSource, /detachPreviousScreen: false/);
+  assert.match(appSource, /profuHorizontalInterpolator/);
+  assert.match(appSource, /profuVerticalInterpolator/);
+  assert.match(appSource, /PROFU_SPRING_OPEN/);
+  assert.match(appSource, /PROFU_SPRING_CLOSE/);
+  assert.match(appSource, /name="Capture"[^>]*options=\{captureScreenOptions\}/);
+  assert.match(appSource, /name="Review"[^>]*options=\{reviewScreenOptions\}/);
+  assert.match(appSource, /name="Lesson"[^>]*options=\{replacePushOptions\}/);
+  assert.match(appSource, /animationTypeForReplace: 'push'/);
   assert.doesNotMatch(cropSource, /accessibilityViewIsModal style=\{\[styles\.screen, \{\s*opacity:/);
   assert.match(cropSource, /<View accessibilityViewIsModal style=\{styles\.screen\}>/);
   assert.doesNotMatch(homeSource, /exitCurtain|portalBlade|portalSeam/);

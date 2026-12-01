@@ -1,7 +1,7 @@
 import { getApp } from '@react-native-firebase/app';
 import { getCrashlytics, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
 import { useIsFocused } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -28,6 +28,7 @@ import {
 import { Chip } from '../../../shared/ui/Chip';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
+import { DeferredReveal } from '../../../shared/ui/DeferredReveal';
 import { ComicSwitch } from '../../../shared/ui/ComicSwitch';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { Mascot } from '../../../shared/ui/Mascot';
@@ -48,7 +49,7 @@ import { getStudyTrackMeta } from '../../study/types';
 import { GoogleAccountButton } from '../components/GoogleAccountButton';
 import { DataDeletionCancelledError } from '../services/dataManagement';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
+type Props = StackScreenProps<RootStackParamList, 'Settings'>;
 
 function SettingsSectionTitle({ children, tone }: { children: string; tone: string }) {
   return (
@@ -328,10 +329,6 @@ export function SettingsScreen({ navigation }: Props) {
     : access.identity === 'google'
       ? `Ai ${access.remaining} din ${formatRoCount(access.limit, 'acțiune AI disponibilă', 'acțiuni AI disponibile')} astăzi. Contul Google păstrează Caietul și abonamentul pe toate telefoanele.`
       : `Ai ${access.remaining} din ${formatRoCount(access.limit, 'acțiune AI gratuită', 'acțiuni AI gratuite')} astăzi. Conectează-te cu Google pentru sincronizarea Caietului și pentru Pro sau Max.`;
-
-  useEffect(() => {
-    navigation.setOptions({ gestureEnabled: !accountBusy && !deleteComplete });
-  }, [accountBusy, deleteComplete, navigation]);
 
   useEffect(() => {
     if (!accountBusy && !deleteComplete) return undefined;
@@ -654,8 +651,7 @@ export function SettingsScreen({ navigation }: Props) {
             </PorcelainGroup>
           </View>
 
-          {transitionSettled ? (
-            <>
+          <DeferredReveal visible={transitionSettled} gap={13}>
               <View pointerEvents={accountBusy ? 'none' : 'auto'} style={styles.sectionBlock}>
                 <SettingsSectionTitle tone={colors.peach}>Datele tale</SettingsSectionTitle>
             <PorcelainGroup>
@@ -726,8 +722,7 @@ export function SettingsScreen({ navigation }: Props) {
           <View style={styles.versionRow}>
             <Text style={styles.version}>{getAppVersionLabel()}</Text>
           </View>
-            </>
-          ) : null}
+          </DeferredReveal>
         </View>
       </ScrollView>
 

@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Modal,
@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { SILKY_EASE_IN, SILKY_EASE_OUT } from '../motion/nativeMotion';
 import { colors } from '../theme';
 import { CachedInsetRelief, LIQUID_SHADOWS } from './CachedRelief';
 
@@ -38,10 +37,13 @@ type Props = {
 };
 
 /**
- * Unified bottom sheet modal shared across the entire app (Notebook removal,
- * Feedback, Settings confirmations, Lesson roadmap). Powered 100% by pure
- * native-driver Animated (zero Reanimated worklets), lazily mounts only on
- * first open, and stays mounted through its calm exit glide.
+ * Unified bottom sheet modal shared across the entire app (StudyTrack,
+ * StreakInfo, Notebook removal, Feedback, Settings confirmations, Lesson
+ * roadmap, Exam/Practice sheets).
+ *
+ * Waits for the Android Modal window `onShow` + 1 VSync frame before launching
+ * the same 120fps critically-damped `Animated.spring` (`tension: 215,
+ * friction: 25`) used by the StudioScreen tab rail.
  */
 export function ComicBottomSheet({
   visible,
@@ -58,83 +60,175 @@ export function ComicBottomSheet({
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [rendered, setRendered] = useState(visible);
+  const renderedRef = useRef(visible);
+  const modalShownRef = useRef(false);
   const progress = useRef(new Animated.Value(visible && reducedMotion ? 1 : 0)).current;
   const activeAnim = useRef<Animated.CompositeAnimation | null>(null);
+  const openStartedRef = useRef(false);
+  const openFrameRef = useRef<number | null>(null);
+  const openFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const afterCloseRef = useRef(onAfterClose);
   afterCloseRef.current = onAfterClose;
 
+  const clearTimers = useCallback(() => {
+    if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(openFrameRef.current);
+      openFrameRef.current = null;
+    }
+    if (openFallbackRef.current) {
+      clearTimeout(openFallbackRef.current);
+      openFallbackRef.current = null;
+    }
+    if (closeFallbackRef.current) {
+      clearTimeout(closeFallbackRef.current);
+      closeFallbackRef.current = null;
+    }
+  }, []);
+
+  const launchOpenSpring = useCallback(() => {
+    if (openStartedRef.current || !visibleRef.current) return;
+    openStartedRef.current = true;
+    clearTimers();
+    if (reducedMotion) {
+      progress.setValue(1);
+      return;
+    }
+    const startNow = () => {
+      if (!visibleRef.current) return;
+      activeAnim.current?.stop();
+      const anim = Animated.spring(progress, {
+        toValue: 1,
+        stiffness: 680,
+        damping: 48,
+        mass: 0.9,
+        overshootClamping: true,
+        restDisplacementThreshold: 0.002,
+        restSpeedThreshold: 0.02,
+        useNativeDriver: true,
+      });
+      activeAnim.current = anim;
+      anim.start();
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      openFrameRef.current = requestAnimationFrame(() => {
+        openFrameRef.current = null;
+        startNow();
+      });
+    } else {
+      startNow();
+    }
+  }, [clearTimers, progress, reducedMotion]);
+
+  const handleModalShow = useCallback(() => {
+    modalShownRef.current = true;
+    launchOpenSpring();
+  }, [launchOpenSpring]);
+
   useEffect(() => () => {
+    clearTimers();
     activeAnim.current?.stop();
     progress.stopAnimation();
-  }, [progress]);
+  }, [clearTimers, progress]);
 
+  // Track mounted/shown state via refs rather than effect deps so mounting
+  // the Modal via setRendered(true) never re-runs this effect and cancels
+  // the opening spring.
   useEffect(() => {
+    clearTimers();
     activeAnim.current?.stop();
     activeAnim.current = null;
 
     if (visible) {
-      setRendered(true);
+      openStartedRef.current = false;
+      if (!renderedRef.current) {
+        renderedRef.current = true;
+        setRendered(true);
+      }
       if (reducedMotion) {
         progress.setValue(1);
+        openStartedRef.current = true;
+        return undefined;
+      }
+      if (modalShownRef.current) {
+        // Re-opened while the Modal window is still live (mid-close): spring
+        // seamlessly from the current position without jumping back to 0.
+        launchOpenSpring();
         return undefined;
       }
       progress.setValue(0);
-      const frame = requestAnimationFrame(() => {
-        const anim = Animated.timing(progress, {
-          toValue: 1,
-          duration: 280,
-          easing: SILKY_EASE_OUT,
-          useNativeDriver: true,
-        });
-        activeAnim.current = anim;
-        anim.start();
-      });
-      return () => cancelAnimationFrame(frame);
+      openFallbackRef.current = setTimeout(() => {
+        openFallbackRef.current = null;
+        modalShownRef.current = true;
+        launchOpenSpring();
+      }, 48);
+      return undefined;
     }
 
-    if (!rendered) return undefined;
+    openStartedRef.current = false;
+    if (!renderedRef.current) return undefined;
 
     if (reducedMotion) {
       progress.setValue(0);
+      modalShownRef.current = false;
+      renderedRef.current = false;
       setRendered(false);
       afterCloseRef.current?.();
       return undefined;
     }
 
-    const anim = Animated.timing(progress, {
+    let finishedOnce = false;
+    const finishClose = () => {
+      if (finishedOnce) return;
+      finishedOnce = true;
+      clearTimers();
+      modalShownRef.current = false;
+      renderedRef.current = false;
+      setRendered(false);
+      afterCloseRef.current?.();
+    };
+
+    const anim = Animated.spring(progress, {
       toValue: 0,
-      duration: 210,
-      easing: SILKY_EASE_IN,
+      stiffness: 820,
+      damping: 54,
+      mass: 0.85,
+      overshootClamping: true,
+      restDisplacementThreshold: 0.006,
+      restSpeedThreshold: 0.04,
       useNativeDriver: true,
     });
     activeAnim.current = anim;
     anim.start(({ finished }) => {
-      if (!finished) return;
-      setRendered(false);
-      afterCloseRef.current?.();
+      if (finished) finishClose();
     });
+    closeFallbackRef.current = setTimeout(finishClose, 260);
     return undefined;
-  }, [progress, reducedMotion, rendered, visible]);
+  }, [clearTimers, launchOpenSpring, progress, reducedMotion, visible]);
 
   const scrimAnimated = useMemo(() => ({
     opacity: progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: [0, 1],
+      inputRange: [0, 0.72, 1],
+      outputRange: [0, 1, 1],
       extrapolate: 'clamp',
     }),
   }), [progress]);
 
   const sheetAnimated = useMemo(() => ({
-    opacity: progress.interpolate({
-      inputRange: [0, 0.35, 1],
-      outputRange: [0.4, 1, 1],
-      extrapolate: 'clamp',
-    }),
     transform: [
       {
         translateY: progress.interpolate({
           inputRange: [0, 1],
-          outputRange: [300, 0],
+          outputRange: [400, 0],
+          extrapolate: 'clamp',
+        }),
+      },
+      {
+        scale: progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.965, 1],
           extrapolate: 'clamp',
         }),
       },
@@ -150,6 +244,7 @@ export function ComicBottomSheet({
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
+      onShow={handleModalShow}
       onRequestClose={() => {
         if (dismissible) onClose();
       }}

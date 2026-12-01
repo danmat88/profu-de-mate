@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -31,12 +31,13 @@ import { IconButton } from '../../../shared/ui/IconButton';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import { StaggerCardSlot } from '../../../shared/ui/StaggerCardSlot';
 import { Text, TextInput } from '../../../shared/ui/Typography';
 import { formatRoCount } from '../../../shared/utils/romanianGrammar';
 import { FormulaCard } from '../components/FormulaCard';
 import { StudyTrackSheet } from '../components/StudyTrackSheet';
 import { FORMULAS_CATALOG } from '../data/formulasCatalog';
-import { setStudyTrack, toggleFavoriteFormula, useStudyProfile } from '../services/studyStorage';
+import { setStudyTrack, useStudyProfile } from '../services/studyStorage';
 import {
   FORMULA_CATEGORIES,
   getStudyTrackMeta,
@@ -44,10 +45,11 @@ import {
   type FormulaEntry,
   type StudyTrackId,
 } from '../types';
+import { toggleFormulaFavoriteWithToast } from '../utils/favoriteFormulaFeedback';
 import { prewarmStudyMath } from '../utils/prewarmStudyMath';
 import { filterFormulas } from '../utils/studyDocumentBuilder';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Formulas'>;
+type Props = StackScreenProps<RootStackParamList, 'Formulas'>;
 
 function FormulaSeparator() {
   return <View style={styles.separator} />;
@@ -75,6 +77,10 @@ export function FormulasScreen({ navigation, route }: Props) {
   const [trackOnly, setTrackOnly] = useState(
     profile.hasChosenTrack && !route.params?.showAllTracks && !route.params?.initialFavoritesOnly,
   );
+  const [filterMotion, setFilterMotion] = useState<{
+    direction: -1 | 0 | 1;
+    generation: number;
+  }>({ direction: 0, generation: 0 });
   const [trackSheetOpen, setTrackSheetOpen] = useState(false);
   const [trackSheetEverOpened, setTrackSheetEverOpened] = useState(false);
   const [listExpanded, setListExpanded] = useState(reducedMotion);
@@ -156,11 +162,33 @@ export function FormulasScreen({ navigation, route }: Props) {
     setTrackSheetOpen(true);
   };
 
+  const triggerFilterCascade = useCallback((direction: -1 | 0 | 1) => {
+    setFilterMotion((current) => ({
+      direction,
+      generation: current.generation + 1,
+    }));
+  }, []);
+
+  const chooseCategory = useCallback((next: FormulaCategoryId | 'all') => {
+    if (Keyboard.isVisible()) Keyboard.dismiss();
+    Haptics.selection();
+    const resolvedNext: FormulaCategoryId | 'all' = next !== 'all' && selectedCategory === next ? 'all' : next;
+    if (resolvedNext === selectedCategory) return;
+    const categoryIndex = (id: FormulaCategoryId | 'all') => (
+      id === 'all' ? 0 : availableCategories.findIndex((cat) => cat.id === id) + 1
+    );
+    const nextDirection: -1 | 1 = categoryIndex(resolvedNext) > categoryIndex(selectedCategory) ? 1 : -1;
+    setSelectedCategory(resolvedNext);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    triggerFilterCascade(nextDirection);
+  }, [availableCategories, selectedCategory, triggerFilterCascade]);
+
   const handleSelectTrack = (next: StudyTrackId) => {
-    Keyboard.dismiss();
+    if (Keyboard.isVisible()) Keyboard.dismiss();
     setStudyTrack(next);
     setTrackOnly(true);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    triggerFilterCascade(0);
   };
 
   const openFormula = useCallback((formula: FormulaEntry) => {
@@ -177,32 +205,18 @@ export function FormulasScreen({ navigation, route }: Props) {
   const { toast, showToast } = useActionToast();
 
   const handleToggleFavorite = useCallback((formulaId: string) => {
-    if (keyboardVisible) Keyboard.dismiss();
-    const added = toggleFavoriteFormula(formulaId);
-    if (added) {
-      showToast({
-        message: 'Salvată în Caiet → Formule',
-        tone: 'gold',
-      });
-    } else {
-      showToast({
-        message: 'Scoasă din favorite',
-        tone: 'neutral',
-        actionLabel: 'Anulează',
-        onAction: () => {
-          toggleFavoriteFormula(formulaId);
-        },
-      });
-    }
-  }, [keyboardVisible, showToast]);
+    if (Keyboard.isVisible()) Keyboard.dismiss();
+    toggleFormulaFavoriteWithToast(formulaId, showToast);
+  }, [showToast]);
 
   const resetFilters = () => {
-    if (keyboardVisible) Keyboard.dismiss();
+    if (Keyboard.isVisible()) Keyboard.dismiss();
     Haptics.selection();
     setQueryText('');
     setSelectedCategory('all');
     setFavoritesOnly(false);
     setTrackOnly(false);
+    triggerFilterCascade(-1);
   };
 
   // Quietly pre-flatten the first visible formula sheets while idle so tapping
@@ -229,14 +243,23 @@ export function FormulasScreen({ navigation, route }: Props) {
     return () => task.cancel();
   }, [filteredFormulas, transitionSettled]);
 
-  const renderItem = useCallback<ListRenderItem<FormulaEntry>>(({ item }) => (
-    <FormulaCard
-      formula={item}
-      isFavorite={favoriteSet.has(item.id)}
-      onOpen={openFormula}
-      onToggleFavorite={handleToggleFavorite}
-    />
-  ), [favoriteSet, handleToggleFavorite, openFormula]);
+  const renderItem = useCallback<ListRenderItem<FormulaEntry>>(({ item, index }) => (
+    <StaggerCardSlot
+      index={index}
+      generation={filterMotion.generation}
+      direction={filterMotion.direction}
+      motionActive={transitionSettled}
+      reducedMotion={reducedMotion}
+      maxAnimatedIndex={5}
+    >
+      <FormulaCard
+        formula={item}
+        isFavorite={favoriteSet.has(item.id)}
+        onOpen={openFormula}
+        onToggleFavorite={handleToggleFavorite}
+      />
+    </StaggerCardSlot>
+  ), [favoriteSet, filterMotion.direction, filterMotion.generation, handleToggleFavorite, openFormula, reducedMotion, transitionSettled]);
 
   const keyExtractor = useCallback((item: FormulaEntry) => item.id, []);
   const mountSearchInput = transitionSettled || searchActivated;
@@ -414,7 +437,7 @@ export function FormulasScreen({ navigation, route }: Props) {
                 accessibilityRole="button"
                 accessibilityState={{ selected: trackOnly && profile.hasChosenTrack }}
                 onPress={() => {
-                  Keyboard.dismiss();
+                  if (Keyboard.isVisible()) Keyboard.dismiss();
                   Haptics.selection();
                   if (!profile.hasChosenTrack) {
                     openTrackPicker();
@@ -422,6 +445,7 @@ export function FormulasScreen({ navigation, route }: Props) {
                   }
                   setTrackOnly((value) => !value);
                   listRef.current?.scrollToOffset({ offset: 0, animated: false });
+                  triggerFilterCascade(0);
                 }}
                 style={({ pressed }) => [styles.scopeChip, pressed && styles.pressed]}
               >
@@ -449,10 +473,11 @@ export function FormulasScreen({ navigation, route }: Props) {
                 accessibilityRole="button"
                 accessibilityState={{ selected: favoritesOnly }}
                 onPress={() => {
-                  Keyboard.dismiss();
+                  if (Keyboard.isVisible()) Keyboard.dismiss();
                   Haptics.selection();
                   setFavoritesOnly((value) => !value);
                   listRef.current?.scrollToOffset({ offset: 0, animated: false });
+                  triggerFilterCascade(0);
                 }}
                 style={({ pressed }) => [styles.scopeChip, pressed && styles.pressed]}
               >
@@ -489,12 +514,7 @@ export function FormulasScreen({ navigation, route }: Props) {
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ selected: selectedCategory === 'all' }}
-              onPress={() => {
-                Keyboard.dismiss();
-                Haptics.selection();
-                setSelectedCategory('all');
-                listRef.current?.scrollToOffset({ offset: 0, animated: false });
-              }}
+              onPress={() => chooseCategory('all')}
               style={({ pressed }) => [styles.catPill, pressed && styles.pressed]}
             >
               <CachedSurface
@@ -519,12 +539,7 @@ export function FormulasScreen({ navigation, route }: Props) {
                   key={category.id}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    Haptics.selection();
-                    setSelectedCategory(active ? 'all' : category.id);
-                    listRef.current?.scrollToOffset({ offset: 0, animated: false });
-                  }}
+                  onPress={() => chooseCategory(category.id)}
                   style={({ pressed }) => [styles.catPill, pressed && styles.pressed]}
                 >
                   <CachedSurface

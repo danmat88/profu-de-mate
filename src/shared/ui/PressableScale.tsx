@@ -97,7 +97,7 @@ export function PressableScale({
       pressed.stopAnimation();
       Animated.timing(pressed, {
         toValue: 1,
-        duration: 85,
+        duration: 55,
         useNativeDriver: true,
       }).start();
     }
@@ -110,8 +110,8 @@ export function PressableScale({
       pressed.stopAnimation();
       Animated.spring(pressed, {
         toValue: 0,
-        tension: 310,
-        friction: 22,
+        tension: 380,
+        friction: 24,
         useNativeDriver: true,
       }).start();
     }

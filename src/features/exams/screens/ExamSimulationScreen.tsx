@@ -1,4 +1,4 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -67,7 +67,7 @@ import {
   getScopeItems,
 } from '../utils/examEngine';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'ExamSimulation'>;
+type Props = StackScreenProps<RootStackParamList, 'ExamSimulation'>;
 
 const CHOICE_LETTERS = ['A', 'B', 'C', 'D'] as const;
 const QUICK_MATH_SYMBOLS = ['−', ',', '/', '√', 'π'] as const;
@@ -482,11 +482,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     || currentIndex > 0
     || secondsLeft < totalSeconds - 3;
 
-  // Block navigation gestures and hardware Back while AI grades or active exam progress/timer exists.
-  useEffect(() => {
-    navigation.setOptions({ gestureEnabled: !gradingBusy && !hasSessionProgress });
-  }, [gradingBusy, hasSessionProgress, navigation]);
-
+  // Block hardware Back and navigation removal while AI grades.
   useEffect(() => {
     if (!gradingBusy) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);

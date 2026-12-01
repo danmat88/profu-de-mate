@@ -1,4 +1,4 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -33,7 +33,7 @@ import {
   getScopeTitle,
 } from '../utils/examEngine';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'ExamResult'>;
+type Props = StackScreenProps<RootStackParamList, 'ExamResult'>;
 
 function formatElapsed(seconds: number): string {
   const mins = Math.floor(seconds / 60);

@@ -1,4 +1,4 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -29,7 +29,7 @@ import { getActiveStreakDays, usePracticeState } from '../services/practiceStora
 import type { PracticeQuestion } from '../types';
 import { getPracticeQuestionById } from '../utils/practiceEngine';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'PracticeSummary'>;
+type Props = StackScreenProps<RootStackParamList, 'PracticeSummary'>;
 
 function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);

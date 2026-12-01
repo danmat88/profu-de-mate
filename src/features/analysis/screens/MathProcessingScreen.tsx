@@ -1,5 +1,5 @@
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -47,7 +47,7 @@ import { analyzeOrResumeWrittenMath } from '../services/mathAnalysis';
 import { clearPendingAnalysis, savePendingWrittenMath } from '../services/pendingAnalysis';
 import { friendlyWrittenMathError } from '../utils/writtenMathErrors';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'MathProcessing'>;
+type Props = StackScreenProps<RootStackParamList, 'MathProcessing'>;
 type State = { kind: 'working' } | { kind: 'error'; message: string; canEdit?: boolean }
   | { kind: 'commercial'; message: string; access: CommercialAccess | null }
   | { kind: 'rejected'; result: MathAnalysis };

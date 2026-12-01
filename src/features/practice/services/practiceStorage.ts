@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import { useSyncExternalStore } from 'react';
+import { useFocusedStore } from '../../../shared/hooks/useFocusedStore';
 import type { PracticeSessionRecord } from '../types';
 import {
   computeNextStreak,
@@ -159,8 +159,8 @@ export function subscribePracticeState(listener: () => void): () => void {
   };
 }
 
-export function usePracticeState(): PracticeState {
-  return useSyncExternalStore(subscribePracticeState, getPracticeState, getPracticeState);
+export function usePracticeState(enabled = true): PracticeState {
+  return useFocusedStore(subscribePracticeState, getPracticeState, enabled);
 }
 
 export function getActiveStreakDays(state: PracticeState, todayKey = getLocalDateKey()): number {

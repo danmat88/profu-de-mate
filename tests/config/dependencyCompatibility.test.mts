@@ -4,19 +4,18 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 
-test('patched decoder keeps the CommonJS query-string contract and Romanian round-trips', () => {
-  const query = require('query-string');
-  assert.equal(query.parse('titlu=Ecua%C8%9Bii%20%C8%99i%20frac%C8%9Bii').titlu, 'Ecuații și fracții');
-  assert.equal(query.parse('titlu=%E0%A4%A').titlu, '%E0%A4%A');
-  const data = { title: 'Profu’ de mate', x: 'a+b' };
-  assert.deepEqual({ ...query.parse(query.stringify(data)) }, data);
+test('patched decoder keeps the CommonJS contract and Romanian round-trips', () => {
+  const decode = require('decode-uri-component') as (value: string) => string;
+  assert.equal(decode('Ecua%C8%9Bii%20%C8%99i%20frac%C8%9Bii'), 'Ecuații și fracții');
+  assert.equal(decode('%E0%A4%A'), '%E0%A4%A');
+  assert.equal(decode(encodeURIComponent('Profu’ de mate')), 'Profu’ de mate');
 });
 
-test('actual query parser finishes malformed percent input without recursive decoding blow-up', () => {
-  const parse = require('query-string').parse;
+test('patched decoder finishes malformed percent input without recursive decoding blow-up', () => {
+  const decode = require('decode-uri-component') as (value: string) => string;
   const value = '%FF%00'.repeat(10_000);
-  const result = runInNewContext('parse("x=" + value)', { parse, value }, { timeout: 2000 });
-  assert.equal(typeof result.x, 'string');
+  const result = runInNewContext('decode(value)', { decode, value }, { timeout: 2000 });
+  assert.equal(typeof result, 'string');
 });
 
 test('UUID security update retains the v4 API used by xcode and gaxios', () => {

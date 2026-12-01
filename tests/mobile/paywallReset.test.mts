@@ -27,8 +27,34 @@ function render(contextAccess: CommercialAccess | null, loading: boolean, source
   const jsx = (type: any, props: Record<string, any>): Node => typeof type === 'function' ? type(props) : ({ type, props });
   const load = serviceLoader({
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
-    react: { memo: (fn: unknown) => fn, useState: (initial: any) => [typeof initial === 'function' ? initial() : initial, noop], useEffect: noop, useMemo: (fn: () => unknown) => fn() },
-    'react-native': { StyleSheet: { create: (s: unknown) => s }, View: 'View', Image: 'Image', ScrollView: 'ScrollView', Pressable: 'Pressable' },
+    react: {
+      memo: (fn: unknown) => fn,
+      useState: (initial: any) => [typeof initial === 'function' ? initial() : initial, noop],
+      useRef: (initial: any) => ({ current: initial }),
+      useEffect: noop,
+      useLayoutEffect: noop,
+      useMemo: (fn: () => unknown) => fn(),
+    },
+    'react-native': {
+      StyleSheet: { create: (s: unknown) => s },
+      View: 'View',
+      Image: 'Image',
+      ScrollView: 'ScrollView',
+      Pressable: 'Pressable',
+      Animated: {
+        View: 'AnimatedView',
+        Value: class {
+          value: number;
+          constructor(initial: number) { this.value = initial; }
+          setValue(next: number) { this.value = next; }
+          stopAnimation() {}
+          interpolate() { return this; }
+        },
+        spring: () => ({ start: noop, stop: noop }),
+        timing: () => ({ start: noop, stop: noop }),
+        parallel: () => ({ start: noop, stop: noop }),
+      },
+    },
     'react-native-reanimated': {
       default: { View: 'View' },
       useAnimatedStyle: (fn: () => unknown) => fn(),

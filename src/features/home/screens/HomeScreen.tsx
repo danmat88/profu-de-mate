@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { StackNavigationProp } from '@react-navigation/stack';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { HomeSurface, type HomePausedExamBanner } from '../components/HomeSurface';
@@ -25,7 +25,7 @@ import { hasSeenHomeGuide, markHomeGuideSeen } from '../../../shared/storage/loc
 import type { FlowMode, RootStackParamList } from '../../../shared/types';
 import { allowancePresentation } from '../../access/utils/commercialPresentation';
 
-type Navigation = NativeStackNavigationProp<RootStackParamList>;
+type Navigation = StackNavigationProp<RootStackParamList>;
 
 type NotebookPreview = {
   latestTitle: string | null;

@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from '../../../shared/services/haptics';
 import * as ImagePicker from 'expo-image-picker';
@@ -41,7 +41,7 @@ import { deleteTransientCapturedSource } from '../services/temporaryImages';
 import { colors, fonts, radii } from '../../../shared/theme';
 import type { CaptureSource, FlowMode, RootStackParamList } from '../../../shared/types';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Capture'>;
+type Props = StackScreenProps<RootStackParamList, 'Capture'>;
 
 const SHUTTER_AURA_OPACITY = cosinePulseRange(0.24, 0.54);
 const SHUTTER_AURA_SCALE = cosinePulseRange(0.98, 1.13);

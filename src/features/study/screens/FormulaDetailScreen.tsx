@@ -1,4 +1,4 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { InteractionManager, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -22,6 +22,7 @@ import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
+import { DeferredReveal } from '../../../shared/ui/DeferredReveal';
 import { FavoriteStarButton } from '../../../shared/ui/FavoriteStarButton';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { IconButton } from '../../../shared/ui/IconButton';
@@ -37,12 +38,13 @@ import { StudyInlineText } from '../components/StudyInlineText';
 import { StudyBlocksView } from '../components/StudyRichContent';
 import { FORMULAS_CATALOG } from '../data/formulasCatalog';
 import { getRenderedStudyMath } from '../data/renderedMath.generated';
-import { recordFormulaViewed, toggleFavoriteFormula, useStudyProfile } from '../services/studyStorage';
+import { recordFormulaViewed, useStudyProfile } from '../services/studyStorage';
 import { getFormulaCategoryMeta } from '../types';
+import { toggleFormulaFavoriteWithToast } from '../utils/favoriteFormulaFeedback';
 import { prewarmStudyMath } from '../utils/prewarmStudyMath';
 import { getFormulaById } from '../utils/studyDocumentBuilder';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'FormulaDetail'>;
+type Props = StackScreenProps<RootStackParamList, 'FormulaDetail'>;
 
 /**
  * Pure native textbook formula sheet. Paints completely on Frame 0 using
@@ -146,22 +148,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
   const { toast, showToast } = useActionToast();
 
   const handleToggleFavorite = useCallback(() => {
-    const added = toggleFavoriteFormula(formula.id);
-    if (added) {
-      showToast({
-        message: 'Salvată în Caiet → Formule',
-        tone: 'gold',
-      });
-    } else {
-      showToast({
-        message: 'Scoasă din favorite',
-        tone: 'neutral',
-        actionLabel: 'Anulează',
-        onAction: () => {
-          toggleFavoriteFormula(formula.id);
-        },
-      });
-    }
+    toggleFormulaFavoriteWithToast(formula.id, showToast);
   }, [formula.id, showToast]);
 
   const cycleScale = useCallback(() => {
@@ -442,6 +429,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
             />
           </View>
 
+          <DeferredReveal visible={transitionSettled} gap={17}>
           <View style={styles.pitfallBox}>
             <LinearGradient
               pointerEvents="none"
@@ -500,6 +488,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
               <MiniGlyph name="next" size={15} color={colors.violetDeep} />
             </View>
           </Pressable>
+          </DeferredReveal>
           </View>
         </StepTransitionStage>
       </ScrollView>

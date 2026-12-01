@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -36,7 +36,7 @@ import { PRACTICE_BANK } from '../data/practiceBank';
 import { getActiveStreakDays, isStreakCompletedToday, usePracticeState } from '../services/practiceStorage';
 import { computeCategoryStats } from '../utils/practiceEngine';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'PracticeHub'>;
+type Props = StackScreenProps<RootStackParamList, 'PracticeHub'>;
 
 export function PracticeHubScreen({ navigation }: Props) {
   const frame = useSafeAreaFrame();

@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { StackNavigationProp } from '@react-navigation/stack';
 import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Animated, AppState, BackHandler, Keyboard, StyleSheet, View } from 'react-native';
@@ -116,18 +116,21 @@ const MemoNotebookPane = memo(function MemoNotebookPane({ active, bottomClearanc
  * can never bleed underneath the navigator.
  */
 export function StudioScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const frame = useSafeAreaFrame();
   const insets = useSafeAreaInsets();
   const stageWidth = Math.max(1, Math.round(frame.width));
   const dockClearance = 78 + Math.max(insets.bottom, 10);
   const reducedMotion = useReducedMotion();
   const motionReady = useContext(HomeMotionReadyContext);
-  const { keyboardVisible } = useKeyboardHeight();
   const { authSessionKey, access, refresh: refreshAccess } = useCommercial();
-  const profile = useStudyProfile();
-  const practiceState = usePracticeState();
-  const examDraft = useExamDraft();
+  const [screenFocused, setScreenFocused] = useState(true);
+  const screenFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const screenFocusedRef = useRef(true);
+  const { keyboardVisible } = useKeyboardHeight(screenFocused);
+  const profile = useStudyProfile(screenFocused);
+  const practiceState = usePracticeState(screenFocused);
+  const examDraft = useExamDraft(screenFocused);
 
   const [activeTab, setActiveTab] = useState<StudioTabId>('solve');
   const [settledTab, setSettledTab] = useState<StudioTabId>('solve');
@@ -138,9 +141,6 @@ export function StudioScreen() {
   const [savedLessonsCount, setSavedLessonsCount] = useState<number>(
     () => getCachedFavoriteLessons()?.length ?? 0,
   );
-  const [screenFocused, setScreenFocused] = useState(true);
-  const screenFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const screenFocusedRef = useRef(true);
   const [statusBarReady, setStatusBarReady] = useState(reducedMotion);
   const [homeTrackSheetOpen, setHomeTrackSheetOpen] = useState(false);
   const [homeTrackSheetEverOpened, setHomeTrackSheetEverOpened] = useState(false);
@@ -246,7 +246,7 @@ export function StudioScreen() {
       setScreenFocused(true);
       const nextSavedCount = getCachedFavoriteLessons()?.length ?? 0;
       setSavedLessonsCount((prev) => (prev === nextSavedCount ? prev : nextSavedCount));
-    }, 320);
+    }, 230);
 
     const confirmed = hasConfirmedAgeEligibility();
     setAgeConsentConfirmed((prev) => (prev === confirmed ? prev : confirmed));
@@ -269,7 +269,7 @@ export function StudioScreen() {
       screenFocusTimerRef.current = setTimeout(() => {
         screenFocusTimerRef.current = null;
         if (!screenFocusedRef.current) setScreenFocused(false);
-      }, 380);
+      }, 260);
     };
   }, [railPosition]));
 
@@ -327,13 +327,14 @@ export function StudioScreen() {
   }, []);
 
   useEffect(() => {
-    if (!screenFocused || activeTab === 'solve') return undefined;
+    if (activeTab === 'solve') return undefined;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!screenFocusedRef.current || activeTabRef.current === 'solve') return false;
       selectTab('solve');
       return true;
     });
     return () => subscription.remove();
-  }, [activeTab, screenFocused, selectTab]);
+  }, [activeTab, selectTab]);
 
   const openStudyTab = useCallback(() => selectTab('study'), [selectTab]);
   const openNotebookTab = useCallback(() => selectTab('notebook'), [selectTab]);

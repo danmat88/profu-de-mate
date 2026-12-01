@@ -19,9 +19,7 @@ type Listener = () => void;
 
 let activeTransition = false;
 let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingEmitFrame1: number | null = null;
-let pendingEmitFrame2: number | null = null;
-let pendingEmitTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingEmitFrame: number | null = null;
 const listeners = new Set<Listener>();
 
 function emitTransitionState() {
@@ -29,17 +27,9 @@ function emitTransitionState() {
 }
 
 function cancelPendingEmit() {
-  if (pendingEmitFrame1 !== null && typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(pendingEmitFrame1);
-    pendingEmitFrame1 = null;
-  }
-  if (pendingEmitFrame2 !== null && typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(pendingEmitFrame2);
-    pendingEmitFrame2 = null;
-  }
-  if (pendingEmitTimer) {
-    clearTimeout(pendingEmitTimer);
-    pendingEmitTimer = null;
+  if (pendingEmitFrame !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(pendingEmitFrame);
+    pendingEmitFrame = null;
   }
 }
 
@@ -50,19 +40,13 @@ function scheduleSettledRelease() {
     emitTransitionState();
     return;
   }
-  // Align release with useTransitionSettled (2 VSync frames + 60ms) so incoming
-  // screens wake in ONE coalesced React commit after the native animation lands.
-  pendingEmitFrame1 = requestAnimationFrame(() => {
-    pendingEmitFrame1 = null;
-    pendingEmitFrame2 = requestAnimationFrame(() => {
-      pendingEmitFrame2 = null;
-      pendingEmitTimer = setTimeout(() => {
-        pendingEmitTimer = null;
-        if (!activeTransition) return;
-        activeTransition = false;
-        emitTransitionState();
-      }, 60);
-    });
+  // Align release with useTransitionSettled (1 VSync frame after spring settle)
+  // so incoming screens wake crisply in one coalesced React commit.
+  pendingEmitFrame = requestAnimationFrame(() => {
+    pendingEmitFrame = null;
+    if (!activeTransition) return;
+    activeTransition = false;
+    emitTransitionState();
   });
 }
 

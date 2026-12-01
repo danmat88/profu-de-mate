@@ -1,4 +1,4 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Linking } from 'react-native';
 import { useCommercial } from '../context/CommercialContext';
@@ -24,7 +24,7 @@ import { assertSessionActive, captureSession } from '../../../shared/services/se
 import { isCommercialAccessExpired } from '../services/commercialRefreshPolicy';
 import { friendlyGoogleConnectError, isGoogleSignInCancelledError } from '../services/googleAuthErrors';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Paywall'>;
+type Props = StackScreenProps<RootStackParamList, 'Paywall'>;
 
 function friendlyPurchaseError(error: unknown): string {
   const mapped = purchaseErrorCopy(error);
@@ -97,10 +97,6 @@ export function PaywallScreen({ navigation, route }: Props) {
       onTransitionEnd?.();
     };
   }, [navigation]);
-
-  useEffect(() => {
-    navigation.setOptions?.({ gestureEnabled: !activeBusy });
-  }, [activeBusy, navigation]);
 
   useEffect(() => {
     if (!activeBusy) return undefined;

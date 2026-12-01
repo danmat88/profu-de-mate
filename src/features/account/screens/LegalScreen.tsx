@@ -1,10 +1,12 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { legalDocument } from '../../../shared/config/legal';
+import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
+import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../shared/types';
 import { AppIcon } from '../../../shared/ui/AppIcon';
@@ -17,13 +19,14 @@ import {
 import { Chip } from '../../../shared/ui/Chip';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicTabBar, type ComicTabOption } from '../../../shared/ui/ComicTabBar';
+import { DeferredReveal } from '../../../shared/ui/DeferredReveal';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { TabPanel } from '../../../shared/ui/TabPanel';
 import { Text } from '../../../shared/ui/Typography';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Legal'>;
+type Props = StackScreenProps<RootStackParamList, 'Legal'>;
 type DocumentTab = 'overview' | 'privacy' | 'terms';
 
 const TAB_ORDER: Record<DocumentTab, number> = { overview: 0, privacy: 1, terms: 2 };
@@ -73,6 +76,8 @@ export function LegalScreen({ navigation }: Props) {
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
+  const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const [tabState, setTabState] = useState<{ tab: DocumentTab; direction: -1 | 0 | 1 }>({
     tab: 'overview',
     direction: 0,
@@ -203,6 +208,7 @@ export function LegalScreen({ navigation }: Props) {
                 </View>
               </View>
 
+              <DeferredReveal visible={transitionSettled} gap={12}>
               <Section number="01" title="Ce se întâmplă cu poza">
                 <Bullet>O comprimi și o încadrezi direct pe telefon.</Bullet>
                 <Bullet>Este trimisă securizat prin serviciul aplicației către OpenAI API (fără numele, e-mailul sau contul tău), pentru o singură analiză sau pentru corectarea pe barem a unei rezolvări de simulare.</Bullet>
@@ -223,6 +229,7 @@ export function LegalScreen({ navigation }: Props) {
                 <MiniGlyph name="check" size={16} color={colors.violetDeep} />
                 <Text style={styles.updatedText}>Actualizat la {legalDocument.updatedAt}</Text>
               </View>
+              </DeferredReveal>
             </>
           ) : null}
 

@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { StackNavigationProp } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -40,7 +40,7 @@ import {
 } from '../../study/types';
 import { friendlyAiPracticeError, generateAiPracticeExercise } from '../services/aiPractice';
 
-type Navigation = NativeStackNavigationProp<RootStackParamList>;
+type Navigation = StackNavigationProp<RootStackParamList>;
 
 type Props = {
   visible: boolean;

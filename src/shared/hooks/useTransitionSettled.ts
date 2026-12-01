@@ -36,9 +36,7 @@ export function useTransitionSettled(
     }
     let done = false;
     let fallback: ReturnType<typeof setTimeout> | null = null;
-    let settleFrame1: number | null = null;
-    let settleFrame2: number | null = null;
-    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    let settleFrame: number | null = null;
     const clearFallback = () => {
       if (fallback) {
         clearTimeout(fallback);
@@ -46,17 +44,9 @@ export function useTransitionSettled(
       }
     };
     const clearSettleWork = () => {
-      if (settleFrame1 !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(settleFrame1);
-        settleFrame1 = null;
-      }
-      if (settleFrame2 !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(settleFrame2);
-        settleFrame2 = null;
-      }
-      if (settleTimer) {
-        clearTimeout(settleTimer);
-        settleTimer = null;
+      if (settleFrame !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(settleFrame);
+        settleFrame = null;
       }
     };
     const commitSettled = () => {
@@ -71,12 +61,9 @@ export function useTransitionSettled(
       clearFallback();
       clearSettleWork();
       if (typeof requestAnimationFrame === 'function') {
-        settleFrame1 = requestAnimationFrame(() => {
-          settleFrame1 = null;
-          settleFrame2 = requestAnimationFrame(() => {
-            settleFrame2 = null;
-            settleTimer = setTimeout(commitSettled, 60);
-          });
+        settleFrame = requestAnimationFrame(() => {
+          settleFrame = null;
+          commitSettled();
         });
       } else {
         commitSettled();
@@ -141,21 +128,16 @@ export function useScreenMotionActive(
   useEffect(() => {
     if (!navigation?.addListener) return undefined;
     let focusTimer: ReturnType<typeof setTimeout> | null = null;
-    let raf1: number | null = null;
-    let raf2: number | null = null;
+    let raf: number | null = null;
 
     const clearPending = () => {
       if (focusTimer) {
         clearTimeout(focusTimer);
         focusTimer = null;
       }
-      if (raf1 !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(raf1);
-        raf1 = null;
-      }
-      if (raf2 !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(raf2);
-        raf2 = null;
+      if (raf !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(raf);
+        raf = null;
       }
     };
 
@@ -175,7 +157,7 @@ export function useScreenMotionActive(
       wantFocusedRef.current = true;
       // Wait for the closing transition above us to finish before waking idle loops
       // so returning to Home / parent screens triggers ZERO mid-transition renders.
-      scheduleFocusWake(340);
+      scheduleFocusWake(240);
     });
 
     const unsubBlur = navigation.addListener('blur', () => {
@@ -185,12 +167,12 @@ export function useScreenMotionActive(
         setFocused(false);
         return;
       }
-      // Defer pausing until the incoming screen finishes covering us (350ms),
+      // Defer pausing until the incoming screen finishes covering us (270ms),
       // avoiding a synchronous Frame-0 re-render of heavy outgoing trees like Home.
       focusTimer = setTimeout(() => {
         focusTimer = null;
         if (!wantFocusedRef.current) setFocused(false);
-      }, 380);
+      }, 270);
     });
 
     const unsubBeforeRemove = navigation.addListener('beforeRemove', () => {
@@ -203,7 +185,7 @@ export function useScreenMotionActive(
       focusTimer = setTimeout(() => {
         focusTimer = null;
         if (!wantFocusedRef.current) setFocused(false);
-      }, 300);
+      }, 230);
     });
 
     const unsubEnd = navigation.addListener('transitionEnd', (event) => {
@@ -213,15 +195,9 @@ export function useScreenMotionActive(
         setFocused(true);
         return;
       }
-      raf1 = requestAnimationFrame(() => {
-        raf1 = null;
-        raf2 = requestAnimationFrame(() => {
-          raf2 = null;
-          focusTimer = setTimeout(() => {
-            focusTimer = null;
-            if (wantFocusedRef.current) setFocused(true);
-          }, 60);
-        });
+      raf = requestAnimationFrame(() => {
+        raf = null;
+        if (wantFocusedRef.current) setFocused(true);
       });
     });
 

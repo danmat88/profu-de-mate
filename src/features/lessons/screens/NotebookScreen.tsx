@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackNavigationProp, StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -49,8 +49,9 @@ import { removeWrongQuestion, usePracticeState } from '../../practice/services/p
 import type { PracticeQuestion } from '../../practice/types';
 import { getPracticeQuestionById } from '../../practice/utils/practiceEngine';
 import { FormulaCard } from '../../study/components/FormulaCard';
-import { toggleFavoriteFormula, useStudyProfile } from '../../study/services/studyStorage';
+import { useStudyProfile } from '../../study/services/studyStorage';
 import { type FormulaEntry } from '../../study/types';
+import { toggleFormulaFavoriteWithToast } from '../../study/utils/favoriteFormulaFeedback';
 import { getFormulaById } from '../../study/utils/studyDocumentBuilder';
 import { RemoveFromNotebookModal } from '../components/RemoveFromNotebookModal';
 import { getCachedFavoriteLessons, setLessonFavorite, subscribeToFavoriteLessons } from '../services/lessons';
@@ -64,7 +65,7 @@ import {
   type NotebookFilter,
 } from '../utils/notebookPresentation';
 
-type Props = Partial<NativeStackScreenProps<RootStackParamList, 'Notebook'>> & {
+type Props = Partial<StackScreenProps<RootStackParamList, 'Notebook'>> & {
   embedded?: boolean;
   active?: boolean;
   bottomClearance?: number;
@@ -657,27 +658,38 @@ const FilterEmpty = memo(function FilterEmpty({ filter, query, topic, onReset, o
   );
 });
 
+const SECTION_ORDER: Record<NotebookSection, 0 | 1 | 2> = {
+  lessons: 0,
+  formulas: 1,
+  mistakes: 2,
+};
+
 export function NotebookScreen({
   navigation: propNavigation,
   embedded = false,
   active = true,
   bottomClearance = 0,
 }: Props = {}) {
-  const hookNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const hookNavigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const navigation = propNavigation ?? hookNavigation;
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth, isNarrow } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
-  const { keyboardInset, keyboardVisible } = useKeyboardHeight();
+  const { keyboardInset, keyboardVisible } = useKeyboardHeight(active);
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const screenMotionActive = useScreenMotionActive(navigation, reducedMotion);
   const motionActive = screenMotionActive && active;
   const { authSessionKey } = useCommercial();
-  const studyProfile = useStudyProfile();
-  const practiceState = usePracticeState();
+  const studyProfile = useStudyProfile(active);
+  const practiceState = usePracticeState(active);
   const [syncedSessionKey, setSyncedSessionKey] = useState(authSessionKey);
-  const [section, setSection] = useState<NotebookSection>('lessons');
+  const [sectionState, setSectionState] = useState<{
+    section: NotebookSection;
+    direction: -1 | 0 | 1;
+    generation: number;
+  }>({ section: 'lessons', direction: 0, generation: 0 });
+  const { section, direction: sectionDirection, generation: sectionGeneration } = sectionState;
   const [tabState, setTabState] = useState<{
     filter: NotebookFilter;
     direction: -1 | 0 | 1;
@@ -825,7 +837,7 @@ export function NotebookScreen({
   ], [counts.all, counts.check, counts.solve]);
 
   const chooseFilter = useCallback((next: NotebookFilter) => {
-    Keyboard.dismiss();
+    if (Keyboard.isVisible()) Keyboard.dismiss();
     setTabState((current) => {
       if (current.filter === next) return current;
       const nextDirection: -1 | 1 = FILTER_ORDER[next] > FILTER_ORDER[current.filter] ? 1 : -1;
@@ -839,7 +851,7 @@ export function NotebookScreen({
   }, []);
 
   const chooseTopic = useCallback((nextTopic: string | null) => {
-    Keyboard.dismiss();
+    if (Keyboard.isVisible()) Keyboard.dismiss();
     Haptics.selection();
     setSelectedTopic((current) => {
       if (
@@ -1029,32 +1041,25 @@ export function NotebookScreen({
   }, [navigation]);
   const { toast: formulaToast, showToast: showFormulaToast } = useActionToast();
   const toggleStarFormula = useCallback((formulaId: string) => {
-    Keyboard.dismiss();
-    const added = toggleFavoriteFormula(formulaId);
-    if (!added) {
-      showFormulaToast({
-        message: 'Formulă scoasă din favorite',
-        tone: 'neutral',
-        actionLabel: 'Anulează',
-        onAction: () => {
-          toggleFavoriteFormula(formulaId);
-        },
-      });
-    } else {
-      showFormulaToast({
-        message: 'Formulă adăugată la favorite',
-        tone: 'gold',
-      });
-    }
+    if (Keyboard.isVisible()) Keyboard.dismiss();
+    toggleFormulaFavoriteWithToast(formulaId, showFormulaToast);
   }, [showFormulaToast]);
-  const renderFormulaItem = useCallback<ListRenderItem<FormulaEntry>>(({ item }) => (
-    <FormulaCard
-      formula={item}
-      isFavorite
-      onOpen={openFavoriteFormula}
-      onToggleFavorite={toggleStarFormula}
-    />
-  ), [openFavoriteFormula, toggleStarFormula]);
+  const renderFormulaItem = useCallback<ListRenderItem<FormulaEntry>>(({ item, index }) => (
+    <StaggerCardSlot
+      index={index}
+      generation={sectionGeneration}
+      direction={sectionDirection}
+      motionActive={motionActive}
+      reducedMotion={reducedMotion}
+    >
+      <FormulaCard
+        formula={item}
+        isFavorite
+        onOpen={openFavoriteFormula}
+        onToggleFavorite={toggleStarFormula}
+      />
+    </StaggerCardSlot>
+  ), [motionActive, openFavoriteFormula, reducedMotion, sectionDirection, sectionGeneration, toggleStarFormula]);
   const formulaKeyExtractor = useCallback((item: FormulaEntry) => item.id, []);
 
   const wrongQuestions = useMemo(
@@ -1117,17 +1122,25 @@ export function NotebookScreen({
     beginAppTransition();
     navigation.navigate('PracticeSession', { mode: 'quick' });
   }, [navigation]);
-  const renderMistakeItem = useCallback<ListRenderItem<PracticeQuestion>>(({ item }) => (
-    <MistakeCard
-      item={item}
-      isNarrow={isNarrow}
-      previewMathWidth={mistakeMathWidth}
-      onRetry={openSingleMistake}
-      onExplain={openMistakeExplanation}
-      onOpenFormula={openMistakeFormula}
-      onRemove={handleDismissMistake}
-    />
-  ), [handleDismissMistake, isNarrow, mistakeMathWidth, openMistakeExplanation, openMistakeFormula, openSingleMistake]);
+  const renderMistakeItem = useCallback<ListRenderItem<PracticeQuestion>>(({ item, index }) => (
+    <StaggerCardSlot
+      index={index}
+      generation={sectionGeneration}
+      direction={sectionDirection}
+      motionActive={motionActive}
+      reducedMotion={reducedMotion}
+    >
+      <MistakeCard
+        item={item}
+        isNarrow={isNarrow}
+        previewMathWidth={mistakeMathWidth}
+        onRetry={openSingleMistake}
+        onExplain={openMistakeExplanation}
+        onOpenFormula={openMistakeFormula}
+        onRemove={handleDismissMistake}
+      />
+    </StaggerCardSlot>
+  ), [handleDismissMistake, isNarrow, mistakeMathWidth, motionActive, openMistakeExplanation, openMistakeFormula, openSingleMistake, reducedMotion, sectionDirection, sectionGeneration]);
   const mistakeKeyExtractor = useCallback((item: PracticeQuestion) => item.id, []);
 
   const sectionTabs = useMemo<readonly ComicTabOption<NotebookSection>[]>(() => [
@@ -1183,8 +1196,23 @@ export function NotebookScreen({
   const mountSearchInput = transitionSettled || searchActivated;
 
   const handleChangeSection = useCallback((next: NotebookSection) => {
-    Keyboard.dismiss();
-    setSection(next);
+    if (Keyboard.isVisible()) Keyboard.dismiss();
+    setSectionState((current) => {
+      if (current.section === next) return current;
+      const nextDirection: -1 | 1 = SECTION_ORDER[next] > SECTION_ORDER[current.section] ? 1 : -1;
+      if (next === 'lessons') {
+        setTabState((prev) => ({
+          ...prev,
+          direction: nextDirection,
+          generation: prev.generation + 1,
+        }));
+      }
+      return {
+        section: next,
+        direction: nextDirection,
+        generation: current.generation + 1,
+      };
+    });
   }, []);
 
   const canopyColors: readonly [string, string, string, string] = section === 'mistakes'

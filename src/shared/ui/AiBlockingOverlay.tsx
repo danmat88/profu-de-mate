@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo, useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import * as Haptics from '../services/haptics';
 import { colors, fonts, radii, typography } from '../theme';
@@ -56,6 +56,145 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
   const reducedMotion = useReducedMotion();
   const [stageIndex, setStageIndex] = useState(0);
   const [cancelReady, setCancelReady] = useState(false);
+  const [rendered, setRendered] = useState(visible);
+  const renderedRef = useRef(visible);
+  const modalShownRef = useRef(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const progress = useRef(new Animated.Value(visible && reducedMotion ? 1 : 0)).current;
+  const activeAnim = useRef<Animated.CompositeAnimation | null>(null);
+  const openStartedRef = useRef(false);
+  const openFrameRef = useRef<number | null>(null);
+  const openFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearMotionTimers = useCallback(() => {
+    if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(openFrameRef.current);
+      openFrameRef.current = null;
+    }
+    if (openFallbackRef.current) {
+      clearTimeout(openFallbackRef.current);
+      openFallbackRef.current = null;
+    }
+    if (closeFallbackRef.current) {
+      clearTimeout(closeFallbackRef.current);
+      closeFallbackRef.current = null;
+    }
+  }, []);
+
+  const launchOpenSpring = useCallback(() => {
+    if (openStartedRef.current || !visibleRef.current) return;
+    openStartedRef.current = true;
+    clearMotionTimers();
+    if (reducedMotion) {
+      progress.setValue(1);
+      return;
+    }
+    const startNow = () => {
+      if (!visibleRef.current) return;
+      activeAnim.current?.stop();
+      const anim = Animated.spring(progress, {
+        toValue: 1,
+        stiffness: 680,
+        damping: 48,
+        mass: 0.9,
+        overshootClamping: true,
+        restDisplacementThreshold: 0.002,
+        restSpeedThreshold: 0.02,
+        useNativeDriver: true,
+      });
+      activeAnim.current = anim;
+      anim.start();
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      openFrameRef.current = requestAnimationFrame(() => {
+        openFrameRef.current = null;
+        startNow();
+      });
+    } else {
+      startNow();
+    }
+  }, [clearMotionTimers, progress, reducedMotion]);
+
+  const handleModalShow = useCallback(() => {
+    modalShownRef.current = true;
+    launchOpenSpring();
+  }, [launchOpenSpring]);
+
+  useEffect(() => () => {
+    clearMotionTimers();
+    activeAnim.current?.stop();
+    progress.stopAnimation();
+  }, [clearMotionTimers, progress]);
+
+  useEffect(() => {
+    clearMotionTimers();
+    activeAnim.current?.stop();
+    activeAnim.current = null;
+
+    if (visible) {
+      openStartedRef.current = false;
+      if (!renderedRef.current) {
+        renderedRef.current = true;
+        setRendered(true);
+      }
+      if (reducedMotion) {
+        progress.setValue(1);
+        openStartedRef.current = true;
+        return undefined;
+      }
+      if (modalShownRef.current) {
+        launchOpenSpring();
+        return undefined;
+      }
+      progress.setValue(0);
+      openFallbackRef.current = setTimeout(() => {
+        openFallbackRef.current = null;
+        modalShownRef.current = true;
+        launchOpenSpring();
+      }, 48);
+      return undefined;
+    }
+
+    openStartedRef.current = false;
+    if (!renderedRef.current) return undefined;
+
+    if (reducedMotion) {
+      progress.setValue(0);
+      modalShownRef.current = false;
+      renderedRef.current = false;
+      setRendered(false);
+      return undefined;
+    }
+
+    let finishedOnce = false;
+    const finishClose = () => {
+      if (finishedOnce) return;
+      finishedOnce = true;
+      clearMotionTimers();
+      modalShownRef.current = false;
+      renderedRef.current = false;
+      setRendered(false);
+    };
+
+    const anim = Animated.spring(progress, {
+      toValue: 0,
+      stiffness: 820,
+      damping: 54,
+      mass: 0.85,
+      overshootClamping: true,
+      restDisplacementThreshold: 0.006,
+      restSpeedThreshold: 0.04,
+      useNativeDriver: true,
+    });
+    activeAnim.current = anim;
+    anim.start(({ finished }) => {
+      if (finished) finishClose();
+    });
+    closeFallbackRef.current = setTimeout(finishClose, 250);
+    return undefined;
+  }, [clearMotionTimers, launchOpenSpring, progress, reducedMotion, visible]);
 
   useEffect(() => {
     if (!visible) {
@@ -82,7 +221,39 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
     return () => clearTimeout(timer);
   }, [cancelRevealDelayMs, onCancel, visible]);
 
-  if (!visible) return null;
+  const scrimAnimated = useMemo(() => ({
+    opacity: progress.interpolate({
+      inputRange: [0, 0.72, 1],
+      outputRange: [0, 1, 1],
+      extrapolate: 'clamp',
+    }),
+  }), [progress]);
+
+  const cardAnimated = useMemo(() => ({
+    opacity: progress.interpolate({
+      inputRange: [0, 0.45, 1],
+      outputRange: [0, 1, 1],
+      extrapolate: 'clamp',
+    }),
+    transform: [
+      {
+        translateY: progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [22, 0],
+          extrapolate: 'clamp',
+        }),
+      },
+      {
+        scale: progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.91, 1],
+          extrapolate: 'clamp',
+        }),
+      },
+    ],
+  }), [progress]);
+
+  if (!rendered) return null;
 
   const activeStage = stages[stageIndex % Math.max(1, stages.length)] ?? subtitle;
 
@@ -90,19 +261,20 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
     <Modal
       visible
       transparent
-      animationType={reducedMotion ? 'none' : 'fade'}
+      animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
+      onShow={handleModalShow}
       onRequestClose={() => undefined}
     >
-      <View
+      <Animated.View
         accessible
         accessibilityViewIsModal
         accessibilityLiveRegion="polite"
         accessibilityLabel={`${title}. ${activeStage}`}
-        style={styles.scrim}
+        style={[styles.scrim, scrimAnimated]}
       >
-        <View style={styles.cardShadow}>
+        <Animated.View style={[styles.cardShadow, cardAnimated]}>
           <CachedOutsetShadow
             borderRadius={30}
             shadow={LIQUID_SHADOWS.darkOutset}
@@ -173,8 +345,8 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
               <Text style={styles.footerNote}>{subtitle}</Text>
             )}
           </View>
-        </View>
-      </View>
+        </Animated.View>
+      </Animated.View>
     </Modal>
   );
 });

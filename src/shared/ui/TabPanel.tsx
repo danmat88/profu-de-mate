@@ -21,14 +21,14 @@ function AnimatedTabPanel({ direction, style, children }: { direction: -1 | 1; s
     const anim = Animated.parallel([
       Animated.spring(shiftX, {
         toValue: 0,
-        tension: 250,
-        friction: 22,
+        tension: 280,
+        friction: 24,
         useNativeDriver: true,
       }),
       Animated.spring(scale, {
         toValue: 1,
-        tension: 250,
-        friction: 22,
+        tension: 280,
+        friction: 24,
         useNativeDriver: true,
       }),
     ]);

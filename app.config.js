@@ -23,7 +23,7 @@ module.exports = ({ config }) => {
     validateClientEnvironment(environment, { expectedAppCheckProvider: PROFILE_APP_CHECK[buildProfile] });
   }
 
-  return ({
+  return {
     ...config,
     android: {
       ...config.android,
@@ -31,36 +31,36 @@ module.exports = ({ config }) => {
     },
     plugins: [
       ...config.plugins,
-    [
-      'expo-build-properties',
-      {
-        android: {
-          compileSdkVersion: 36,
-          targetSdkVersion: 36,
-          buildToolsVersion: '36.0.0',
-          enableMinifyInReleaseBuilds: true,
-          enableShrinkResourcesInReleaseBuilds: true,
-          usesCleartextTraffic: false,
-          networkInspector: false,
+      [
+        'expo-build-properties',
+        {
+          android: {
+            compileSdkVersion: 36,
+            targetSdkVersion: 36,
+            buildToolsVersion: '36.0.0',
+            enableMinifyInReleaseBuilds: true,
+            enableShrinkResourcesInReleaseBuilds: true,
+            usesCleartextTraffic: false,
+            networkInspector: false,
+          },
         },
-      },
+      ],
+      [
+        'expo-splash-screen',
+        {
+          backgroundColor: '#5218D2',
+          // Matches the exact Royal-Violet curtain base of LaunchSplash for a zero-flash native handoff.
+          image: './assets/brand/splash-transparent.png',
+          imageWidth: 1,
+          resizeMode: 'contain',
+        },
+      ],
+      '@react-native-firebase/app',
+      '@react-native-firebase/auth',
+      '@react-native-firebase/app-check',
+      '@react-native-firebase/crashlytics',
+      'react-native-nitro-google-signin',
+      'expo-secure-store',
     ],
-    [
-      'expo-splash-screen',
-      {
-        backgroundColor: '#5218D2',
-        // Matches the exact Royal-Violet curtain base of LaunchSplash for a zero-flash native handoff.
-        image: './assets/brand/splash-transparent.png',
-        imageWidth: 1,
-        resizeMode: 'contain',
-      },
-    ],
-    '@react-native-firebase/app',
-    '@react-native-firebase/auth',
-    '@react-native-firebase/app-check',
-    '@react-native-firebase/crashlytics',
-    'react-native-nitro-google-signin',
-    'expo-secure-store',
-    ],
-  });
+  };
 };

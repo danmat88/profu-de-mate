@@ -19,7 +19,7 @@ export type KeyboardState = {
  * Android 15/16 edge-to-edge (API 35/36) where `KeyboardAvoidingView` alone
  * leaves buttons hidden behind the soft keyboard.
  */
-export function useKeyboardHeight(): KeyboardState {
+export function useKeyboardHeight(enabled = true): KeyboardState {
   const [state, setState] = useState<KeyboardState>({
     keyboardHeight: 0,
     keyboardInset: 0,
@@ -30,6 +30,13 @@ export function useKeyboardHeight(): KeyboardState {
   const rawHeightRef = useRef(0);
 
   useEffect(() => {
+    if (!enabled) {
+      rawHeightRef.current = 0;
+      setState((prev) => (prev.keyboardVisible || prev.keyboardHeight !== 0 || prev.keyboardInset !== 0
+        ? { keyboardHeight: 0, keyboardInset: 0, keyboardVisible: false }
+        : prev));
+      return undefined;
+    }
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
@@ -83,7 +90,7 @@ export function useKeyboardHeight(): KeyboardState {
       hideSub.remove();
       dimSub.remove();
     };
-  }, []);
+  }, [enabled]);
 
   return state;
 }

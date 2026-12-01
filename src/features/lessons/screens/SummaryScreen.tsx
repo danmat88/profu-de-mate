@@ -1,4 +1,4 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Share, StyleSheet, View } from 'react-native';
@@ -47,7 +47,7 @@ import { RemoveFromNotebookModal } from '../components/RemoveFromNotebookModal';
 import { setLessonFavorite } from '../services/lessons';
 import { formatLessonShareMessage } from '../utils/lessonShare';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Summary'>;
+type Props = StackScreenProps<RootStackParamList, 'Summary'>;
 type SummaryTab = 'answer' | 'ideas';
 
 const takeawayTones: MathDocumentTone[] = ['cyan', 'peach', 'lime'];

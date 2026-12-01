@@ -1,9 +1,17 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { memo, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDelayedBusy } from '../../../shared/hooks/useDelayedBusy';
+import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
@@ -19,7 +27,9 @@ import { ComicButton } from '../../../shared/ui/ComicButton';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
+import { PressableScale } from '../../../shared/ui/PressableScale';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { StaggerCardSlot } from '../../../shared/ui/StaggerCardSlot';
 import { Text } from '../../../shared/ui/Typography';
 import { formatRoCount } from '../../../shared/utils/romanianGrammar';
 import { packagesForTier, type PremiumOffer } from '../services/purchases';
@@ -91,19 +101,16 @@ function PeriodCard({
     : 'Plată lunară · flexibil';
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="radio"
       accessibilityLabel={`${annual ? 'Plan anual' : 'Plan lunar'}. ${plan?.product.priceString ?? 'Preț indisponibil momentan'}`}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
-      onPress={() => {
-        Haptics.selection();
-        onSelect();
-      }}
-      style={({ pressed }) => [
-        styles.periodCard,
-        pressed && styles.pressed,
-      ]}
+      pressedScale={0.972}
+      haptic="selection"
+      onPress={onSelect}
+      style={styles.periodCardOuter}
+      contentStyle={styles.periodCard}
     >
       <CachedSurface
         borderRadius={20}
@@ -147,9 +154,19 @@ function PeriodCard({
       <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.periodNote}>
         {subNote}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
+
+const PLAN_TAB_INDEX: Record<PlanTabId, 0 | 1 | 2> = {
+  start: 0,
+  pro: 1,
+  max: 2,
+};
+
+const TIER_TRACK_PADDING = 4;
+const TIER_TRACK_BORDER = 1;
+const TIER_TRACK_GAP = 5;
 
 /**
  * Single-screen 3-tier Plans surface (Start · Pro · Max) with a locked-height
@@ -160,6 +177,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
   const frame = useSafeAreaFrame();
   const { gutter } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const {
     access,
     identity,
@@ -175,6 +193,58 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
     active = true,
     timerActive = active,
   } = props;
+
+  const activeTierIndex = PLAN_TAB_INDEX[selectedTab];
+  const [tierTrackWidth, setTierTrackWidth] = useState(0);
+  const tierInnerWidth = tierTrackWidth - TIER_TRACK_BORDER * 2 - TIER_TRACK_PADDING * 2;
+  const tierPillWidth = tierInnerWidth > TIER_TRACK_GAP * 2 ? (tierInnerWidth - TIER_TRACK_GAP * 2) / 3 : 0;
+  const tierSlideX = useRef(new Animated.Value(0)).current;
+  const measuredTierWidthRef = useRef(0);
+  const lastTierIndexRef = useRef<0 | 1 | 2>(activeTierIndex);
+  const [planMotion, setPlanMotion] = useState<{ direction: -1 | 0 | 1; generation: number }>({
+    direction: 0,
+    generation: 0,
+  });
+
+  useEffect(() => {
+    if (tierPillWidth <= 0) return undefined;
+    const target = activeTierIndex * (tierPillWidth + TIER_TRACK_GAP);
+    const widthChanged = Math.abs(measuredTierWidthRef.current - tierPillWidth) > 0.5;
+    const indexChanged = lastTierIndexRef.current !== activeTierIndex;
+    measuredTierWidthRef.current = tierPillWidth;
+    lastTierIndexRef.current = activeTierIndex;
+
+    tierSlideX.stopAnimation();
+    if (reducedMotion || (widthChanged && !indexChanged)) {
+      tierSlideX.setValue(target);
+      return undefined;
+    }
+    Animated.spring(tierSlideX, {
+      toValue: target,
+      tension: 255,
+      friction: 23,
+      useNativeDriver: true,
+    }).start();
+
+    return () => {
+      tierSlideX.stopAnimation();
+    };
+  }, [activeTierIndex, reducedMotion, tierPillWidth, tierSlideX]);
+
+  const handleTierTrackLayout = (event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (nextWidth > 0 && Math.abs(nextWidth - tierTrackWidth) > 0.5) {
+      setTierTrackWidth(nextWidth);
+    }
+  };
+
+  const handleSelectPlanTab = (next: PlanTabId) => {
+    if (next === selectedTab) return;
+    Haptics.selection();
+    const nextDirection: -1 | 1 = PLAN_TAB_INDEX[next] > PLAN_TAB_INDEX[selectedTab] ? 1 : -1;
+    setPlanMotion((current) => ({ direction: nextDirection, generation: current.generation + 1 }));
+    props.onSelectTab(next);
+  };
 
   const activePaidTier: PaidPlanTier | null = access?.premium.active ? (access.premium.tier ?? 'pro') : null;
   const activePlanTab: PlanTabId = activePaidTier ?? 'start';
@@ -450,11 +520,42 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                 </View>
               ) : null}
 
-              {/* Balanced 3-plan segmented selector: Start | Pro | Max */}
+              {/* Balanced 3-plan segmented selector with GPU-sliding spring pill */}
               <View style={styles.cardWrap}>
                 <CachedOutsetShadow borderRadius={20} shadow={LIQUID_SHADOWS.trackOutset} padTop={3} padX={6} padBottom={10} />
-                <View accessibilityRole="tablist" accessibilityLabel="Alege planul Profu’" style={styles.tierTrack}>
-                  <CachedInsetRelief borderRadius={20} shadow={LIQUID_SHADOWS.trackRecess} />
+                <View
+                  collapsable={false}
+                  onLayout={handleTierTrackLayout}
+                  accessibilityRole="tablist"
+                  accessibilityLabel="Alege planul Profu’"
+                  style={styles.tierTrack}
+                >
+                  <CachedInsetRelief borderRadius={20} shadow={LIQUID_SHADOWS.trackRecess} zIndex={0} />
+                  {tierPillWidth > 0 ? (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[
+                        styles.tierActivePill,
+                        viewingMax && styles.tierActivePillMax,
+                        {
+                          width: tierPillWidth,
+                          transform: [{ translateX: tierSlideX }],
+                        },
+                      ]}
+                    >
+                      <LinearGradient
+                        colors={viewingMax
+                          ? ['#3B15A6', '#260A7B', '#180550']
+                          : viewingStart
+                            ? ['#7346F5', '#552BD4']
+                            : ['#8E49FF', '#6520EC', '#4410B4']}
+                        start={{ x: 0.06, y: 0 }}
+                        end={{ x: 0.94, y: 1 }}
+                        style={styles.fill}
+                      />
+                      <CachedInsetRelief borderRadius={16} shadow={LIQUID_SHADOWS.violetInset} />
+                    </Animated.View>
+                  ) : null}
                   {(
                     [
                       { id: 'start', name: 'Start', quota: `${freeLimit} / zi`, tag: activePlanTab === 'start' ? 'ACTIV' : 'GRATUIT' },
@@ -464,7 +565,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                   ).map((tab) => {
                     const isSelected = selectedTab === tab.id;
                     const isActivePlan = activePlanTab === tab.id;
-                    const tabBg = tab.id === 'max'
+                    const fallbackBg = tab.id === 'max'
                       ? '#2B0E8C'
                       : tab.id === 'start'
                         ? '#5B31DC'
@@ -476,27 +577,13 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                         accessibilityState={{ selected: isSelected }}
                         accessibilityLabel={`Planul Profu’ ${tab.name}, ${tab.quota}`}
                         disabled={Boolean(busy)}
-                        onPress={() => {
-                          Haptics.selection();
-                          props.onSelectTab(tab.id);
-                        }}
+                        onPress={() => handleSelectPlanTab(tab.id)}
                         style={({ pressed }) => [
                           styles.tierTab,
+                          tierPillWidth <= 0 && isSelected && { backgroundColor: fallbackBg },
                           pressed && styles.pressed,
                         ]}
                       >
-                        {isSelected ? (
-                          <CachedSurface
-                            borderRadius={16}
-                            backgroundColor={tabBg}
-                            shadow={tab.id === 'max' ? LIQUID_SHADOWS.darkOutset : LIQUID_SHADOWS.violetOutset}
-                            borderWidth={1}
-                            borderColor={tab.id === 'max' ? 'rgba(255, 212, 71, 0.55)' : 'rgba(255, 255, 255, 0.36)'}
-                            padTop={2}
-                            padX={4}
-                            padBottom={6}
-                          />
-                        ) : null}
                         <View style={styles.tierTabTop}>
                           <Text
                             maxFontSizeMultiplier={1.12}
@@ -541,6 +628,12 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                 </View>
               </View>
 
+              <StaggerCardSlot
+                index={0}
+                generation={planMotion.generation}
+                direction={planMotion.direction}
+                reducedMotion={reducedMotion}
+              >
               {/* Fixed-structure 3-row spec card — identical height on Start, Pro, and Max */}
               <View style={styles.cardWrap}>
                 <CachedOutsetShadow
@@ -615,7 +708,14 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                   </View>
                 </View>
               </View>
+              </StaggerCardSlot>
 
+              <StaggerCardSlot
+                index={1}
+                generation={planMotion.generation}
+                direction={planMotion.direction}
+                reducedMotion={reducedMotion}
+              >
               {/* Fixed-height pricing / active-plan slot */}
               {canUpgradeOrBuyTab ? (
                 <View style={styles.plansSection}>
@@ -704,6 +804,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                   </View>
                 </View>
               )}
+              </StaggerCardSlot>
 
               {!access ? (
                 <View style={styles.accountStatus}>
@@ -931,14 +1032,28 @@ const styles = StyleSheet.create({
   // 3-tier segmented selector (Start | Pro | Max)
   tierTrack: {
     flexDirection: 'row',
-    gap: 5,
-    padding: 4,
+    gap: TIER_TRACK_GAP,
+    padding: TIER_TRACK_PADDING,
     borderRadius: 20,
     backgroundColor: '#EFE8FF',
-    borderWidth: 1,
+    borderWidth: TIER_TRACK_BORDER,
     borderColor: 'rgba(255, 255, 255, 0.85)',
     overflow: 'hidden',
     position: 'relative',
+  },
+  tierActivePill: {
+    position: 'absolute',
+    top: TIER_TRACK_PADDING,
+    bottom: TIER_TRACK_PADDING,
+    left: TIER_TRACK_PADDING,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.36)',
+    overflow: 'hidden',
+    zIndex: 1,
+  },
+  tierActivePillMax: {
+    borderColor: 'rgba(255, 212, 71, 0.58)',
   },
   tierTab: {
     flex: 1,
@@ -948,6 +1063,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
     position: 'relative',
+    zIndex: 2,
   },
   tierTabTop: {
     flexDirection: 'row',
@@ -1088,8 +1204,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
-  periodCard: {
+  periodCardOuter: {
     flex: 1,
+  },
+  periodCard: {
+    width: '100%',
     height: 100,
     paddingHorizontal: 13,
     paddingVertical: 10,

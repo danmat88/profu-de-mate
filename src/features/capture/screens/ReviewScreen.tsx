@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
@@ -12,7 +12,7 @@ import { assertSessionActive, captureSession } from '../../../shared/services/se
 import { deleteCapturedImageFiles } from '../services/temporaryImages';
 import type { CapturedImage, FlowMode, RootStackParamList } from '../../../shared/types';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Review'>;
+type Props = StackScreenProps<RootStackParamList, 'Review'>;
 
 export function ReviewScreen({ navigation, route }: Props) {
   const [currentImage, setCurrentImage] = useState(route.params.image);
@@ -32,10 +32,6 @@ export function ReviewScreen({ navigation, route }: Props) {
       focusedRef.current = false;
     };
   }, []));
-
-  useEffect(() => {
-    navigation.setOptions({ gestureEnabled: !preflighting });
-  }, [navigation, preflighting]);
 
   useEffect(() => {
     if (!preflighting) return undefined;

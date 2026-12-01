@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { StackNavigationProp } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InteractionManager, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -35,7 +35,7 @@ import { getActiveStreakDays, isStreakCompletedToday, usePracticeState } from '.
 import { FormulaCard } from '../components/FormulaCard';
 import { StudyTrackSheet } from '../components/StudyTrackSheet';
 import { FORMULAS_CATALOG } from '../data/formulasCatalog';
-import { setStudyTrack, toggleFavoriteFormula, useStudyProfile } from '../services/studyStorage';
+import { setStudyTrack, useStudyProfile } from '../services/studyStorage';
 import {
   FORMULA_CATEGORIES,
   getStudyTrackMeta,
@@ -43,10 +43,11 @@ import {
   type FormulaEntry,
   type StudyTrackId,
 } from '../types';
+import { toggleFormulaFavoriteWithToast } from '../utils/favoriteFormulaFeedback';
 import { prewarmStudyMath } from '../utils/prewarmStudyMath';
 import { getFormulasForTrack } from '../utils/studyDocumentBuilder';
 
-type Navigation = NativeStackNavigationProp<RootStackParamList>;
+type Navigation = StackNavigationProp<RootStackParamList>;
 
 type Props = {
   active: boolean;
@@ -67,10 +68,10 @@ export const StudyHubScreen = memo(function StudyHubScreen({
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
-  const profile = useStudyProfile();
-  const practiceState = usePracticeState();
-  const examHistory = useExamHistory();
-  const examDraft = useExamDraft();
+  const profile = useStudyProfile(active);
+  const practiceState = usePracticeState(active);
+  const examHistory = useExamHistory(active);
+  const examDraft = useExamDraft(active);
   const streakDays = getActiveStreakDays(practiceState);
   const streakDoneToday = isStreakCompletedToday(practiceState);
   const wrongCount = practiceState.wrongQuestionIds.length;
@@ -242,22 +243,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
   }, [navigation, trackFormulas]);
 
   const handleToggleFavorite = useCallback((formulaId: string) => {
-    const added = toggleFavoriteFormula(formulaId);
-    if (added) {
-      showToast({
-        message: 'Salvată în Caiet → Formule',
-        tone: 'gold',
-      });
-    } else {
-      showToast({
-        message: 'Scoasă din favorite',
-        tone: 'neutral',
-        actionLabel: 'Anulează',
-        onAction: () => {
-          toggleFavoriteFormula(formulaId);
-        },
-      });
-    }
+    toggleFormulaFavoriteWithToast(formulaId, showToast);
   }, [showToast]);
 
   const motionActive = active && !reducedMotion;

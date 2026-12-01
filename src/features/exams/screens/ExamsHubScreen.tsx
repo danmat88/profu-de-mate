@@ -1,8 +1,8 @@
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
@@ -19,12 +19,14 @@ import { AppIcon } from '../../../shared/ui/AppIcon';
 import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
+import { DeferredReveal } from '../../../shared/ui/DeferredReveal';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { MissionCardBackdrop, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
+import { StaggerCardSlot } from '../../../shared/ui/StaggerCardSlot';
 import { Text } from '../../../shared/ui/Typography';
 import { useStudyProfile } from '../../study/services/studyStorage';
 import { getStudyTrackMeta } from '../../study/types';
@@ -44,7 +46,7 @@ import {
   getScopeTitle,
 } from '../utils/examEngine';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'ExamsHub'>;
+type Props = StackScreenProps<RootStackParamList, 'ExamsHub'>;
 
 const HERO_GRADIENTS: Record<ExamGuideRouteId, readonly [string, string, string, string]> = {
   en: ['#1B94C8', '#2F55E2', '#421CC6', '#2B1096'],
@@ -58,6 +60,10 @@ const SUBJECT_ACCENTS = {
   s2: colors.cyan,
   s3: colors.peach,
 } as const;
+
+const VARIANT_TRACK_PADDING = 4;
+const VARIANT_TRACK_BORDER = 1.2;
+const VARIANT_TRACK_GAP = 6;
 
 export function ExamsHubScreen({ navigation, route }: Props) {
   const frame = useSafeAreaFrame();
@@ -73,6 +79,18 @@ export function ExamsHubScreen({ navigation, route }: Props) {
   const defaultExamId = route.params?.examId ?? getStudyTrackMeta(studyProfile.track).examGuideId;
   const [examId, setExamId] = useState<ExamGuideRouteId>(defaultExamId);
   const [selectedVariantByExam, setSelectedVariantByExam] = useState<Partial<Record<ExamGuideRouteId, string>>>({});
+  const [examMotion, setExamMotion] = useState<{ direction: -1 | 0 | 1; generation: number }>({
+    direction: 0,
+    generation: 0,
+  });
+  const [subjectMotion, setSubjectMotion] = useState<{ direction: -1 | 0 | 1; generation: number }>({
+    direction: 0,
+    generation: 0,
+  });
+  const [variantTrackWidth, setVariantTrackWidth] = useState(0);
+  const variantSlideX = useRef(new Animated.Value(0)).current;
+  const measuredVariantWidthRef = useRef(0);
+  const lastVariantKeyRef = useRef('');
   const [pendingStart, setPendingStart] = useState<{ variantId: string; scope: ExamSimulationScopeParam } | null>(null);
   const [discardSheetOpen, setDiscardSheetOpen] = useState(false);
   const navLockRef = useRef(false);
@@ -91,6 +109,64 @@ export function ExamsHubScreen({ navigation, route }: Props) {
     const idx = variants.findIndex((item) => item.id === activeVariant?.id);
     return idx >= 0 ? idx : 0;
   }, [activeVariant?.id, variants]);
+  const variantCount = Math.max(1, variants.length);
+  const variantInnerWidth = variantTrackWidth - VARIANT_TRACK_BORDER * 2 - VARIANT_TRACK_PADDING * 2;
+  const variantPillWidth = variantCount > 1 && variantInnerWidth > VARIANT_TRACK_GAP * (variantCount - 1)
+    ? (variantInnerWidth - VARIANT_TRACK_GAP * (variantCount - 1)) / variantCount
+    : 0;
+
+  useEffect(() => {
+    if (variantPillWidth <= 0) return undefined;
+    const target = activeVariantIndex * (variantPillWidth + VARIANT_TRACK_GAP);
+    const key = `${examId}:${activeVariantIndex}`;
+    const widthChanged = Math.abs(measuredVariantWidthRef.current - variantPillWidth) > 0.5;
+    const examChanged = lastVariantKeyRef.current !== '' && !lastVariantKeyRef.current.startsWith(`${examId}:`);
+    const sameKey = lastVariantKeyRef.current === key;
+    measuredVariantWidthRef.current = variantPillWidth;
+    lastVariantKeyRef.current = key;
+
+    variantSlideX.stopAnimation();
+    if (reducedMotion || examChanged || (widthChanged && sameKey)) {
+      variantSlideX.setValue(target);
+      return undefined;
+    }
+    Animated.spring(variantSlideX, {
+      toValue: target,
+      tension: 255,
+      friction: 23,
+      useNativeDriver: true,
+    }).start();
+
+    return () => {
+      variantSlideX.stopAnimation();
+    };
+  }, [activeVariantIndex, examId, reducedMotion, variantPillWidth, variantSlideX]);
+
+  const handleVariantTrackLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (nextWidth > 0 && Math.abs(nextWidth - variantTrackWidth) > 0.5) {
+      setVariantTrackWidth(nextWidth);
+    }
+  }, [variantTrackWidth]);
+
+  const selectExamTab = useCallback((nextId: ExamGuideRouteId) => {
+    if (nextId === examId) return;
+    Haptics.selection();
+    const prevIdx = EXAM_GUIDES.findIndex((item) => item.id === examId);
+    const nextIdx = EXAM_GUIDES.findIndex((item) => item.id === nextId);
+    const nextDirection: -1 | 1 = nextIdx > prevIdx ? 1 : -1;
+    setExamId(nextId);
+    setExamMotion((current) => ({ direction: nextDirection, generation: current.generation + 1 }));
+    setSubjectMotion((current) => ({ direction: nextDirection, generation: current.generation + 1 }));
+  }, [examId]);
+
+  const selectVariantTab = useCallback((variantId: string, nextIndex: number) => {
+    if (variantId === activeVariant?.id) return;
+    Haptics.selection();
+    const nextDirection: -1 | 1 = nextIndex > activeVariantIndex ? 1 : -1;
+    setSelectedVariantByExam((prev) => ({ ...prev, [examId]: variantId }));
+    setSubjectMotion((current) => ({ direction: nextDirection, generation: current.generation + 1 }));
+  }, [activeVariant?.id, activeVariantIndex, examId]);
   const bestGrade = useMemo(() => getBestGradeForExam(history, examId), [examId, history]);
   const recentExamRecords = useMemo(
     () => history.records.filter((record) => record.examId === examId).slice(0, 4),
@@ -307,11 +383,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                 key={item.id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                onPress={() => {
-                  if (active) return;
-                  Haptics.selection();
-                  setExamId(item.id);
-                }}
+                onPress={() => selectExamTab(item.id)}
                 style={({ pressed }) => [styles.examPill, pressed && styles.pressed]}
               >
                 <CachedSurface
@@ -414,6 +486,13 @@ export function ExamsHubScreen({ navigation, route }: Props) {
           ) : null}
 
           {/* Flagship 3D Liquid-Glass Simulation Launch Studio Card */}
+          <StaggerCardSlot
+            index={0}
+            generation={examMotion.generation}
+            direction={examMotion.direction}
+            motionActive={transitionSettled}
+            reducedMotion={reducedMotion}
+          >
           <View style={styles.cardShadow}>
             <CachedOutsetShadow
               borderRadius={28}
@@ -438,7 +517,34 @@ export function ExamsHubScreen({ navigation, route }: Props) {
               </View>
 
               {variants.length > 1 ? (
-                <View style={styles.variantGrid}>
+                <View
+                  collapsable={false}
+                  onLayout={handleVariantTrackLayout}
+                  accessibilityRole="tablist"
+                  style={styles.variantGrid}
+                >
+                  <CachedInsetRelief borderRadius={18} shadow={LIQUID_SHADOWS.trackRecess} zIndex={0} />
+                  {variantPillWidth > 0 ? (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[
+                        styles.variantSlider,
+                        {
+                          width: variantPillWidth,
+                          transform: [{ translateX: variantSlideX }],
+                        },
+                      ]}
+                    >
+                      <LinearGradient
+                        pointerEvents="none"
+                        colors={['#8E49FF', '#6520EC', '#4812BE']}
+                        start={{ x: 0.08, y: 0 }}
+                        end={{ x: 0.92, y: 1 }}
+                        style={styles.fill}
+                      />
+                      <CachedInsetRelief borderRadius={14} shadow={LIQUID_SHADOWS.violetInset} />
+                    </Animated.View>
+                  ) : null}
                   {variants.map((variant, index) => {
                     const selected = variant.id === activeVariant?.id;
                     const variantBest = getBestGradeForVariant(history, variant.id);
@@ -448,31 +554,13 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                         accessibilityRole="tab"
                         accessibilityState={{ selected }}
                         accessibilityLabel={`Alege Varianta ${index + 1} pentru ${guide.shortTitle}`}
-                        onPress={() => {
-                          if (selected) return;
-                          Haptics.selection();
-                          setSelectedVariantByExam((prev) => ({ ...prev, [examId]: variant.id }));
-                        }}
+                        onPress={() => selectVariantTab(variant.id, index)}
                         style={({ pressed }) => [
                           styles.variantPill,
-                          selected && styles.variantPillActive,
+                          variantPillWidth <= 0 && selected && styles.variantPillActive,
                           pressed && styles.pressed,
                         ]}
                       >
-                        {selected ? (
-                          <LinearGradient
-                            pointerEvents="none"
-                            colors={['#8E49FF', '#6520EC', '#4812BE']}
-                            start={{ x: 0.08, y: 0 }}
-                            end={{ x: 0.92, y: 1 }}
-                            style={styles.fill}
-                          />
-                        ) : null}
-                        <CachedInsetRelief
-                          borderRadius={15}
-                          shadow={selected ? LIQUID_SHADOWS.violetInset : LIQUID_SHADOWS.cardInsetSoft}
-                          zIndex={0}
-                        />
                         <Text
                           numberOfLines={1}
                           adjustsFontSizeToFit
@@ -556,7 +644,15 @@ export function ExamsHubScreen({ navigation, route }: Props) {
               </PressableScale>
             </View>
           </View>
+          </StaggerCardSlot>
 
+          <StaggerCardSlot
+            index={1}
+            generation={examMotion.generation}
+            direction={examMotion.direction}
+            motionActive={transitionSettled}
+            reducedMotion={reducedMotion}
+          >
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel={`Vezi structura vizuală și modelele rezolvate pentru ${guide.title}`}
@@ -607,22 +703,30 @@ export function ExamsHubScreen({ navigation, route }: Props) {
               <MiniGlyph name="next" size={16} color={colors.cyanDeep} />
             </View>
           </PressableScale>
+          </StaggerCardSlot>
 
-          {transitionSettled ? (
-            <>
+          <DeferredReveal visible={transitionSettled} gap={13}>
               <View style={styles.subjectsBlock}>
                 <Text style={styles.sectionKicker}>
                   ANTRENAMENT PE UN SINGUR SUBIECT · VARIANTA {activeVariantIndex + 1}
                 </Text>
             <View style={styles.subjectsList}>
-              {guide.subjects.map((subject) => {
+              {guide.subjects.map((subject, subjectIdx) => {
                 const mins = activeVariant ? getScopeDurationMinutes(activeVariant, subject.id) : subject.recommendedMinutes;
                 const isRubric = subject.id === 's3' || (examId !== 'en' && subject.id === 's2');
                 const subjectPaused = Boolean(
                   activeVariant && isDraftForSimulation(savedDraft, activeVariant.id, subject.id),
                 );
                 return (
-                  <View key={subject.id} style={styles.cardShadow}>
+                  <StaggerCardSlot
+                    key={subject.id}
+                    index={subjectIdx}
+                    generation={subjectMotion.generation}
+                    direction={subjectMotion.direction}
+                    motionActive={transitionSettled}
+                    reducedMotion={reducedMotion}
+                  >
+                  <View style={styles.cardShadow}>
                     <CachedOutsetShadow
                       borderRadius={22}
                       shadow={LIQUID_SHADOWS.cardOutsetSoft}
@@ -690,6 +794,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                       </View>
                     </Pressable>
                   </View>
+                  </StaggerCardSlot>
                 );
               })}
             </View>
@@ -763,8 +868,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
               </View>
             </View>
           ) : null}
-            </>
-          ) : null}
+          </DeferredReveal>
         </View>
       </ScrollView>
 
@@ -1136,26 +1240,40 @@ const styles = StyleSheet.create({
   },
   variantGrid: {
     flexDirection: 'row',
-    gap: 8,
+    gap: VARIANT_TRACK_GAP,
+    padding: VARIANT_TRACK_PADDING,
+    borderRadius: 19,
+    borderWidth: VARIANT_TRACK_BORDER,
+    borderColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: '#EFE8FF',
+    position: 'relative',
+    overflow: 'hidden',
     zIndex: 2,
+  },
+  variantSlider: {
+    position: 'absolute',
+    top: VARIANT_TRACK_PADDING,
+    bottom: VARIANT_TRACK_PADDING,
+    left: VARIANT_TRACK_PADDING,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.36)',
+    overflow: 'hidden',
+    zIndex: 1,
   },
   variantPill: {
     flex: 1,
     minWidth: 0,
     paddingHorizontal: 8,
-    paddingVertical: 9,
-    borderRadius: 16,
-    borderWidth: 1.2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#F7F3FF',
+    paddingVertical: 8,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-    overflow: 'hidden',
     position: 'relative',
+    zIndex: 2,
   },
   variantPillActive: {
-    borderColor: 'rgba(255, 255, 255, 0.34)',
     backgroundColor: colors.violet,
   },
   variantPillTitle: {

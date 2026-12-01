@@ -1,5 +1,9 @@
 import { DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {
+  CardStyleInterpolators,
+  createStackNavigator,
+  type StackNavigationOptions,
+} from '@react-navigation/stack';
 import { NavigationBar } from 'expo-navigation-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -17,6 +21,13 @@ import {
   TransitionMotionProvider,
 } from '../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../shared/hooks/useReducedMotion';
+import {
+  PROFU_SPRING_CLOSE,
+  PROFU_SPRING_OPEN,
+  profuHorizontalInterpolator,
+  profuVerticalInterpolator,
+  renderProfuCardOverlay,
+} from '../shared/motion/stackTransitions';
 import { startImmersiveNavigationBarGuard } from '../shared/services/immersiveNavigationBar';
 import { StableSafeAreaProvider } from '../shared/ui/StableSafeAreaProvider';
 import { CaptureScreen } from '../features/capture/screens/CaptureScreen';
@@ -61,7 +72,7 @@ import { ReadinessScreen } from '../shared/ui/ReadinessScreen';
 import { colors } from '../shared/theme';
 import type { RootStackParamList } from '../shared/types';
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
+const Stack = createStackNavigator<RootStackParamList>();
 const NAVIGATION_THEME = {
   ...DefaultTheme,
   colors: { ...DefaultTheme.colors, background: colors.canvas, card: colors.canvas, text: colors.ink },
@@ -143,12 +154,43 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
     () => (allowOfflineNotebook ? { index: 1, routes: [{ name: 'Home' as const }, { name: 'Notebook' as const }] } : undefined),
     [allowOfflineNotebook],
   );
-  const defaultScreenOptions = useMemo(() => ({
+  const defaultScreenOptions = useMemo<StackNavigationOptions>(() => ({
     headerShown: false,
     freezeOnBlur: true,
-    contentStyle: { backgroundColor: colors.canvas },
-    animation: (reducedMotion ? 'none' : 'fade_from_bottom') as 'none' | 'fade_from_bottom',
+    detachPreviousScreen: false,
+    gestureEnabled: false,
+    cardShadowEnabled: false,
+    cardOverlayEnabled: true,
+    cardOverlay: renderProfuCardOverlay,
+    cardStyle: { backgroundColor: colors.canvas },
+    animation: reducedMotion ? 'none' : 'default',
+    gestureDirection: 'horizontal',
+    cardStyleInterpolator: reducedMotion
+      ? CardStyleInterpolators.forNoAnimation
+      : profuHorizontalInterpolator,
+    transitionSpec: {
+      open: PROFU_SPRING_OPEN,
+      close: PROFU_SPRING_CLOSE,
+    },
   }), [reducedMotion]);
+  const verticalScreenOptions = useMemo<StackNavigationOptions>(() => ({
+    cardOverlayEnabled: true,
+    cardOverlay: renderProfuCardOverlay,
+    gestureDirection: 'vertical',
+    cardStyleInterpolator: reducedMotion
+      ? CardStyleInterpolators.forNoAnimation
+      : profuVerticalInterpolator,
+  }), [reducedMotion]);
+  const captureScreenOptions = useMemo<StackNavigationOptions>(() => ({
+    ...verticalScreenOptions,
+    cardStyle: { backgroundColor: '#12082E' },
+  }), [verticalScreenOptions]);
+  const reviewScreenOptions = useMemo<StackNavigationOptions>(() => ({
+    cardStyle: { backgroundColor: '#12082E' },
+  }), []);
+  const replacePushOptions = useMemo<StackNavigationOptions>(() => ({
+    animationTypeForReplace: 'push',
+  }), []);
   const stackScreenListeners = useMemo(() => ({
     transitionStart: () => {
       if (Keyboard.isVisible()) Keyboard.dismiss();
@@ -198,38 +240,31 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
           >
             <Stack.Navigator
               initialRouteName={activePending?.schemaVersion === 3 ? 'MathProcessing' : activePending ? 'Processing' : 'Home'}
+              detachInactiveScreens={false}
               screenOptions={defaultScreenOptions}
               screenListeners={stackScreenListeners}
             >
-              <Stack.Screen name="Home" component={StudioScreen} options={{ animation: 'none' }} />
+              <Stack.Screen name="Home" component={StudioScreen} />
               <Stack.Screen name="Formulas" component={FormulasScreen} />
               <Stack.Screen name="FormulaDetail" component={FormulaDetailScreen} />
               <Stack.Screen name="ExamGuide" component={ExamGuideScreen} />
               <Stack.Screen name="ExamsHub" component={ExamsHubScreen} />
               <Stack.Screen name="ExamSimulation" component={ExamSimulationScreen} />
-              <Stack.Screen name="ExamResult" component={ExamResultScreen} options={{ animationTypeForReplace: 'push' }} />
+              <Stack.Screen name="ExamResult" component={ExamResultScreen} options={replacePushOptions} />
               <Stack.Screen name="PracticeHub" component={PracticeHubScreen} />
               <Stack.Screen name="PracticeSession" component={PracticeSessionScreen} />
-              <Stack.Screen name="PracticeSummary" component={PracticeSummaryScreen} options={{ animationTypeForReplace: 'push' }} />
-              <Stack.Screen name="MathInput" component={MathInputScreen} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom' }} />
-              <Stack.Screen name="MathProcessing" component={MathProcessingScreen} initialParams={activePending?.schemaVersion === 3 ? { ...activePending, origin: 'home' } : undefined} options={{ gestureEnabled: false, animation: reducedMotion ? 'none' : 'fade_from_bottom', contentStyle: { backgroundColor: colors.canvas } }} />
+              <Stack.Screen name="PracticeSummary" component={PracticeSummaryScreen} options={replacePushOptions} />
+              <Stack.Screen name="MathInput" component={MathInputScreen} options={verticalScreenOptions} />
+              <Stack.Screen name="MathProcessing" component={MathProcessingScreen} initialParams={activePending?.schemaVersion === 3 ? { ...activePending, origin: 'home' } : undefined} />
               <Stack.Screen name="Notebook" component={NotebookScreen} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
               <Stack.Screen name="Legal" component={LegalScreen} />
-              <Stack.Screen name="Paywall" component={PaywallScreen} initialParams={{ source: 'settings' }} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom', presentation: 'modal' }} />
-              <Stack.Screen name="Capture" component={CaptureScreen} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom', gestureEnabled: false, freezeOnBlur: true, contentStyle: { backgroundColor: '#12082E' } }} />
-              <Stack.Screen name="Review" component={ReviewScreen} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom', gestureEnabled: false, freezeOnBlur: true, contentStyle: { backgroundColor: '#12082E' } }} />
-              <Stack.Screen name="Processing" component={ProcessingScreen} initialParams={activePending?.schemaVersion === 2 ? { ...activePending, origin: 'home' } : undefined} options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom', gestureEnabled: false, contentStyle: { backgroundColor: colors.canvas } }} />
-              <Stack.Screen
-                name="Lesson"
-                component={LessonScreen}
-                options={({ route }) => ({
-                  animation: reducedMotion ? 'none' : 'fade_from_bottom',
-                  animationTypeForReplace: 'push',
-                  gestureEnabled: route.params?.source === 'notebook',
-                })}
-              />
-              <Stack.Screen name="Summary" component={SummaryScreen} options={{ animationTypeForReplace: 'push' }} />
+              <Stack.Screen name="Paywall" component={PaywallScreen} initialParams={{ source: 'settings' }} options={verticalScreenOptions} />
+              <Stack.Screen name="Capture" component={CaptureScreen} options={captureScreenOptions} />
+              <Stack.Screen name="Review" component={ReviewScreen} options={reviewScreenOptions} />
+              <Stack.Screen name="Processing" component={ProcessingScreen} initialParams={activePending?.schemaVersion === 2 ? { ...activePending, origin: 'home' } : undefined} />
+              <Stack.Screen name="Lesson" component={LessonScreen} options={replacePushOptions} />
+              <Stack.Screen name="Summary" component={SummaryScreen} options={replacePushOptions} />
             </Stack.Navigator>
         </NavigationContainer>
         </HomeMotionReadyContext.Provider>

@@ -1,5 +1,5 @@
 import { useIsFocused } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Image, Modal, Pressable, Share, StyleSheet, View } from 'react-native';
@@ -51,7 +51,7 @@ import { forgetLessonPresentation, markLessonPresentationReady } from '../servic
 import { setLessonFavorite } from '../services/lessons';
 import { formatLessonShareMessage } from '../utils/lessonShare';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Lesson'>;
+type Props = StackScreenProps<RootStackParamList, 'Lesson'>;
 type ProblemView = 'statement' | 'photo';
 
 const documentTones: MathDocumentTone[] = ['cyan', 'peach', 'lime', 'violet'];
@@ -151,6 +151,9 @@ function LessonAlternateModal({
   onClosed: () => void;
 }) {
   const reveal = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const openStartedRef = useRef(false);
+  const openFrameRef = useRef<number | null>(null);
+  const openFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closingRef = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -160,42 +163,105 @@ function LessonAlternateModal({
     sections: [{ kind: 'content', content: alternative }],
   }), [alternative]);
 
+  const launchOpen = useCallback(() => {
+    if (openStartedRef.current || closingRef.current) return;
+    openStartedRef.current = true;
+    if (openFallbackRef.current) {
+      clearTimeout(openFallbackRef.current);
+      openFallbackRef.current = null;
+    }
+    if (reducedMotion) {
+      reveal.setValue(1);
+      return;
+    }
+    const startSpring = () => {
+      if (closingRef.current) return;
+      Animated.spring(reveal, {
+        toValue: 1,
+        stiffness: 680,
+        damping: 48,
+        mass: 0.9,
+        overshootClamping: true,
+        restDisplacementThreshold: 0.002,
+        restSpeedThreshold: 0.02,
+        useNativeDriver: true,
+      }).start();
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      openFrameRef.current = requestAnimationFrame(() => {
+        openFrameRef.current = null;
+        startSpring();
+      });
+    } else {
+      startSpring();
+    }
+  }, [reducedMotion, reveal]);
+
   useEffect(() => {
     if (reducedMotion) {
       reveal.setValue(1);
+      openStartedRef.current = true;
     } else {
-      Animated.spring(reveal, {
-        toValue: 1,
-        tension: 250,
-        friction: 24,
-        useNativeDriver: true,
-      }).start();
+      openFallbackRef.current = setTimeout(() => {
+        openFallbackRef.current = null;
+        launchOpen();
+      }, 48);
     }
     return () => {
+      if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(openFrameRef.current);
+      }
+      if (openFallbackRef.current) clearTimeout(openFallbackRef.current);
       if (closeTimer.current) clearTimeout(closeTimer.current);
       reveal.stopAnimation();
     };
-  }, [reducedMotion, reveal]);
+  }, [launchOpen, reducedMotion, reveal]);
 
   const requestClose = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
+    if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(openFrameRef.current);
+      openFrameRef.current = null;
+    }
+    if (openFallbackRef.current) {
+      clearTimeout(openFallbackRef.current);
+      openFallbackRef.current = null;
+    }
     if (reducedMotion) {
       reveal.setValue(0);
       onClosed();
       return;
     }
-    Animated.timing(reveal, {
+    let finishedOnce = false;
+    const finish = () => {
+      if (finishedOnce) return;
+      finishedOnce = true;
+      if (closeTimer.current) {
+        clearTimeout(closeTimer.current);
+        closeTimer.current = null;
+      }
+      onClosed();
+    };
+    reveal.stopAnimation();
+    Animated.spring(reveal, {
       toValue: 0,
-      duration: 150,
-      easing: Easing.in(Easing.quad),
+      stiffness: 820,
+      damping: 54,
+      mass: 0.85,
+      overshootClamping: true,
+      restDisplacementThreshold: 0.006,
+      restSpeedThreshold: 0.04,
       useNativeDriver: true,
-    }).start();
-    closeTimer.current = setTimeout(onClosed, 155);
+    }).start(({ finished }) => {
+      if (finished) finish();
+    });
+    closeTimer.current = setTimeout(finish, 260);
   }, [onClosed, reducedMotion, reveal]);
 
-  const sheetOpacity = reveal.interpolate({ inputRange: [0, 0.78, 1], outputRange: [0, 1, 1] });
-  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [60, 0] });
+  const scrimOpacity = reveal.interpolate({ inputRange: [0, 0.72, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
+  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [400, 0], extrapolate: 'clamp' });
+  const sheetScale = reveal.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1], extrapolate: 'clamp' });
 
   return (
     <Modal
@@ -204,16 +270,17 @@ function LessonAlternateModal({
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
+      onShow={launchOpen}
       onRequestClose={requestClose}
     >
       <View style={styles.modalLayer}>
-        <Animated.View pointerEvents="none" style={[styles.scrim, { opacity: reveal }]} />
+        <Animated.View pointerEvents="none" style={[styles.scrim, { opacity: scrimOpacity }]} />
         <Pressable accessible={false} onPress={requestClose} style={StyleSheet.absoluteFill} />
         <Animated.View
           accessibilityViewIsModal
           style={[
             styles.sheet,
-            { paddingBottom: bottomSpace + 14, opacity: sheetOpacity, transform: [{ translateY: sheetTranslateY }] },
+            { paddingBottom: bottomSpace + 14, transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }] },
           ]}
         >
           <LinearGradient
@@ -281,6 +348,9 @@ function LessonProblemModal({
   const [problemView, setProblemView] = useState<ProblemView>('statement');
   const reveal = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const tabProgress = useRef(new Animated.Value(0)).current;
+  const openStartedRef = useRef(false);
+  const openFrameRef = useRef<number | null>(null);
+  const openFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closingRef = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -290,39 +360,101 @@ function LessonProblemModal({
     sections: [{ kind: 'content', content: problem }],
   }), [problem, problemAccessible]);
 
+  const launchOpen = useCallback(() => {
+    if (openStartedRef.current || closingRef.current) return;
+    openStartedRef.current = true;
+    if (openFallbackRef.current) {
+      clearTimeout(openFallbackRef.current);
+      openFallbackRef.current = null;
+    }
+    if (reducedMotion) {
+      reveal.setValue(1);
+      return;
+    }
+    const startSpring = () => {
+      if (closingRef.current) return;
+      Animated.spring(reveal, {
+        toValue: 1,
+        stiffness: 680,
+        damping: 48,
+        mass: 0.9,
+        overshootClamping: true,
+        restDisplacementThreshold: 0.002,
+        restSpeedThreshold: 0.02,
+        useNativeDriver: true,
+      }).start();
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      openFrameRef.current = requestAnimationFrame(() => {
+        openFrameRef.current = null;
+        startSpring();
+      });
+    } else {
+      startSpring();
+    }
+  }, [reducedMotion, reveal]);
+
   useEffect(() => {
     if (reducedMotion) {
       reveal.setValue(1);
+      openStartedRef.current = true;
     } else {
-      Animated.spring(reveal, {
-        toValue: 1,
-        tension: 250,
-        friction: 24,
-        useNativeDriver: true,
-      }).start();
+      openFallbackRef.current = setTimeout(() => {
+        openFallbackRef.current = null;
+        launchOpen();
+      }, 48);
     }
     return () => {
+      if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(openFrameRef.current);
+      }
+      if (openFallbackRef.current) clearTimeout(openFallbackRef.current);
       if (closeTimer.current) clearTimeout(closeTimer.current);
       reveal.stopAnimation();
       tabProgress.stopAnimation();
     };
-  }, [reducedMotion, reveal, tabProgress]);
+  }, [launchOpen, reducedMotion, reveal, tabProgress]);
 
   const requestClose = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
+    if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(openFrameRef.current);
+      openFrameRef.current = null;
+    }
+    if (openFallbackRef.current) {
+      clearTimeout(openFallbackRef.current);
+      openFallbackRef.current = null;
+    }
     if (reducedMotion) {
       reveal.setValue(0);
       onClosed();
       return;
     }
-    Animated.timing(reveal, {
+    let finishedOnce = false;
+    const finish = () => {
+      if (finishedOnce) return;
+      finishedOnce = true;
+      if (closeTimer.current) {
+        clearTimeout(closeTimer.current);
+        closeTimer.current = null;
+      }
+      onClosed();
+    };
+    reveal.stopAnimation();
+    Animated.spring(reveal, {
       toValue: 0,
-      duration: 150,
-      easing: Easing.in(Easing.quad),
+      stiffness: 820,
+      damping: 54,
+      mass: 0.85,
+      overshootClamping: true,
+      restDisplacementThreshold: 0.006,
+      restSpeedThreshold: 0.04,
       useNativeDriver: true,
-    }).start();
-    closeTimer.current = setTimeout(onClosed, 155);
+    }).start(({ finished }) => {
+      if (finished) finish();
+    });
+    closeTimer.current = setTimeout(finish, 260);
   }, [onClosed, reducedMotion, reveal]);
 
   const chooseProblemView = (next: ProblemView) => {
@@ -336,14 +468,15 @@ function LessonProblemModal({
     }
     Animated.spring(tabProgress, {
       toValue: target,
-      tension: 250,
-      friction: 24,
+      tension: 255,
+      friction: 23,
       useNativeDriver: true,
     }).start();
   };
 
-  const sheetOpacity = reveal.interpolate({ inputRange: [0, 0.78, 1], outputRange: [0, 1, 1] });
-  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [60, 0] });
+  const scrimOpacity = reveal.interpolate({ inputRange: [0, 0.72, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
+  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [400, 0], extrapolate: 'clamp' });
+  const sheetScale = reveal.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1], extrapolate: 'clamp' });
   const statementOpacity = tabProgress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   const statementShift = tabProgress.interpolate({ inputRange: [0, 1], outputRange: [0, -18] });
   const photoOpacity = tabProgress.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
@@ -356,16 +489,17 @@ function LessonProblemModal({
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
+      onShow={launchOpen}
       onRequestClose={requestClose}
     >
       <View style={styles.modalLayer}>
-        <Animated.View pointerEvents="none" style={[styles.scrim, { opacity: reveal }]} />
+        <Animated.View pointerEvents="none" style={[styles.scrim, { opacity: scrimOpacity }]} />
         <Pressable accessible={false} onPress={requestClose} style={StyleSheet.absoluteFill} />
         <Animated.View
           accessibilityViewIsModal
           style={[
             styles.problemSheet,
-            { paddingBottom: bottomSpace + 14, opacity: sheetOpacity, transform: [{ translateY: sheetTranslateY }] },
+            { paddingBottom: bottomSpace + 14, transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }] },
           ]}
         >
           <LinearGradient
