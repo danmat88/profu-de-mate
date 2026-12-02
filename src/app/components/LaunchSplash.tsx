@@ -230,6 +230,7 @@ export function LaunchSplash({
   visualsReady,
   onboardingPending = false,
   homeCurtainHandoff = false,
+  startupReady = false,
   reducedMotion,
   onIntroSettled,
   onRevealStart,
@@ -647,14 +648,24 @@ export function LaunchSplash({
   }, [finishOnce, imageReady, nativeSplashHidden, ready, sceneReady, visualsReady, wordmarkReady]);
 
   // Ultimate un-gated failsafe if a bundled image callback never fires.
+  // Armed on startupReady (not only ready) so a missed image onLoadEnd can
+  // never deadlock the splashIntroDone -> NavigationContainer mount chain.
   useEffect(() => {
-    if (!ready) return undefined;
+    if (!ready && !startupReady) return undefined;
+    const introRescue = setTimeout(() => {
+      void SplashScreen.hideAsync().catch(() => undefined);
+      setNativeSplashHidden(true);
+      notifyIntroSettledOnce();
+    }, 4_500);
     const failsafe = setTimeout(() => {
       void SplashScreen.hideAsync().catch(() => undefined);
       finishOnce();
     }, 6_000);
-    return () => clearTimeout(failsafe);
-  }, [finishOnce, ready]);
+    return () => {
+      clearTimeout(introRescue);
+      clearTimeout(failsafe);
+    };
+  }, [finishOnce, notifyIntroSettledOnce, ready, startupReady]);
 
   // Strictly memoized Fabric-safe native interpolations.
   const gradientRevealStyle = useMemo(() => ({
@@ -1369,7 +1380,7 @@ export function LaunchSplash({
               <View style={styles.moodDotHalo}>
                 <View style={styles.moodDot} />
               </View>
-              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.moodText}>
+              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.moodText}>
                 {mood.greeting}
               </Text>
             </View>
@@ -1618,7 +1629,7 @@ export function LaunchSplash({
               />
               <CachedInsetRelief borderRadius={radii.pill} shadow={SPLASH_SHADOWS.formulaInset} zIndex={1} />
               <Text accessible={false} style={styles.formulaSpark}>✦</Text>
-              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.formulaText}>
+              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.formulaText}>
                 {mood.formula}
               </Text>
             </View>

@@ -908,6 +908,7 @@ test('Streak milestones, StatusBar root lock, and delayed AI cancel stay intact'
   assert.match(overlaySource, /AI_OVERLAY_CANCEL_REVEAL_MS\s*=\s*12_000/);
   assert.match(overlaySource, /onCancel\?:\s*\(\)\s*=>\s*void/);
   const practiceSessionSource = await readFile(path.resolve('src/features/practice/screens/PracticeSessionScreen.tsx'), 'utf8');
-  assert.match(practiceSessionSource, /onCancel=\{similarBusy \? handleCancelSimilar : undefined\}/);
+  assert.match(practiceSessionSource, /onCancel=\{similarBusy \? handleCancelSimilar : explainAiBusy \? handleCancelExplainAi : undefined\}/);
   assert.match(practiceSessionSource, /similarRequestSeqRef/);
+  assert.match(practiceSessionSource, /explainRequestSeqRef/);
 });

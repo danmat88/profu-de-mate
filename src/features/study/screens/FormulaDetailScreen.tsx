@@ -1,4 +1,4 @@
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -54,12 +54,13 @@ type Props = StackScreenProps<RootStackParamList, 'FormulaDetail'>;
  * and 1-tap AI exercise generation tailored directly to the active formula.
  */
 export function FormulaDetailScreen({ navigation, route }: Props) {
+  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
-  const profile = useStudyProfile();
+  const profile = useStudyProfile(isFocused);
 
   const sequenceIds = useMemo(
     () => (route.params.formulaIds && route.params.formulaIds.length > 0
@@ -243,12 +244,12 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
             </IconButton>
 
             <View style={styles.canopyCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 {categoryMeta.shortLabel}
               </Text>
               <View style={styles.canopyEyebrowRow}>
                 <View style={styles.canopyEyebrowDot} />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                   {eyebrowText}
                 </Text>
               </View>
@@ -281,7 +282,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
                 padBottom={10}
               />
               <View style={[styles.catDot, { backgroundColor: categoryMeta.accent }]} />
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.categoryPillText}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.2} style={styles.categoryPillText}>
                 {formula.examTag ?? categoryMeta.label}
               </Text>
             </View>

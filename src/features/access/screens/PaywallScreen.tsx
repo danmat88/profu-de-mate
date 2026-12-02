@@ -75,6 +75,8 @@ export function PaywallScreen({ navigation, route }: Props) {
     ? tierPackages.annual ? 'annual' : 'monthly'
     : selected;
   const [busy, setBusy] = useState<PremiumAction>(null);
+  const busyRef = useRef<PremiumAction>(null);
+  busyRef.current = busy;
   const activeBusy: PremiumAction = busy ?? (identityTransitionBusy ? 'google' : null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -139,6 +141,7 @@ export function PaywallScreen({ navigation, route }: Props) {
     const cached = getCachedPremiumOffer();
     setOfferState(cached ? { status: 'ready', value: cached } : null);
     if (!ambientActive) return undefined;
+    if (busyRef.current !== null) return undefined;
     if (!maxActive && isPurchasesConfigured() && (!googleLinked || Boolean(access?.purchaseUserId))) {
       void offerTask.run();
     }
@@ -211,6 +214,7 @@ export function PaywallScreen({ navigation, route }: Props) {
       const session = captureSession();
       const next = await purchasePremium(planToBuy, {
         replaceProductId: effectiveAccess.premium.active ? effectiveAccess.premium.productId : null,
+        expectedTier: targetTier,
       });
       assertSessionActive(session);
       if (!mountedRef.current) return;

@@ -8,7 +8,7 @@ import {
 import { getAuth, getIdToken, signInAnonymously, signOut, type User } from '@react-native-firebase/auth';
 import { authSessionIdentityKey } from './authSessionIdentity';
 import { isTerminalAuthSessionError, isUnauthenticatedCallableError } from './firebaseAuthRecovery';
-import { SessionChangedError } from './sessionGuard';
+import { invalidateSessionOperations, SessionChangedError } from './sessionGuard';
 import { withDeadline } from '../utils/latestTask';
 
 const AUTH_OPERATION_TIMEOUT_MS = 10_000;
@@ -17,18 +17,32 @@ const APP_CHECK_ATTEMPT_TIMEOUT_MS = 8_000;
 let initialization: Promise<User> | null = null;
 let appCheckVerification: Promise<void> | null = null;
 let authVerification: { sessionKey: string; promise: Promise<User> } | null = null;
+let terminalReplacement: { sessionKey: string; generation: number; promise: Promise<User> } | null = null;
+let freshlyCreatedAnonymousUid: string | null = null;
 let appCheckInstance: AppCheck | null = null;
 let initializationGeneration = 0;
 let locallyDeletedUserId: string | null = null;
 let terminalSessionRecoveryActive = false;
 let terminalSessionCleanup: (() => void) | null = null;
+let terminalSessionRotated: ((user: User) => void) | null = null;
 
 export function registerTerminalSessionCleanup(handler: () => void): void {
   terminalSessionCleanup = handler;
 }
 
+export function registerTerminalSessionRotated(handler: ((user: User) => void) | null): void {
+  terminalSessionRotated = handler;
+}
+
 export function isTerminalSessionRecoveryInFlight(): boolean {
   return terminalSessionRecoveryActive;
+}
+
+export function seedVerifiedFirebaseSession(user: User): void {
+  const sessionKey = authSessionIdentityKey(user);
+  if (!sessionKey) return;
+  initialization = Promise.resolve(user);
+  authVerification = { sessionKey, promise: Promise.resolve(user) };
 }
 
 function assertInitializationCurrent(generation: number): void {
@@ -69,46 +83,73 @@ async function currentOrAnonymousUser(): Promise<User> {
   // protected operation needs one. A forced token refresh here would turn
   // every cold start into an unnecessary network dependency.
   if (current) return current;
-  return (await withDeadline(signInAnonymously(auth), AUTH_OPERATION_TIMEOUT_MS, 'Autentificarea anonimă a expirat.')).user;
+  const created = (await withDeadline(signInAnonymously(auth), AUTH_OPERATION_TIMEOUT_MS, 'Autentificarea anonimă a expirat.')).user;
+  freshlyCreatedAnonymousUid = created.uid;
+  return created;
 }
 
-async function replaceTerminalFirebaseSession(expectedSessionKey: string, generation = initializationGeneration): Promise<User> {
+function replaceTerminalFirebaseSession(expectedSessionKey: string, generation = initializationGeneration): Promise<User> {
   assertInitializationCurrent(generation);
-  const auth = getAuth(getApp());
-  const active = auth.currentUser;
-  const activeSessionKey = authSessionIdentityKey(active);
-
-  // Another account transition won the race. Never sign that newer identity
-  // out while recovering an older request.
-  if (active && activeSessionKey !== expectedSessionKey) return active;
-
-  terminalSessionRecoveryActive = true;
-  try {
-    if (active) await signOut(auth).catch(() => undefined);
-    assertInitializationCurrent(generation);
-    try {
-      terminalSessionCleanup?.();
-    } catch {
-      // Local cache wipe is best-effort during terminal auth rotation.
-    }
-    const replacement = (await withDeadline(
-      signInAnonymously(auth),
-      AUTH_OPERATION_TIMEOUT_MS,
-      'Autentificarea anonimă a expirat.',
-    )).user;
-    assertInitializationCurrent(generation);
-    initialization = Promise.resolve(replacement);
-    authVerification = null;
-    return replacement;
-  } finally {
-    terminalSessionRecoveryActive = false;
+  if (terminalReplacement?.sessionKey === expectedSessionKey && terminalReplacement.generation === generation) {
+    return terminalReplacement.promise;
   }
+  const promise = (async () => {
+    const auth = getAuth(getApp());
+    const active = auth.currentUser;
+    const activeSessionKey = authSessionIdentityKey(active);
+
+    // Another account transition won the race. Never sign that newer identity
+    // out while recovering an older request.
+    if (active && activeSessionKey !== expectedSessionKey) return active;
+
+    // Clear stale auth singletons before signing out so a transient sign-out
+    // or sign-in failure can never leave the deleted user cached.
+    initialization = null;
+    authVerification = null;
+    terminalSessionRecoveryActive = true;
+    try {
+      if (active) await signOut(auth).catch(() => undefined);
+      assertInitializationCurrent(generation);
+      invalidateSessionOperations();
+      try {
+        terminalSessionCleanup?.();
+      } catch {
+        // Local cache wipe is best-effort during terminal auth rotation.
+      }
+      const replacement = (await withDeadline(
+        signInAnonymously(auth),
+        AUTH_OPERATION_TIMEOUT_MS,
+        'Autentificarea anonimă a expirat.',
+      )).user;
+      assertInitializationCurrent(generation);
+      const replacementKey = authSessionIdentityKey(replacement);
+      initialization = Promise.resolve(replacement);
+      authVerification = replacementKey ? { sessionKey: replacementKey, promise: Promise.resolve(replacement) } : null;
+      try {
+        terminalSessionRotated?.(replacement);
+      } catch {
+        // Context notification is best-effort.
+      }
+      return replacement;
+    } finally {
+      terminalSessionRecoveryActive = false;
+    }
+  })().finally(() => {
+    if (terminalReplacement?.promise === promise) terminalReplacement = null;
+  });
+  terminalReplacement = { sessionKey: expectedSessionKey, generation, promise };
+  return promise;
 }
 
 async function verifyServerAuthSession(user: User): Promise<User> {
   const generation = initializationGeneration;
   const sessionKey = authSessionIdentityKey(user);
   if (!sessionKey) return currentOrAnonymousUser();
+  if (freshlyCreatedAnonymousUid && user.uid === freshlyCreatedAnonymousUid && user.isAnonymous) {
+    freshlyCreatedAnonymousUid = null;
+    authVerification = { sessionKey, promise: Promise.resolve(user) };
+    return user;
+  }
   if (authVerification?.sessionKey === sessionKey) return authVerification.promise;
 
   const promise = withDeadline(getIdToken(user, true), AUTH_OPERATION_TIMEOUT_MS, 'Verificarea sesiunii a expirat.')
@@ -118,12 +159,12 @@ async function verifyServerAuthSession(user: User): Promise<User> {
       return authSessionIdentityKey(active) === sessionKey ? user : currentOrAnonymousUser();
     })
     .catch((error: unknown) => {
+      if (authVerification?.sessionKey === sessionKey) authVerification = null;
       assertInitializationCurrent(generation);
       if (!isTerminalAuthSessionError(error)) {
         // A temporary network / Play Services failure must not poison the
         // process-wide verification cache. The next protected request gets a
         // clean retry without forcing the user to restart the app.
-        if (authVerification?.sessionKey === sessionKey) authVerification = null;
         throw error;
       }
       return replaceTerminalFirebaseSession(sessionKey, generation);
@@ -168,32 +209,37 @@ async function ensureAppCheckReady(appCheck: AppCheck): Promise<void> {
   throw error;
 }
 
+function ensureAppCheckInitialized(): AppCheck | null {
+  const appCheckMode = configuredAppCheckMode();
+  if (appCheckMode === 'none') return null;
+  if (!appCheckInstance) {
+    const app = getApp();
+    const useDebugAppCheck = appCheckMode === 'debug';
+    const sharedDebugToken = process.env.EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN?.trim();
+    if (!__DEV__ && useDebugAppCheck && !sharedDebugToken) {
+      throw new Error('Firebase App Check debug token is missing from the EAS build environment.');
+    }
+    const provider = new ReactNativeFirebaseAppCheckProvider();
+    provider.configure({
+      android: {
+        provider: useDebugAppCheck ? 'debug' : 'playIntegrity',
+        ...(useDebugAppCheck && sharedDebugToken ? { debugToken: sharedDebugToken } : {}),
+      },
+      apple: {
+        provider: useDebugAppCheck ? 'debug' : 'appAttestWithDeviceCheckFallback',
+        ...(useDebugAppCheck && sharedDebugToken ? { debugToken: sharedDebugToken } : {}),
+      },
+    });
+    appCheckInstance = initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
+  }
+  return appCheckInstance;
+}
+
 export function initializeFirebaseServices(): Promise<User> {
   if (initialization) return initialization;
   const generation = initializationGeneration;
   const operation = (async () => {
-    const app = getApp();
-    const appCheckMode = configuredAppCheckMode();
-    if (appCheckMode !== 'none' && !appCheckInstance) {
-      const useDebugAppCheck = appCheckMode === 'debug';
-      const sharedDebugToken = process.env.EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN?.trim();
-      if (!__DEV__ && useDebugAppCheck && !sharedDebugToken) {
-        throw new Error('Firebase App Check debug token is missing from the EAS build environment.');
-      }
-      const provider = new ReactNativeFirebaseAppCheckProvider();
-      provider.configure({
-        android: {
-          provider: useDebugAppCheck ? 'debug' : 'playIntegrity',
-          ...(useDebugAppCheck && sharedDebugToken ? { debugToken: sharedDebugToken } : {}),
-        },
-        apple: {
-          provider: useDebugAppCheck ? 'debug' : 'appAttestWithDeviceCheckFallback',
-          ...(useDebugAppCheck && sharedDebugToken ? { debugToken: sharedDebugToken } : {}),
-        },
-      });
-      appCheckInstance = initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
-    }
-
+    ensureAppCheckInitialized();
     const user = await currentOrAnonymousUser();
     assertInitializationCurrent(generation);
     return user;
@@ -207,18 +253,19 @@ export function initializeFirebaseServices(): Promise<User> {
 
 export async function initializeVerifiedFirebaseServices(): Promise<User> {
   const generation = initializationGeneration;
-  const initializedUser = await initializeFirebaseServices();
-  assertInitializationCurrent(generation);
-  const verifiedUser = verifyServerAuthSession(initializedUser);
-  if (configuredAppCheckMode() === 'none') return verifiedUser;
-  if (!appCheckInstance) throw new Error('Firebase App Check nu a fost inițializat.');
-  if (!appCheckVerification) {
-    appCheckVerification = ensureAppCheckReady(appCheckInstance).catch((error) => {
+  const appCheck = ensureAppCheckInitialized();
+  // Overlap App Check attestation with Firebase session creation/restoration.
+  if (appCheck && !appCheckVerification) {
+    appCheckVerification = ensureAppCheckReady(appCheck).catch((error) => {
       appCheckVerification = null;
       throw error;
     });
   }
-  const [user] = await Promise.all([verifiedUser, appCheckVerification]);
+  const initializedUser = await initializeFirebaseServices();
+  assertInitializationCurrent(generation);
+  const verifiedUser = verifyServerAuthSession(initializedUser);
+  if (!appCheck) return verifiedUser;
+  const [user] = await Promise.all([verifiedUser, appCheckVerification!]);
   assertInitializationCurrent(generation);
   if (authSessionIdentityKey(getAuth(getApp()).currentUser) !== authSessionIdentityKey(user)) throw new SessionChangedError();
   return user;
@@ -240,7 +287,7 @@ export async function recoverFirebaseSessionAfterCallableFailure(
   if (!active || authSessionIdentityKey(active) !== expectedSessionKey) return null;
 
   try {
-    await getIdToken(active, true);
+    await withDeadline(getIdToken(active, true), AUTH_OPERATION_TIMEOUT_MS, 'Verificarea sesiunii a expirat.');
     assertInitializationCurrent(generation);
     return active;
   } catch (refreshError) {
@@ -249,11 +296,18 @@ export async function recoverFirebaseSessionAfterCallableFailure(
   }
 }
 
-export function resetFirebaseInitialization() {
+/** Clears cached auth session state while keeping verified App Check attestation intact. */
+export function resetFirebaseAuthState() {
   initializationGeneration += 1;
   initialization = null;
-  appCheckVerification = null;
   authVerification = null;
+  terminalReplacement = null;
+  freshlyCreatedAnonymousUid = null;
+}
+
+export function resetFirebaseInitialization() {
+  resetFirebaseAuthState();
+  appCheckVerification = null;
 }
 
 export function markFirebaseUserDeleted(uid: string): void {

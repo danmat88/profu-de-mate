@@ -18,6 +18,9 @@ function createGoogleConnectHarness(options: {
   lagAuthUpdateMs?: number;
   failPostAuthTokenRefresh?: boolean;
   throwCancelled?: boolean;
+  returnCancelled?: boolean;
+  prepareMerge?: () => Promise<{ data: { ticket: string } }>;
+  onExplicitSignIn?: () => Promise<{ type: string; data: { idToken: string } | null }>;
 } = {}) {
   const anonUser: MockUser = { uid: 'anon-1', isAnonymous: true, providerData: [] };
   const linkedSameUidUser: MockUser = {
@@ -34,6 +37,7 @@ function createGoogleConnectHarness(options: {
   const listeners = new Set<(user: MockUser | null) => void>();
   const disk = new Map<string, string>();
   const diagnosticContexts: string[] = [];
+  const events: string[] = [];
   let mergeCompletedCount = 0;
 
   const scheduleAuthCommit = (nextUser: MockUser) => {
@@ -58,6 +62,7 @@ function createGoogleConnectHarness(options: {
         return () => listeners.delete(cb);
       },
       linkWithCredential: async () => {
+        events.push('linkWithCredential');
         if (options.collision) {
           throw Object.assign(new Error('in use'), { code: 'auth/credential-already-in-use' });
         }
@@ -67,6 +72,7 @@ function createGoogleConnectHarness(options: {
         return { user: linkedSameUidUser };
       },
       signInWithCredential: async () => {
+        events.push('signInWithCredential');
         scheduleAuthCommit(existingGoogleUser);
         return { user: existingGoogleUser };
       },
@@ -83,7 +89,12 @@ function createGoogleConnectHarness(options: {
       getFunctions: () => ({}),
       httpsCallable: (_f: unknown, name: string) => async () => {
         if (name === 'prepareAccountMerge') {
-          return { data: { ticket: '12345678-1234-1234-1234-123456789abc' } };
+          events.push('prepareAccountMerge:start');
+          const res = options.prepareMerge
+            ? await options.prepareMerge()
+            : { data: { ticket: '12345678-1234-1234-1234-123456789abc' } };
+          events.push('prepareAccountMerge:end');
+          return res;
         }
         if (name === 'completeAccountMergeWithGoogle') {
           mergeCompletedCount += 1;
@@ -99,16 +110,27 @@ function createGoogleConnectHarness(options: {
     },
     'react-native-nitro-google-signin': {
       GoogleOneTapSignIn: {
-        configure() {},
-        checkPlayServices: async () => {},
+        configure() { events.push('configure'); },
+        checkPlayServices: async (showDialog = true) => { events.push(`checkPlayServices:${showDialog}`); },
         signIn: async () => {
+          events.push('signIn');
+          return { type: 'cancelled', data: null };
+        },
+        createAccount: async () => {
+          events.push('createAccount');
+          return { type: 'cancelled', data: null };
+        },
+        presentExplicitSignIn: async () => {
+          events.push('presentExplicitSignIn');
+          if (options.onExplicitSignIn) return options.onExplicitSignIn();
           if (options.throwCancelled) {
             throw Object.assign(new Error('User cancelled'), { code: 'SIGN_IN_CANCELLED' });
           }
+          if (options.returnCancelled) {
+            return { type: 'cancelled', data: null };
+          }
           return { type: 'success', data: { idToken: 'google-id-token' } };
         },
-        createAccount: async () => ({ type: 'cancelled', data: null }),
-        presentExplicitSignIn: async () => ({ type: 'cancelled', data: null }),
       },
       isCancelledResponse: (r: { type?: string }) => r?.type === 'cancelled',
       isNoSavedCredentialFoundResponse: (r: { type?: string }) => r?.type === 'noSavedCredentialFound',
@@ -149,8 +171,85 @@ function createGoogleConnectHarness(options: {
   });
 
   const service = load('src/features/access/services/commercial.ts');
-  return { service, authState, diagnosticContexts, getMergeCompletedCount: () => mergeCompletedCount };
+  return { service, authState, diagnosticContexts, events, getMergeCompletedCount: () => mergeCompletedCount };
 }
+
+test('connectWithGoogle opens explicit Google picker immediately in parallel with prepareAccountMerge and skips One-Tap waterfall', async () => {
+  let resolveMerge!: (value: { data: { ticket: string } }) => void;
+  const mergeDeferred = new Promise<{ data: { ticket: string } }>((resolve) => {
+    resolveMerge = resolve;
+  });
+  let pickerSawPendingMerge = false;
+  let releasePicker!: (value: { type: string; data: { idToken: string } | null }) => void;
+  const pickerDeferred = new Promise<{ type: string; data: { idToken: string } | null }>((resolve) => {
+    releasePicker = resolve;
+  });
+
+  const { service, events, getMergeCompletedCount } = createGoogleConnectHarness({
+    prepareMerge: () => mergeDeferred,
+    onExplicitSignIn: () => {
+      pickerSawPendingMerge = !events.includes('prepareAccountMerge:end');
+      return pickerDeferred;
+    },
+  });
+
+  await service.prewarmGoogleSignIn();
+  assert.deepEqual(events, ['configure', 'checkPlayServices:false']);
+
+  const connectPromise = service.connectWithGoogle();
+  // Yield microtasks so both parallel branches start.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+
+  assert.equal(pickerSawPendingMerge, true, 'Google account picker must open before prepareAccountMerge finishes');
+  assert.equal(events.includes('presentExplicitSignIn'), true);
+  assert.equal(events.includes('signIn'), false, 'explicit button tap must never waste time on One-Tap signIn() first');
+  assert.equal(events.includes('createAccount'), false, 'explicit button tap must never cascade through createAccount() on success');
+  assert.equal(events.includes('checkPlayServices:true'), false, 'prewarmed Play Services must not re-run blocking check on tap');
+  assert.equal(events.includes('linkWithCredential'), false, 'Firebase Auth must never switch before merge ticket is ready');
+
+  // User picks an account while prepareAccountMerge is still running: auth must wait for the ticket.
+  releasePicker({ type: 'success', data: { idToken: 'google-id-token' } });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(events.includes('linkWithCredential'), false, 'linkWithCredential must strictly wait for prepareAccountMerge');
+
+  resolveMerge({ data: { ticket: '12345678-1234-1234-1234-123456789abc' } });
+  const user = await connectPromise;
+  assert.ok(user);
+  assert.ok(events.indexOf('prepareAccountMerge:end') < events.indexOf('linkWithCredential'));
+  assert.equal(getMergeCompletedCount(), 1);
+});
+
+test('connectWithGoogle returns null immediately on picker cancel without waiting for a slow or failing prepareAccountMerge', async () => {
+  let rejectMerge!: (error: Error) => void;
+  const { service, events } = createGoogleConnectHarness({
+    returnCancelled: true,
+    prepareMerge: () => new Promise((_resolve, reject) => {
+      rejectMerge = reject;
+    }),
+  });
+
+  const result = await service.connectWithGoogle();
+  assert.equal(result, null);
+  assert.equal(events.includes('linkWithCredential'), false);
+
+  // Trigger a late rejection from the background merge call — must not cause an unhandled rejection.
+  rejectMerge(new Error('network dropped after cancel'));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+});
+
+test('connectWithGoogle preserves guest account untouched if prepareAccountMerge fails after user picks a Google account', async () => {
+  const { service, authState, events } = createGoogleConnectHarness({
+    prepareMerge: async () => {
+      throw Object.assign(new Error('unavailable'), { code: 'functions/unavailable' });
+    },
+  });
+
+  await assert.rejects(() => service.connectWithGoogle(), /unavailable/);
+  assert.equal(events.includes('linkWithCredential'), false);
+  assert.equal(events.includes('signInWithCredential'), false);
+  assert.equal(authState.currentUser?.uid, 'anon-1');
+  assert.equal(authState.currentUser?.isAnonymous, true);
+});
 
 test('connectWithGoogle waits for native auth.currentUser propagation after linkWithCredential without false failure', async () => {
   const { service, authState, getMergeCompletedCount } = createGoogleConnectHarness({
@@ -762,4 +861,103 @@ test('transient deadline-exceeded merge errors retain pending Google merge ticke
   mergeError = Object.assign(new Error('expired'), { code: 'functions/deadline-exceeded', details: { mergeReason: 'ticket_expired' } });
   await commercial.getCommercialAccess();
   assert.deepEqual(Array.from(await commercial.pendingGoogleMergeTickets(googleUser.uid)), []);
+});
+
+test('practiceStorage preserves tombstones, never grafts expired remote streaks onto today, and extends consecutive yesterday streaks', () => {
+  let savedText = '';
+  class MockFile {
+    exists = false;
+    create() { this.exists = true; }
+    textSync() { return savedText; }
+    write(value: string) { this.exists = true; savedText = value; }
+    delete() { this.exists = false; savedText = ''; }
+  }
+  const load = serviceLoader({
+    'expo-file-system': { File: MockFile, Paths: { document: 'doc' } },
+    react: { useSyncExternalStore: () => null },
+  });
+  const storage = load('src/features/practice/services/practiceStorage.ts');
+
+  // 1. Local daily activity today (streak 1) must NOT graft a 20-day streak from 30 days ago onto today.
+  storage.recordDailyStudyActivity('2026-12-01');
+  assert.equal(storage.getPracticeState().streakDays, 1);
+  storage.mergeRemotePracticeState({
+    streakDays: 20,
+    lastPracticeDateKey: '2026-11-01',
+    sessionsCompleted: Number.NaN,
+    totalAnswered: Number.POSITIVE_INFINITY,
+  });
+  assert.equal(storage.getPracticeState().lastPracticeDateKey, '2026-12-01');
+  assert.equal(storage.getPracticeState().streakDays, 1);
+  assert.equal(storage.getPracticeState().bestStreakDays, 20);
+  assert.equal(storage.getPracticeState().sessionsCompleted, 0);
+
+  // 2. Merging a remote yesterday streak (5 days) with today offline activity (1 day) extends to 6 days.
+  storage.clearPracticeLocalState();
+  storage.recordDailyStudyActivity('2026-12-01');
+  storage.mergeRemotePracticeState({
+    streakDays: 5,
+    lastPracticeDateKey: '2026-11-30',
+  });
+  assert.equal(storage.getPracticeState().lastPracticeDateKey, '2026-12-01');
+  assert.equal(storage.getPracticeState().streakDays, 6);
+
+  // 3. Local mistake dismissal and mastered-question regression survive stale remote merges.
+  storage.clearPracticeLocalState();
+  storage.recordPracticeAnswer('q-dismiss', false, true);
+  storage.removeWrongQuestion('q-dismiss');
+  storage.recordPracticeAnswer('q-regress', true, true);
+  storage.recordPracticeAnswer('q-regress', false, true);
+  storage.mergeRemotePracticeState({
+    wrongQuestionIds: ['q-dismiss'],
+    masteredQuestionIds: ['q-regress'],
+  });
+  assert.equal(storage.getPracticeState().wrongQuestionIds.includes('q-dismiss'), false);
+  assert.equal(storage.getPracticeState().masteredQuestionIds.includes('q-regress'), false);
+  assert.equal(storage.getPracticeState().wrongQuestionIds.includes('q-regress'), true);
+});
+
+test('studyStorage tombstones prevent stale remote merges from resurrecting unstarred formulas', () => {
+  let savedText = '';
+  class MockFile {
+    exists = false;
+    create() { this.exists = true; }
+    textSync() { return savedText; }
+    write(value: string) { this.exists = true; savedText = value; }
+    delete() { this.exists = false; savedText = ''; }
+  }
+  const load = serviceLoader({
+    'expo-file-system': { File: MockFile, Paths: { document: 'doc' } },
+    react: { useSyncExternalStore: () => null },
+  });
+  const study = load('src/features/study/services/studyStorage.ts');
+  study.toggleFavoriteFormula('alg-ecuatie-gr2');
+  assert.deepEqual(Array.from(study.getStudyProfile().favoriteFormulaIds), ['alg-ecuatie-gr2']);
+  study.toggleFavoriteFormula('alg-ecuatie-gr2');
+  assert.deepEqual(Array.from(study.getStudyProfile().favoriteFormulaIds), []);
+
+  // Stale cloud snapshot still containing the unstarred formula must not resurrect it.
+  study.mergeRemoteStudyProfile({
+    favoriteFormulaIds: ['alg-ecuatie-gr2', 'geo-pitagora-metrice'],
+  });
+  assert.deepEqual(Array.from(study.getStudyProfile().favoriteFormulaIds), ['geo-pitagora-metrice']);
+});
+
+test('examDraftStorage increments epoch on clearExamDraft so stale screens cannot resurrect cleared drafts', () => {
+  let savedText = '';
+  class MockFile {
+    exists = false;
+    create() { this.exists = true; }
+    textSync() { return savedText; }
+    write(value: string) { this.exists = true; savedText = value; }
+    delete() { this.exists = false; savedText = ''; }
+  }
+  const load = serviceLoader({
+    'expo-file-system': { File: MockFile, Paths: { document: 'doc' } },
+    react: { useSyncExternalStore: () => null },
+  });
+  const drafts = load('src/features/exams/services/examDraftStorage.ts');
+  const before = drafts.getExamDraftEpoch();
+  drafts.clearExamDraft();
+  assert.equal(drafts.getExamDraftEpoch(), before + 1);
 });

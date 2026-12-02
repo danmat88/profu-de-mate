@@ -40,7 +40,26 @@ const DEFAULT_PRACTICE_STATE: PracticeState = {
 const practiceFile = new File(Paths.document, 'study-practice-v1.json');
 
 let cachedState: PracticeState | null = null;
+let removedWrongIds = new Set<string>();
+let regressedQuestionIds = new Set<string>();
 const listeners = new Set<() => void>();
+
+function safeNonNegInt(value: unknown, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.min(max, Math.max(0, Math.floor(value)));
+}
+
+function dateKeyDiffDays(laterKey: string, earlierKey: string): number | null {
+  const parse = (key: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+    if (!m) return null;
+    return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000);
+  };
+  const later = parse(laterKey);
+  const earlier = parse(earlierKey);
+  if (later === null || earlier === null) return null;
+  return later - earlier;
+}
 
 function sanitizeStringList(value: unknown, limit: number): readonly string[] {
   if (!Array.isArray(value)) return [];
@@ -93,34 +112,51 @@ function mergeActiveDateKeys(
 
 function readFromDisk(): PracticeState {
   try {
-    if (!practiceFile.exists) return DEFAULT_PRACTICE_STATE;
-    const parsed = JSON.parse(practiceFile.textSync()) as Partial<PracticeState>;
-    const lastPracticeDateKey = typeof parsed.lastPracticeDateKey === 'string'
+    if (!practiceFile.exists) {
+      removedWrongIds = new Set();
+      regressedQuestionIds = new Set();
+      return DEFAULT_PRACTICE_STATE;
+    }
+    const parsed = JSON.parse(practiceFile.textSync()) as Partial<PracticeState> & {
+      _removedWrongIds?: unknown;
+      _regressedQuestionIds?: unknown;
+    };
+    const lastPracticeDateKey = typeof parsed.lastPracticeDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastPracticeDateKey)
       ? parsed.lastPracticeDateKey
       : null;
-    const rawStreak = typeof parsed.streakDays === 'number' && Number.isFinite(parsed.streakDays)
-      ? Math.max(0, Math.floor(parsed.streakDays))
-      : 0;
-    const rawBest = typeof parsed.bestStreakDays === 'number' && Number.isFinite(parsed.bestStreakDays)
-      ? Math.max(rawStreak, Math.floor(parsed.bestStreakDays))
-      : rawStreak;
+    const rawStreak = safeNonNegInt(parsed.streakDays, 3650);
+    const rawBest = Math.max(rawStreak, safeNonNegInt(parsed.bestStreakDays, 3650));
     const activeDateKeys = mergeActiveDateKeys(
       sanitizeDateKeys(parsed.activeDateKeys),
       reconstructStreakDateKeys(lastPracticeDateKey, rawStreak, 14),
     );
+    const wrongQuestionIds = sanitizeStringList(parsed.wrongQuestionIds, 120);
+    const masteredQuestionIds = sanitizeStringList(parsed.masteredQuestionIds, 250);
+    const wrongSet = new Set(wrongQuestionIds);
+    const masteredSet = new Set(masteredQuestionIds);
+    removedWrongIds = new Set(
+      sanitizeStringList(parsed._removedWrongIds, 120).filter((id) => !wrongSet.has(id)),
+    );
+    regressedQuestionIds = new Set(
+      sanitizeStringList(parsed._regressedQuestionIds, 120).filter((id) => !masteredSet.has(id)),
+    );
+    const totalAnswered = safeNonNegInt(parsed.totalAnswered, 1_000_000);
+    const totalCorrect = Math.min(totalAnswered, safeNonNegInt(parsed.totalCorrect, 1_000_000));
     return {
-      wrongQuestionIds: sanitizeStringList(parsed.wrongQuestionIds, 120),
-      masteredQuestionIds: sanitizeStringList(parsed.masteredQuestionIds, 250),
+      wrongQuestionIds,
+      masteredQuestionIds,
       streakDays: rawStreak,
       bestStreakDays: rawBest,
       lastPracticeDateKey,
       activeDateKeys,
-      sessionsCompleted: typeof parsed.sessionsCompleted === 'number' ? Math.max(0, Math.floor(parsed.sessionsCompleted)) : 0,
-      totalAnswered: typeof parsed.totalAnswered === 'number' ? Math.max(0, Math.floor(parsed.totalAnswered)) : 0,
-      totalCorrect: typeof parsed.totalCorrect === 'number' ? Math.max(0, Math.floor(parsed.totalCorrect)) : 0,
+      sessionsCompleted: safeNonNegInt(parsed.sessionsCompleted, 100_000),
+      totalAnswered,
+      totalCorrect,
       recentSessions: sanitizeSessions(parsed.recentSessions),
     };
   } catch {
+    removedWrongIds = new Set();
+    regressedQuestionIds = new Set();
     return DEFAULT_PRACTICE_STATE;
   }
 }
@@ -128,7 +164,14 @@ function readFromDisk(): PracticeState {
 function writeToDisk(state: PracticeState): void {
   try {
     if (!practiceFile.exists) practiceFile.create({ intermediates: true });
-    practiceFile.write(JSON.stringify(state));
+    const serialized = removedWrongIds.size > 0 || regressedQuestionIds.size > 0
+      ? {
+          ...state,
+          ...(removedWrongIds.size > 0 ? { _removedWrongIds: Array.from(removedWrongIds).slice(0, 120) } : null),
+          ...(regressedQuestionIds.size > 0 ? { _regressedQuestionIds: Array.from(regressedQuestionIds).slice(0, 120) } : null),
+        }
+      : state;
+    practiceFile.write(JSON.stringify(serialized));
   } catch {
     // Keep in-memory practice state active even if disk write fails.
   }
@@ -178,6 +221,14 @@ export function recordPracticeAnswer(
   isCurated = true,
 ): PracticeState {
   const current = getPracticeState();
+  if (isCurated) {
+    removedWrongIds.delete(questionId);
+    if (correct) {
+      regressedQuestionIds.delete(questionId);
+    } else if (current.masteredQuestionIds.includes(questionId)) {
+      regressedQuestionIds.add(questionId);
+    }
+  }
   const nextWrong = !isCurated
     ? current.wrongQuestionIds
     : correct
@@ -255,6 +306,7 @@ export function recordCompletedPracticeSession(record: PracticeSessionRecord): P
 export function removeWrongQuestion(questionId: string): PracticeState {
   const current = getPracticeState();
   if (!current.wrongQuestionIds.includes(questionId)) return current;
+  removedWrongIds.add(questionId);
   return commit({
     ...current,
     wrongQuestionIds: current.wrongQuestionIds.filter((id) => id !== questionId),
@@ -263,6 +315,32 @@ export function removeWrongQuestion(questionId: string): PracticeState {
 
 function sameStringList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
+function mergeStreakStates(
+  localDate: string | null,
+  localStreak: number,
+  remoteDate: string | null,
+  remoteStreak: number,
+): { date: string | null; streak: number } {
+  if (!localDate && !remoteDate) return { date: null, streak: 0 };
+  if (!remoteDate) return { date: localDate, streak: localStreak };
+  if (!localDate) return { date: remoteDate, streak: remoteStreak };
+  if (localDate === remoteDate) {
+    return { date: localDate, streak: Math.max(localStreak, remoteStreak) };
+  }
+  if (localDate > remoteDate) {
+    const gap = dateKeyDiffDays(localDate, remoteDate);
+    if (gap === 1 && localStreak <= 1 && remoteStreak >= 1) {
+      return { date: localDate, streak: Math.min(3650, remoteStreak + 1) };
+    }
+    return { date: localDate, streak: localStreak };
+  }
+  const gap = dateKeyDiffDays(remoteDate, localDate);
+  if (gap === 1 && remoteStreak <= 1 && localStreak >= 1) {
+    return { date: remoteDate, streak: Math.min(3650, localStreak + 1) };
+  }
+  return { date: remoteDate, streak: remoteStreak };
 }
 
 export function mergeRemotePracticeState(remote: {
@@ -275,30 +353,59 @@ export function mergeRemotePracticeState(remote: {
   totalCorrect?: number;
 }): PracticeState {
   const current = getPracticeState();
+  const remoteMastered = sanitizeStringList(remote.masteredQuestionIds, 250);
+  const remoteMasteredSet = new Set(remoteMastered);
+  const remoteWrong = sanitizeStringList(remote.wrongQuestionIds, 120);
+  const remoteWrongSet = new Set(remoteWrong);
+
+  let tombstonesPruned = false;
+  for (const id of regressedQuestionIds) {
+    if (!remoteMasteredSet.has(id)) {
+      regressedQuestionIds.delete(id);
+      tombstonesPruned = true;
+    }
+  }
+  for (const id of removedWrongIds) {
+    if (!remoteWrongSet.has(id)) {
+      removedWrongIds.delete(id);
+      tombstonesPruned = true;
+    }
+  }
+
   const nextMastered = sanitizeStringList(
-    [...current.masteredQuestionIds, ...(remote.masteredQuestionIds ?? [])],
+    [...current.masteredQuestionIds, ...remoteMastered.filter((id) => !regressedQuestionIds.has(id))],
     250,
   );
   const masteredSet = new Set(nextMastered);
   const nextWrong = sanitizeStringList(
-    [...current.wrongQuestionIds, ...(remote.wrongQuestionIds ?? [])].filter((id) => !masteredSet.has(id)),
+    [...current.wrongQuestionIds, ...remoteWrong.filter((id) => !removedWrongIds.has(id))].filter((id) => !masteredSet.has(id)),
     120,
   );
-  const remoteDate = typeof remote.lastPracticeDateKey === 'string' ? remote.lastPracticeDateKey : null;
-  const nextDate = current.lastPracticeDateKey && remoteDate
-    ? (current.lastPracticeDateKey > remoteDate ? current.lastPracticeDateKey : remoteDate)
-    : (current.lastPracticeDateKey ?? remoteDate);
-  const nextStreak = Math.max(current.streakDays, typeof remote.streakDays === 'number' ? Math.floor(remote.streakDays) : 0);
-  const nextBest = Math.max(current.bestStreakDays, nextStreak);
+  const remoteDate = typeof remote.lastPracticeDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(remote.lastPracticeDateKey)
+    ? remote.lastPracticeDateKey
+    : null;
+  const remoteStreak = safeNonNegInt(remote.streakDays, 3650);
+  const mergedStreak = mergeStreakStates(
+    current.lastPracticeDateKey,
+    current.streakDays,
+    remoteDate,
+    remoteStreak,
+  );
+  const nextDate = mergedStreak.date;
+  const nextStreak = mergedStreak.streak;
+  const nextBest = Math.max(current.bestStreakDays, nextStreak, remoteStreak);
   const nextActiveDates = mergeActiveDateKeys(
     current.activeDateKeys,
-    reconstructStreakDateKeys(nextDate, nextStreak, 14),
+    [
+      ...reconstructStreakDateKeys(nextDate, nextStreak, 14),
+      ...reconstructStreakDateKeys(remoteDate, remoteStreak, 14),
+    ],
   );
-  const nextSessions = Math.max(current.sessionsCompleted, typeof remote.sessionsCompleted === 'number' ? Math.floor(remote.sessionsCompleted) : 0);
-  const nextAnswered = Math.max(current.totalAnswered, typeof remote.totalAnswered === 'number' ? Math.floor(remote.totalAnswered) : 0);
+  const nextSessions = Math.max(current.sessionsCompleted, safeNonNegInt(remote.sessionsCompleted, 100_000));
+  const nextAnswered = Math.max(current.totalAnswered, safeNonNegInt(remote.totalAnswered, 1_000_000));
   const nextCorrect = Math.min(
     nextAnswered,
-    Math.max(current.totalCorrect, typeof remote.totalCorrect === 'number' ? Math.floor(remote.totalCorrect) : 0),
+    Math.max(current.totalCorrect, safeNonNegInt(remote.totalCorrect, 1_000_000)),
   );
 
   if (
@@ -312,6 +419,7 @@ export function mergeRemotePracticeState(remote: {
     && nextAnswered === current.totalAnswered
     && nextCorrect === current.totalCorrect
   ) {
+    if (tombstonesPruned) writeToDisk(current);
     return current;
   }
 
@@ -331,6 +439,8 @@ export function mergeRemotePracticeState(remote: {
 
 export function clearPracticeLocalState(): void {
   cachedState = DEFAULT_PRACTICE_STATE;
+  removedWrongIds = new Set();
+  regressedQuestionIds = new Set();
   try {
     if (practiceFile.exists) practiceFile.delete();
   } catch {

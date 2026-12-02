@@ -306,7 +306,7 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
                 padX={10}
                 padBottom={12}
               />
-              <Text numberOfLines={2} style={styles.eyebrowText}>{eyebrow}</Text>
+              <Text style={styles.eyebrowText}>{eyebrow}</Text>
             </View>
 
             <Text style={styles.title}>{title}</Text>

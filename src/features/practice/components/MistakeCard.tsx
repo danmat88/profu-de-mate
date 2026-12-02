@@ -107,7 +107,7 @@ export const MistakeCard = memo(function MistakeCard({
         <View style={styles.topRow}>
           <View style={styles.topLeft}>
             <View style={[styles.metaDot, { backgroundColor: cat.accent }]} />
-            <Text numberOfLines={1} style={styles.metaCategory}>{cat.shortLabel}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.metaCategory}>{cat.shortLabel}</Text>
             <View style={styles.formatTag}>
               <Text style={styles.formatTagText}>
                 {item.kind === 'choice' ? 'Grilă' : 'Răspuns scurt'}
@@ -119,7 +119,7 @@ export const MistakeCard = memo(function MistakeCard({
           </View>
         </View>
 
-        <Text numberOfLines={2} style={styles.title}>{item.title}</Text>
+        <Text style={styles.title}>{item.title}</Text>
 
         {(previewText || renderedMath) ? (
           <View style={styles.previewBox}>
@@ -249,7 +249,7 @@ export function MistakeExplanationSheet({
       <View style={styles.sheetHeader}>
         <View style={styles.sheetHeaderCopy}>
           <Text style={styles.sheetEyebrow}>EXPLICAȚIE PAS CU PAS</Text>
-          <Text numberOfLines={2} style={styles.sheetTitle}>
+          <Text style={styles.sheetTitle}>
             {question.title}
           </Text>
         </View>
@@ -309,7 +309,7 @@ export function MistakeExplanationSheet({
             style={({ pressed }) => [styles.sheetFormulaBtn, pressed && styles.pressed]}
           >
             <AppIcon name="bookmark" size={19} />
-            <Text numberOfLines={2} style={styles.sheetFormulaText}>
+            <Text style={styles.sheetFormulaText}>
               Fișa formulei: {linkedFormula.title}
             </Text>
             <MiniGlyph name="next" size={14} color={colors.violetDeep} />

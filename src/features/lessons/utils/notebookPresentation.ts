@@ -300,10 +300,6 @@ function normalizedProblemText(content: RichContent) {
     .trim();
 }
 
-function truncateText(value: string, maxLength: number): string {
-  return value.length > maxLength ? `${value.slice(0, maxLength - 3).trimEnd()}…` : value;
-}
-
 function buildSnippet(identity: string, title: string, topic: string): string | null {
   const cleanIdentity = identity.trim();
   if (!cleanIdentity) return null;
@@ -314,7 +310,7 @@ function buildSnippet(identity: string, title: string, topic: string): string | 
   if (normTitle.length >= 12 && normId.startsWith(normTitle) && normId.length - normTitle.length < 8) {
     return null;
   }
-  return truncateText(cleanIdentity, 96);
+  return cleanIdentity;
 }
 
 function buildPrettySnippet(content: RichContent, title: string, topic: string): string | null {
@@ -349,7 +345,7 @@ function buildAnswerPreview(content: RichContent): string | null {
     .replace(/^(?:răspuns(?:\s+final)?|rezultat(?:\s+final)?)\s*:\s*/iu, '')
     .trim();
   if (!clean) return null;
-  return truncateText(clean, 56);
+  return clean;
 }
 
 const presentationCache = new WeakMap<StoredLesson, NotebookProblemPresentation>();
@@ -431,11 +427,20 @@ export function notebookTopicCounts(lessons: readonly StoredLesson[]): NotebookT
   ));
 }
 
+function normalizeNotebookSearch(value: string): string {
+  return value
+    .toLocaleLowerCase('ro-RO')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function lessonSearchableText(lesson: StoredLesson): string {
   const cached = searchableCache.get(lesson);
   if (cached !== undefined) return cached;
   const presentation = notebookProblemPresentation(lesson);
-  const searchable = [
+  const searchable = normalizeNotebookSearch([
     presentation.identity,
     presentation.prettySnippet ?? '',
     presentation.answerPreview ?? '',
@@ -443,7 +448,7 @@ function lessonSearchableText(lesson: StoredLesson): string {
     lesson.topic,
     ...lesson.problem.flatMap((block) => block.type === 'math' ? [block.latex, block.spoken] : []),
     ...lesson.finalAnswer.flatMap((block) => block.type === 'math' ? [block.latex, block.spoken] : []),
-  ].join(' ').toLocaleLowerCase('ro-RO');
+  ].join(' '));
   searchableCache.set(lesson, searchable);
   return searchable;
 }
@@ -454,12 +459,12 @@ export function filterNotebookLessons(
   queryText: string,
   topicFilter?: string | null,
 ) {
-  const query = queryText.trim().toLocaleLowerCase('ro-RO');
-  const normalizedTopic = topicFilter?.trim().toLocaleLowerCase('ro-RO') ?? '';
+  const query = normalizeNotebookSearch(queryText);
+  const normalizedTopic = topicFilter ? normalizeNotebookSearch(topicFilter) : '';
   if (filter === 'all' && !query && !normalizedTopic) return lessons;
   return lessons.filter((lesson) => {
     if (filter !== 'all' && lesson.mode !== filter) return false;
-    if (normalizedTopic && lesson.topic.trim().toLocaleLowerCase('ro-RO') !== normalizedTopic) return false;
+    if (normalizedTopic && normalizeNotebookSearch(lesson.topic) !== normalizedTopic) return false;
     if (!query) return true;
     return lessonSearchableText(lesson).includes(query);
   });

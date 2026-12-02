@@ -115,7 +115,7 @@ service cloud.firestore {
         && validProfile(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time;
-      allow delete: if owns(userId);
+      allow delete: if false;
 
       match /studyProgress/{docId} {
         allow get: if owns(userId) && docId == 'summary';

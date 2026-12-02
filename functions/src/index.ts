@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { deleteQueryInBatches } from './infrastructure/cleanup.js';
-import { createMathProvider } from './analysis/aiProvider.js';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -25,14 +24,13 @@ import {
   getCommercialConfig,
   identityFromAuthToken,
   readCommercialAccess,
+  readCommercialAccessWithBindingCheck,
   reconcileStaleAnalysisReservations,
   refundAnalysisQuota,
   reserveAnalysisQuota,
   settleAnalysisQuota,
 } from './access/commercialAccess.js';
-import { assertFirestoreSafeAnalysis } from './analysis/documentSize.js';
 import { initializeFeedbackRecord, submitFeedback } from './feedback/feedbackService.js';
-import { claimWelcomeDevice, welcomeClaimHash } from './access/deviceRecall.js';
 import {
   minimizeInstallationProfileForDeletion,
   removeOrRetainCommercialUsage,
@@ -40,21 +38,8 @@ import {
 } from './accounts/dataDeletion.js';
 import { ProviderCircuitBreaker } from './analysis/providerCircuitBreaker.js';
 import { ENFORCE_APP_CHECK } from './infrastructure/releaseSecurity.js';
-import { runProviderPipeline } from './analysis/providerPipeline.js';
 import type { RenderedMathAnalysis } from './analysis/mathRenderer.js';
-import {
-  parseRevenueCatWebhook,
-  secureSecretEquals,
-  syncRevenueCatEntitlement,
-  verifyRevenueCatSignature,
-} from './billing/revenueCat.js';
-import { deferUnsafeRevenueCatDeletions, requestRevenueCatDeletionReview } from './billing/revenueCatDeletion.js';
 import { getAIAnalysisConfig } from './infrastructure/runtimeConfig.js';
-import { parseAnalysisStatusRequest, parseAnalyzeRequest } from './analysis/validation.js';
-import { parseGeneratePracticeRequest } from './study/practiceSchema.js';
-import { generateRenderedPracticeExercise, PracticeProviderError } from './study/practiceService.js';
-import { parseGradeExamSolutionRequest } from './study/examGradingSchema.js';
-import { ExamGradingProviderError, gradeExamSolutionWithAi } from './study/examGradingService.js';
 
 if (getApps().length === 0) initializeApp();
 
@@ -84,6 +69,17 @@ function safeErrorDescriptor(error: unknown): { name: string; code?: string } {
     name: typeof value.name === 'string' ? value.name.slice(0, 80) : 'UnknownError',
     ...(typeof value.code === 'string' ? { code: value.code.slice(0, 80) } : {}),
   };
+}
+
+function shouldTripCircuitBreaker(error: unknown): boolean {
+  if (error instanceof HttpsError) return false;
+  if (error && typeof error === 'object') {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function requestCommercialPrincipal(token: unknown, userId: string, installationToken?: unknown): CommercialPrincipal {
@@ -162,6 +158,7 @@ async function removePendingMergeSourcesForDeletion(
       deleteQueryInBatches(db, db.collection('_aiUsage').where('userId', '==', sourceUserId)),
       deleteQueryInBatches(db, db.collection('_analysisRequests').where('userId', '==', sourceUserId)),
       deleteQueryInBatches(db, db.collection('_commercialReservations').where('userId', '==', sourceUserId)),
+      db.collection('_commercialUsers').doc(`s_${sourceUserId}`).delete(),
       db.collection('_feedbackRateLimits').doc(sourceUserId).delete(),
     ]);
     await getAuth().deleteUser(sourceUserId).catch((error: unknown) => {
@@ -188,16 +185,29 @@ async function removePendingMergeSourcesForDeletion(
 export const analyzeMathImage = onCall({
   region: 'europe-west1',
   serviceAccount: AI_RUNTIME_SERVICE_ACCOUNT,
-  memory: '512MiB',
+  memory: '1GiB',
+  cpu: 1,
   timeoutSeconds: 120,
-  maxInstances: 3,
-  concurrency: 10,
+  maxInstances: 6,
+  concurrency: 4,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [openAiApiKey, commercialIdentityHmacKey],
 }, async (request) => {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'Trebuie să pornești aplicația din nou.');
   }
+
+  const [
+    { parseAnalyzeRequest },
+    { createMathProvider },
+    { PROVIDER_CALL_TIMEOUT_MS, PROVIDER_MEDIUM_CALL_TIMEOUT_MS, runProviderPipeline },
+    { assertFirestoreSafeAnalysis },
+  ] = await Promise.all([
+    import('./analysis/validation.js'),
+    import('./analysis/aiProvider.js'),
+    import('./analysis/providerPipeline.js'),
+    import('./analysis/documentSize.js'),
+  ]);
 
   const input = parseAnalyzeRequest(request.data);
   const requestRef = db.collection('_analysisRequests').doc(`${request.auth.uid}_${input.requestId}`);
@@ -206,6 +216,7 @@ export const analyzeMathImage = onCall({
 
   let commercialPrincipal: CommercialPrincipal | null = null;
   let quotaReserved = false;
+  let circuitProbeActive = false;
 
   try {
     const aiConfig = await getAIAnalysisConfig(db);
@@ -215,6 +226,7 @@ export const analyzeMathImage = onCall({
     if (!providerCircuit.canRequest()) {
       throw new HttpsError('unavailable', 'Profu’ este într-o scurtă pauză tehnică. Încearcă din nou peste un minut.');
     }
+    circuitProbeActive = true;
 
     const installationPrincipal = installationPrincipalId(input.installationToken, commercialIdentityHmacKey.value());
     commercialPrincipal = requestCommercialPrincipal(request.auth.token, request.auth.uid, input.installationToken);
@@ -234,6 +246,7 @@ export const analyzeMathImage = onCall({
     try {
       result = await runProviderPipeline({
         ...input,
+        callTimeoutMs: reasoningEffort === 'medium' ? PROVIDER_MEDIUM_CALL_TIMEOUT_MS : PROVIDER_CALL_TIMEOUT_MS,
         beforeGenerate: async () => {
           await consumeProviderAttempt(db, aiConfig.maxDailyRequests, Date.now(), request.auth!.uid);
           logger.info('Provider attempt reserved', { mode: input.mode });
@@ -251,8 +264,11 @@ export const analyzeMathImage = onCall({
         },
       });
       providerCircuit.recordSuccess();
+      circuitProbeActive = false;
     } catch (error) {
-      if (!(error instanceof HttpsError)) providerCircuit.recordFailure();
+      if (shouldTripCircuitBreaker(error)) providerCircuit.recordFailure();
+      else providerCircuit.releaseProbe();
+      circuitProbeActive = false;
       throw error;
     }
 
@@ -289,6 +305,7 @@ export const analyzeMathImage = onCall({
       undefined,
       (transaction) => assertAnalysisLease(transaction, db, request.auth!.uid, input.requestId, claim.leaseId),
       { expectedUserId: request.auth.uid },
+      { countTowardsRefundCap: result.status !== 'ready' },
     );
 
     logger.info('Math problem analyzed', {
@@ -300,6 +317,7 @@ export const analyzeMathImage = onCall({
 
     return response;
   } catch (error) {
+    if (circuitProbeActive) providerCircuit.releaseProbe();
     if (quotaReserved && commercialPrincipal) {
       await refundAnalysisQuota(
         db,
@@ -320,12 +338,15 @@ export const analyzeMathImage = onCall({
 export const getAnalysisStatus = onCall({
   region: 'europe-west1',
   serviceAccount: AI_RUNTIME_SERVICE_ACCOUNT,
-  memory: '256MiB',
+  memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 20,
-  maxInstances: 5,
+  maxInstances: 15,
+  concurrency: 40,
   enforceAppCheck: ENFORCE_APP_CHECK,
 }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sesiunea nu este validă.');
+  const { parseAnalysisStatusRequest } = await import('./analysis/validation.js');
   const { requestId } = parseAnalysisStatusRequest(request.data);
   const snapshot = await db.runTransaction(async (transaction) => {
     await assertUserActive(transaction, db, request.auth!.uid);
@@ -342,10 +363,11 @@ export const getAnalysisStatus = onCall({
 export const generatePracticeExercise = onCall({
   region: 'europe-west1',
   serviceAccount: AI_RUNTIME_SERVICE_ACCOUNT,
-  memory: '512MiB',
+  memory: '1GiB',
+  cpu: 1,
   timeoutSeconds: 95,
-  maxInstances: 3,
-  concurrency: 10,
+  maxInstances: 6,
+  concurrency: 4,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [openAiApiKey, commercialIdentityHmacKey],
 }, async (request) => {
@@ -353,17 +375,23 @@ export const generatePracticeExercise = onCall({
     throw new HttpsError('unauthenticated', 'Trebuie să pornești aplicația din nou.');
   }
 
+  const [
+    { parseGeneratePracticeRequest },
+    { generateRenderedPracticeExercise, PracticeProviderError },
+  ] = await Promise.all([
+    import('./study/practiceSchema.js'),
+    import('./study/practiceService.js'),
+  ]);
+
   const input = parseGeneratePracticeRequest(request.data);
   const installationPrincipal = installationPrincipalId(input.installationToken, commercialIdentityHmacKey.value());
   const commercialPrincipal = requestCommercialPrincipal(request.auth.token, request.auth.uid, input.installationToken);
   const reservationKey = `practice_${input.requestId}`;
   const leaseId = randomUUID();
   let quotaReserved = false;
+  let circuitProbeActive = false;
 
   try {
-    await db.runTransaction(async (transaction) => {
-      await assertUserActive(transaction, db, request.auth!.uid);
-    });
     const aiConfig = await getAIAnalysisConfig(db);
     if (!aiConfig.enabled) {
       throw new HttpsError('unavailable', 'Profu’ este într-o scurtă pauză tehnică. Încearcă din nou peste câteva minute.');
@@ -371,6 +399,7 @@ export const generatePracticeExercise = onCall({
     if (!providerCircuit.canRequest()) {
       throw new HttpsError('unavailable', 'Profu’ este într-o scurtă pauză tehnică. Încearcă din nou peste un minut.');
     }
+    circuitProbeActive = true;
 
     const reservedAccess = await reserveAnalysisQuota(
       db,
@@ -404,8 +433,11 @@ export const generatePracticeExercise = onCall({
         },
       });
       providerCircuit.recordSuccess();
+      circuitProbeActive = false;
     } catch (error) {
-      if (!(error instanceof HttpsError)) providerCircuit.recordFailure();
+      if (shouldTripCircuitBreaker(error)) providerCircuit.recordFailure();
+      else providerCircuit.releaseProbe();
+      circuitProbeActive = false;
       if (error instanceof PracticeProviderError) {
         throw new HttpsError(error.httpCode, error.userMessage);
       }
@@ -429,6 +461,7 @@ export const generatePracticeExercise = onCall({
     });
     return { exercise };
   } catch (error) {
+    if (circuitProbeActive) providerCircuit.releaseProbe();
     if (quotaReserved) {
       await refundAnalysisQuota(
         db,
@@ -448,10 +481,11 @@ export const generatePracticeExercise = onCall({
 export const gradeExamSolution = onCall({
   region: 'europe-west1',
   serviceAccount: AI_RUNTIME_SERVICE_ACCOUNT,
-  memory: '512MiB',
+  memory: '1GiB',
+  cpu: 1,
   timeoutSeconds: 100,
-  maxInstances: 3,
-  concurrency: 10,
+  maxInstances: 6,
+  concurrency: 4,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [openAiApiKey, commercialIdentityHmacKey],
 }, async (request) => {
@@ -459,17 +493,23 @@ export const gradeExamSolution = onCall({
     throw new HttpsError('unauthenticated', 'Trebuie să pornești aplicația din nou.');
   }
 
+  const [
+    { parseGradeExamSolutionRequest },
+    { ExamGradingProviderError, gradeExamSolutionWithAi },
+  ] = await Promise.all([
+    import('./study/examGradingSchema.js'),
+    import('./study/examGradingService.js'),
+  ]);
+
   const input = parseGradeExamSolutionRequest(request.data);
   const installationPrincipal = installationPrincipalId(input.installationToken, commercialIdentityHmacKey.value());
   const commercialPrincipal = requestCommercialPrincipal(request.auth.token, request.auth.uid, input.installationToken);
   const reservationKey = `grade_${input.requestId}`;
   const leaseId = randomUUID();
   let quotaReserved = false;
+  let circuitProbeActive = false;
 
   try {
-    await db.runTransaction(async (transaction) => {
-      await assertUserActive(transaction, db, request.auth!.uid);
-    });
     const aiConfig = await getAIAnalysisConfig(db);
     if (!aiConfig.enabled) {
       throw new HttpsError('unavailable', 'Profu’ este într-o scurtă pauză tehnică. Încearcă din nou peste câteva minute.');
@@ -477,6 +517,7 @@ export const gradeExamSolution = onCall({
     if (!providerCircuit.canRequest()) {
       throw new HttpsError('unavailable', 'Profu’ este într-o scurtă pauză tehnică. Încearcă din nou peste un minut.');
     }
+    circuitProbeActive = true;
 
     const reservedAccess = await reserveAnalysisQuota(
       db,
@@ -508,8 +549,11 @@ export const gradeExamSolution = onCall({
         },
       });
       providerCircuit.recordSuccess();
+      circuitProbeActive = false;
     } catch (error) {
-      if (!(error instanceof HttpsError)) providerCircuit.recordFailure();
+      if (shouldTripCircuitBreaker(error)) providerCircuit.recordFailure();
+      else providerCircuit.releaseProbe();
+      circuitProbeActive = false;
       if (error instanceof ExamGradingProviderError) {
         throw new HttpsError(error.httpCode, error.userMessage);
       }
@@ -525,6 +569,7 @@ export const gradeExamSolution = onCall({
       undefined,
       undefined,
       { expectedUserId: request.auth.uid, expectedLeaseId: leaseId },
+      { countTowardsRefundCap: grading.status !== 'graded' },
     );
     logger.info('Exam solution graded', {
       examId: input.examId,
@@ -534,6 +579,7 @@ export const gradeExamSolution = onCall({
     });
     return { grading };
   } catch (error) {
+    if (circuitProbeActive) providerCircuit.releaseProbe();
     if (quotaReserved) {
       await refundAnalysisQuota(
         db,
@@ -553,9 +599,11 @@ export const gradeExamSolution = onCall({
 export const submitLessonFeedback = onCall({
   region: 'europe-west1',
   serviceAccount: DATA_RUNTIME_SERVICE_ACCOUNT,
-  memory: '256MiB',
+  memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 20,
-  maxInstances: 5,
+  maxInstances: 15,
+  concurrency: 40,
   enforceAppCheck: ENFORCE_APP_CHECK,
 }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sesiunea nu este validă.');
@@ -566,9 +614,11 @@ export const submitLessonFeedback = onCall({
 export const getCommercialAccess = onCall({
   region: 'europe-west1',
   serviceAccount: DATA_RUNTIME_SERVICE_ACCOUNT,
-  memory: '256MiB',
+  memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 30,
-  maxInstances: 5,
+  maxInstances: 15,
+  concurrency: 40,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [commercialIdentityHmacKey],
 }, async (request) => {
@@ -586,7 +636,14 @@ export const getCommercialAccess = onCall({
     // the same idempotent recovery runs again on the next refresh.
     logger.warn('Stale quota reconciliation deferred', safeErrorDescriptor(error));
   });
-  if (principal.identity === 'google') {
+  const { access, needsBinding } = await readCommercialAccessWithBindingCheck(
+    db,
+    request.auth.uid,
+    principal,
+    Date.now(),
+    installationPrincipal,
+  );
+  if (principal.identity === 'google' && needsBinding) {
     await bindInstallationToAccount(
       db,
       installationPrincipal,
@@ -594,21 +651,17 @@ export const getCommercialAccess = onCall({
       request.auth.uid,
     );
   }
-  return readCommercialAccess(
-    db,
-    request.auth.uid,
-    principal,
-    Date.now(),
-    installationPrincipal,
-  );
+  return access;
 });
 
 export const prepareAccountLogout = onCall({
   region: 'europe-west1',
   serviceAccount: DATA_RUNTIME_SERVICE_ACCOUNT,
-  memory: '256MiB',
+  memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 30,
-  maxInstances: 5,
+  maxInstances: 15,
+  concurrency: 40,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [commercialIdentityHmacKey],
 }, async (request) => {
@@ -632,14 +685,17 @@ export const prepareAccountLogout = onCall({
 export const claimGuestWelcome = onCall({
   region: 'europe-west1',
   serviceAccount: DATA_RUNTIME_SERVICE_ACCOUNT,
-  memory: '256MiB',
+  memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 30,
-  maxInstances: 5,
+  maxInstances: 15,
+  concurrency: 40,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [commercialIdentityHmacKey],
 }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sesiunea nu este validă.');
   if (identityFromAuthToken(request.auth.token) !== 'anonymous') return { verified: true };
+  const { claimWelcomeDevice, welcomeClaimHash } = await import('./access/deviceRecall.js');
   const data = request.data && typeof request.data === 'object'
     ? request.data as { requestId?: unknown; integrityToken?: unknown; requestHash?: unknown; installationToken?: unknown }
     : {};
@@ -665,9 +721,11 @@ export const claimGuestWelcome = onCall({
 export const prepareAccountMerge = onCall({
   region: 'europe-west1',
   serviceAccount: DATA_RUNTIME_SERVICE_ACCOUNT,
-  memory: '256MiB',
+  memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 30,
-  maxInstances: 3,
+  maxInstances: 15,
+  concurrency: 40,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [commercialIdentityHmacKey],
 }, async (request) => {
@@ -684,8 +742,10 @@ export const completeAccountMergeWithGoogle = onCall({
   region: 'europe-west1',
   serviceAccount: DATA_RUNTIME_SERVICE_ACCOUNT,
   memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 120,
-  maxInstances: 2,
+  maxInstances: 6,
+  concurrency: 10,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [commercialIdentityHmacKey],
 }, async (request) => {
@@ -713,9 +773,11 @@ export const completeAccountMergeWithGoogle = onCall({
 export const syncPremiumAccess = revenueCatSecrets ? onCall({
   region: 'europe-west1',
   serviceAccount: DATA_RUNTIME_SERVICE_ACCOUNT,
-  memory: '256MiB',
+  memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 30,
-  maxInstances: 5,
+  maxInstances: 15,
+  concurrency: 40,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [revenueCatSecrets.apiKey, commercialIdentityHmacKey],
 }, async (request) => {
@@ -724,6 +786,7 @@ export const syncPremiumAccess = revenueCatSecrets ? onCall({
   if (identity !== 'google') {
     throw new HttpsError('failed-precondition', 'Conectează-te cu Google înainte să restaurezi abonamentul.');
   }
+  const { syncRevenueCatEntitlement } = await import('./billing/revenueCat.js');
   const config = await getCommercialConfig(db);
   const principal = requestCommercialPrincipal(request.auth.token, request.auth.uid);
   const rawInstallToken = request.data && typeof request.data === 'object'
@@ -750,15 +813,23 @@ export const syncPremiumAccess = revenueCatSecrets ? onCall({
 export const revenueCatWebhook = revenueCatSecrets ? onRequest({
   region: 'europe-west1',
   serviceAccount: DATA_RUNTIME_SERVICE_ACCOUNT,
-  memory: '256MiB',
+  memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 60,
-  maxInstances: 5,
+  maxInstances: 15,
+  concurrency: 40,
   secrets: [revenueCatSecrets.apiKey, revenueCatSecrets.webhookAuth, revenueCatSecrets.webhookSigning],
 }, async (request, response) => {
   if (request.method !== 'POST') {
     response.status(405).send('Method not allowed');
     return;
   }
+  const {
+    parseRevenueCatWebhook,
+    secureSecretEquals,
+    syncRevenueCatEntitlement,
+    verifyRevenueCatSignature,
+  } = await import('./billing/revenueCat.js');
   if (!secureSecretEquals(request.get('authorization'), revenueCatSecrets.webhookAuth.value())) {
     response.status(401).send('Unauthorized');
     return;
@@ -838,9 +909,11 @@ export const revenueCatWebhook = revenueCatSecrets ? onRequest({
 export const deleteMyData = onCall({
   region: 'europe-west1',
   serviceAccount: DATA_RUNTIME_SERVICE_ACCOUNT,
-  memory: '256MiB',
+  memory: '512MiB',
+  cpu: 1,
   timeoutSeconds: 120,
-  maxInstances: 3,
+  maxInstances: 6,
+  concurrency: 10,
   enforceAppCheck: ENFORCE_APP_CHECK,
   secrets: [commercialIdentityHmacKey],
 }, async (request) => {
@@ -862,6 +935,7 @@ export const deleteMyData = onCall({
     await beginAccountDeletion(db, userId);
     let revenueCatDeletionPending = false;
     if (revenueCatSecrets && principal.identity === 'google') {
+      const { requestRevenueCatDeletionReview } = await import('./billing/revenueCatDeletion.js');
       await requestRevenueCatDeletionReview(db, principal.principalId, userId);
       revenueCatDeletionPending = true;
       logger.warn('RevenueCat deletion requires review');
@@ -886,6 +960,7 @@ export const deleteMyData = onCall({
         ? removeOrRetainCommercialUsage(db, { identity: 'anonymous', principalId: installationPrincipal })
         : Promise.resolve(),
       deleteQueryInBatches(db, db.collection('_commercialReservations').where('userId', '==', userId)),
+      db.collection('_commercialUsers').doc(`s_${userId}`).delete(),
       db.collection('_feedbackRateLimits').doc(userId).delete(),
       deleteQueryInBatches(db, db.collection('_accountMergeTickets').where('sourceUserId', '==', userId)),
       deleteQueryInBatches(db, db.collection('_accountMergeTickets').where('targetUserId', '==', userId)),
@@ -916,6 +991,7 @@ export const retryRevenueCatDeletions = revenueCatSecrets ? onSchedule({
   memory: '256MiB',
   timeoutSeconds: 300,
 }, async () => {
+  const { deferUnsafeRevenueCatDeletions } = await import('./billing/revenueCatDeletion.js');
   const summary = await deferUnsafeRevenueCatDeletions(db);
   logger.info('RevenueCat deletion review queued', summary);
 }) : undefined;
@@ -927,7 +1003,8 @@ export const initializeFeedbackTriage = onDocumentCreated({
   memory: '256MiB',
   maxInstances: 2,
 }, async (event) => {
-  if (event.data) await initializeFeedbackRecord(db, event.data.ref);
+  if (!event.data || event.data.data()?.status !== undefined) return;
+  await initializeFeedbackRecord(db, event.data.ref);
 });
 
 export const cleanupExpiredData = onSchedule({

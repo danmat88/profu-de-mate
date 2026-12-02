@@ -8,7 +8,7 @@ import Purchases, {
   type PurchasesPackage,
   type StoreProductChangeInfo,
 } from 'react-native-purchases';
-import type { CommercialAccess } from '../../../shared/types';
+import type { CommercialAccess, PaidPlanTier } from '../../../shared/types';
 import { writeCachedCommercialAccess } from './commercialAccessCache';
 import { getInstallationToken } from '../../../shared/services/installationIdentity';
 import { initializeVerifiedFirebaseServices } from '../../../shared/services/firebase';
@@ -18,10 +18,12 @@ import { withDeadline } from '../../../shared/utils/latestTask';
 let configuredUserId: string | null = null;
 let purchasesSdkConfigured = false;
 let configuredSessionKey: string | null = null;
+let pendingRevenueCatLogout = false;
 let sdkQueue: Promise<unknown> = Promise.resolve();
 let billingOperationActive = false;
 let cachedOffer: { sessionKey: string; userId: string | null; savedAt: number; offer: PremiumOffer } | null = null;
 const OFFER_CACHE_MS = 5 * 60_000;
+const PURCHASE_SYNC_RETRY_DELAYS_MS = [0, 1_200, 2_500] as const;
 
 // Identity changes and transactions share a queue: a login cannot switch the
 // native customer underneath a purchase already presented by Google Play.
@@ -119,28 +121,44 @@ export function isPurchasesConfigured(): boolean {
   return Boolean(publicApiKey());
 }
 
+async function configureOrIdentifyInsideSdk(userId: string, session: ActiveSession): Promise<boolean> {
+  const apiKey = publicApiKey();
+  if (!apiKey) return false;
+  if (!/^g_[a-f0-9]{64}$/.test(userId)) throw new Error('Contul tău Google pentru Google Play nu este valid.');
+  assertSessionActive(session);
+  if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.DEBUG);
+  if (!purchasesSdkConfigured) {
+    Purchases.configure({ apiKey, appUserID: userId });
+    purchasesSdkConfigured = true;
+  } else if (configuredUserId !== userId || configuredSessionKey !== session.sessionKey || pendingRevenueCatLogout) {
+    configuredUserId = null;
+    configuredSessionKey = null;
+    await Purchases.logIn(userId);
+    assertSessionActive(session);
+  }
+  configuredUserId = userId;
+  configuredSessionKey = session.sessionKey;
+  pendingRevenueCatLogout = false;
+  return true;
+}
+
 export async function initializePurchases(userId: string, session = captureSession()): Promise<boolean> {
   const apiKey = publicApiKey();
   if (!apiKey) return false;
   // Premium belongs to an account that can be recovered across devices. Guest
   // allowance IDs must never become RevenueCat customer aliases.
   if (!/^g_[a-f0-9]{64}$/.test(userId)) throw new Error('Contul tău Google pentru Google Play nu este valid.');
-  return withSdk(async () => {
+  if (
+    purchasesSdkConfigured
+    && configuredUserId === userId
+    && configuredSessionKey === session.sessionKey
+    && !pendingRevenueCatLogout
+    && !billingOperationActive
+  ) {
     assertSessionActive(session);
-    if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.DEBUG);
-    if (!purchasesSdkConfigured) {
-      Purchases.configure({ apiKey, appUserID: userId });
-      purchasesSdkConfigured = true;
-    } else if (configuredUserId !== userId || configuredSessionKey !== session.sessionKey) {
-      configuredUserId = null;
-      configuredSessionKey = null;
-      await Purchases.logIn(userId);
-      assertSessionActive(session);
-    }
-    configuredUserId = userId;
-    configuredSessionKey = session.sessionKey;
     return true;
-  });
+  }
+  return withSdk(() => configureOrIdentifyInsideSdk(userId, session));
 }
 
 /**
@@ -153,7 +171,16 @@ export async function resetPurchasesForSignedOutUser(): Promise<void> {
   configuredUserId = null;
   configuredSessionKey = null;
   await withSdk(async () => {
-    if (purchasesSdkConfigured && !await Purchases.isAnonymous()) await Purchases.logOut();
+    if (!purchasesSdkConfigured) return;
+    try {
+      if (!await Purchases.isAnonymous()) {
+        await Purchases.logOut();
+      }
+      pendingRevenueCatLogout = false;
+    } catch (error) {
+      pendingRevenueCatLogout = true;
+      throw error;
+    }
   }, { finishCleanup: true });
 }
 
@@ -169,14 +196,26 @@ async function requirePurchases(session: ActiveSession): Promise<void> {
 
 export async function getPremiumOffer(options: { purchaseUserId?: string; force?: boolean; allowAnonymousCatalog?: boolean } = {}): Promise<PremiumOffer> {
   const session = captureSession();
-  if (options.purchaseUserId) {
-    await initializePurchases(options.purchaseUserId, session);
+  const alreadyIdentified = Boolean(
+    options.purchaseUserId
+    && purchasesSdkConfigured
+    && configuredUserId === options.purchaseUserId
+    && configuredSessionKey === session.sessionKey
+    && !pendingRevenueCatLogout,
+  );
+  if ((!options.purchaseUserId || alreadyIdentified) && !options.force) {
+    const cached = getCachedPremiumOffer();
+    if (cached) return cached;
   }
-  assertSessionActive(session);
-  const cached = getCachedPremiumOffer();
-  if (cached && !options.force) return cached;
   return withSdk(async () => {
     assertSessionActive(session);
+    if (options.purchaseUserId) {
+      await configureOrIdentifyInsideSdk(options.purchaseUserId, session);
+      if (!options.force) {
+        const cached = getCachedPremiumOffer();
+        if (cached) return cached;
+      }
+    }
     if (options.allowAnonymousCatalog && !options.purchaseUserId && !configuredUserId) {
       const apiKey = publicApiKey();
       if (!apiKey) throw new Error('Abonamentele nu sunt disponibile momentan.');
@@ -184,6 +223,13 @@ export async function getPremiumOffer(options: { purchaseUserId?: string; force?
         if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.DEBUG);
         Purchases.configure({ apiKey });
         purchasesSdkConfigured = true;
+      } else if (pendingRevenueCatLogout) {
+        try {
+          if (!await Purchases.isAnonymous()) await Purchases.logOut();
+          pendingRevenueCatLogout = false;
+        } catch {
+          // Proceed with public catalog if offline logout still fails.
+        }
       }
     } else {
       await requirePurchases(session);
@@ -258,7 +304,7 @@ export function buildSubscriptionReplacement(
 
 export async function purchasePremium(
   plan: PurchasesPackage,
-  options: { replaceProductId?: string | null } = {},
+  options: { replaceProductId?: string | null; expectedTier?: PaidPlanTier } = {},
 ): Promise<CommercialAccess> {
   const session = captureSession();
   beginBillingOperation();
@@ -271,12 +317,27 @@ export async function purchasePremium(
       await Purchases.purchasePackage(plan);
     }
     assertSessionActive(session);
+    let latestAccess: CommercialAccess | null = null;
     try {
-      const access = await syncServerPremium(session);
-      if (access.premium.active) return access;
-    } catch {
+      for (const delayMs of PURCHASE_SYNC_RETRY_DELAYS_MS) {
+        if (delayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          assertSessionActive(session);
+        }
+        const access = await syncServerPremium(session);
+        latestAccess = access;
+        const tierMatches = !options.expectedTier || access.premium.tier === options.expectedTier;
+        if (access.premium.active && tierMatches) return access;
+      }
+    } catch (syncError) {
+      if (syncError && typeof syncError === 'object' && (syncError as { code?: unknown }).code === 'session/changed') {
+        throw syncError;
+      }
       assertSessionActive(session);
       throw new Error('Google Play a înregistrat plata, dar confirmarea abonamentului nu a ajuns încă. Folosește „Restaurează achizițiile” peste câteva momente.');
+    }
+    if (latestAccess?.premium.active && options.expectedTier && latestAccess.premium.tier !== options.expectedTier) {
+      throw new Error('Google Play a înregistrat schimbarea planului, dar noul nivel se sincronizează încă. Folosește „Restaurează achizițiile” peste câteva momente.');
     }
     throw new Error('Plata a fost înregistrată, dar abonamentul nu este încă activ. Folosește „Restaurează achizițiile”.');
   }, {
@@ -288,14 +349,11 @@ export async function purchasePremium(
 
 export async function restorePremium(options: { purchaseUserId?: string } = {}): Promise<CommercialAccess> {
   const session = captureSession();
-  if (
-    options.purchaseUserId
-    && (!purchasesSdkConfigured || configuredUserId !== options.purchaseUserId || configuredSessionKey !== session.sessionKey)
-  ) {
-    await initializePurchases(options.purchaseUserId, session);
-  }
   beginBillingOperation();
   return withSdk(async () => {
+    if (options.purchaseUserId) {
+      await configureOrIdentifyInsideSdk(options.purchaseUserId, session);
+    }
     await requirePurchases(session);
     await Purchases.restorePurchases();
     assertSessionActive(session);
@@ -309,13 +367,10 @@ export async function restorePremium(options: { purchaseUserId?: string } = {}):
 
 export async function getSubscriptionManagementUrl(options: { purchaseUserId?: string } = {}): Promise<string | null> {
   const session = captureSession();
-  if (
-    options.purchaseUserId
-    && (!purchasesSdkConfigured || configuredUserId !== options.purchaseUserId || configuredSessionKey !== session.sessionKey)
-  ) {
-    await initializePurchases(options.purchaseUserId, session);
-  }
   return withSdk(async () => {
+    if (options.purchaseUserId) {
+      await configureOrIdentifyInsideSdk(options.purchaseUserId, session);
+    }
     await requirePurchases(session);
     const customerInfo = await withDeadline(Purchases.getCustomerInfo(), 12_000, 'Google Play nu răspunde. Încearcă din nou.');
     assertSessionActive(session);

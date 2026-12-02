@@ -399,3 +399,45 @@ test('restorePremium and getSubscriptionManagementUrl lazily initialize Purchase
   assert.equal(h.calls.filter((call) => call.name === 'configure').length, 1);
   assert.equal(h.calls.filter((call) => call.name === 'restore').length, 1);
 });
+
+test('Pro to Max upgrade retries server sync until expected tier propagates instead of falsely succeeding as Pro', async () => {
+  const auth = { currentUser: { uid: 'a', isAnonymous: false, providerData: [{ providerId: 'google.com' }] } as any };
+  let calls = 0;
+  const load = serviceLoader({
+    '@react-native-firebase/app': { getApp: () => ({}) },
+    '@react-native-firebase/auth': { getAuth: () => auth },
+    '@react-native-firebase/functions': {
+      getFunctions: () => ({}),
+      httpsCallable: () => async () => {
+        calls += 1;
+        return { data: { premium: { active: true, tier: calls >= 2 ? 'max' : 'pro' } } };
+      },
+    },
+    'react-native-purchases': {
+      configure() {},
+      logIn: async () => ({}),
+      logOut: async () => ({}),
+      isAnonymous: async () => false,
+      purchasePackage: async () => ({}),
+      restorePurchases: async () => ({}),
+      getOfferings: async () => ({ current: { monthly: { identifier: 'm' }, annual: null } }),
+      getCustomerInfo: async () => ({ managementURL: null }),
+      PACKAGE_TYPE: {},
+      LOG_LEVEL: {},
+      PURCHASES_ERROR_CODE: {},
+      STORE_REPLACEMENT_MODE: { WITH_TIME_PRORATION: 'WITH_TIME_PRORATION' },
+    },
+    'src/shared/services/firebase.ts': { initializeVerifiedFirebaseServices: async () => auth.currentUser },
+    'src/shared/services/installationIdentity.ts': { getInstallationToken: async () => 'a'.repeat(64) },
+    'src/features/access/services/commercialAccessCache.ts': { writeCachedCommercialAccess: async () => {} },
+  }, {
+    process: { env: { EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'goog_test_public' } },
+    setTimeout: (cb: () => void, ms: number) => globalThis.setTimeout(cb, ms <= 5_000 ? 1 : ms),
+    clearTimeout: (id: ReturnType<typeof setTimeout>) => globalThis.clearTimeout(id),
+  });
+  const purchases = load('src/features/access/services/purchases.ts');
+  await purchases.initializePurchases('g_' + 'a'.repeat(64));
+  const upgraded = await purchases.purchasePremium({ identifier: 'max_monthly' }, { replaceProductId: 'pro_monthly', expectedTier: 'max' });
+  assert.equal(upgraded.premium.tier, 'max');
+  assert.equal(calls, 2);
+});

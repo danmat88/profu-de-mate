@@ -149,7 +149,7 @@ function ToastPillVisual({
   return (
     <View style={styles.pillWrap}>
       <CachedOutsetShadow
-        borderRadius={radii.pill}
+        borderRadius={24}
         shadow={LIQUID_SHADOWS.darkOutset}
         padTop={10}
         padX={16}
@@ -166,7 +166,7 @@ function ToastPillVisual({
           end={{ x: 0.92, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
-        <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.darkInset} zIndex={1} />
+        <CachedInsetRelief borderRadius={24} shadow={LIQUID_SHADOWS.darkInset} zIndex={1} />
 
         <Animated.View
           style={[
@@ -180,11 +180,11 @@ function ToastPillVisual({
         </Animated.View>
 
         <View style={styles.copy}>
-          <Text numberOfLines={1} style={styles.message}>
+          <Text style={styles.message}>
             {item.message}
           </Text>
           {item.subtitle ? (
-            <Text numberOfLines={1} style={[styles.subtitle, { color: visuals.subtitleColor }]}>
+            <Text style={[styles.subtitle, { color: visuals.subtitleColor }]}>
               {item.subtitle}
             </Text>
           ) : null}
@@ -509,7 +509,7 @@ const styles = StyleSheet.create({
   },
   pill: {
     minHeight: 50,
-    borderRadius: radii.pill,
+    borderRadius: 24,
     borderWidth: 1.25,
     backgroundColor: '#231347',
     paddingLeft: 10,

@@ -979,7 +979,8 @@ export const HomeSurface = memo(function HomeSurface({
                   <Text
                     maxFontSizeMultiplier={1.15}
                     numberOfLines={1}
-                    ellipsizeMode="tail"
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.74}
                     style={[
                       styles.trackPillText,
                       !studyTrackChosen && styles.trackPillTextSetup,
@@ -1293,6 +1294,8 @@ export const HomeSurface = memo(function HomeSurface({
                     <Text
                       maxFontSizeMultiplier={1.12}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
                       style={[
                         styles.stageEyebrowText,
                         hasPendingAnalysis && styles.stageEyebrowPending,
@@ -1320,6 +1323,8 @@ export const HomeSurface = memo(function HomeSurface({
                       <Text
                         maxFontSizeMultiplier={1.1}
                         numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
                         style={[
                           styles.hudScopeHint,
                           isCheckTheme && styles.hudScopeHintCheck,
@@ -1435,7 +1440,6 @@ export const HomeSurface = memo(function HomeSurface({
                     </Text>
                     <Text
                       maxFontSizeMultiplier={1.25}
-                      numberOfLines={2}
                       style={[styles.stageNote, compact && styles.stageNoteCompact]}
                     >
                       {hasPendingAnalysis
@@ -1883,6 +1887,8 @@ export const HomeSurface = memo(function HomeSurface({
                         <Text
                           maxFontSizeMultiplier={1.08}
                           numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.78}
                           style={[
                             styles.questMetaLabel,
                             questTone === 'exam'
@@ -1924,6 +1930,8 @@ export const HomeSurface = memo(function HomeSurface({
                         <Text
                           maxFontSizeMultiplier={1.08}
                           numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.78}
                           style={[
                             styles.questInfoText,
                             questTone === 'exam'
@@ -2003,7 +2011,7 @@ export const HomeSurface = memo(function HomeSurface({
                               : 'Antrenament fulger'}
                       </Text>
                       {!compact ? (
-                        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.questNote}>
+                        <Text maxFontSizeMultiplier={1.2} style={styles.questNote}>
                           {questTone === 'exam' && pausedExam
                             ? `${pausedExam.guideTitle} · ${pausedExam.scopeTitle}`
                             : questTone === 'setup'
@@ -2064,6 +2072,8 @@ export const HomeSurface = memo(function HomeSurface({
                         <Text
                           maxFontSizeMultiplier={1.1}
                           numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.8}
                           style={styles.questActionText}
                         >
                           {questTone === 'exam'
@@ -2121,17 +2131,17 @@ export const HomeSurface = memo(function HomeSurface({
                       </View>
                     </View>
                     <View style={styles.questCopy}>
-                      <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={[styles.questTitle, compact && styles.questTitleCompact]}>
+                      <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.questTitle, compact && styles.questTitleCompact]}>
                         Caietul meu
                       </Text>
                       {!compact ? (
-                        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.questNote}>
+                        <Text maxFontSizeMultiplier={1.2} style={styles.questNote}>
                           {latestLessonTitle ? latestLessonTitle : 'Lecțiile tale salvate, disponibile și offline'}
                         </Text>
                       ) : null}
                     </View>
                     <View style={[styles.questActionPill, styles.questActionPillQuiz, compact && styles.questActionPillCompact]}>
-                      <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.questActionText}>
+                      <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.questActionText}>
                         {savedCountLabel ?? 'Deschide'}
                       </Text>
                       <MiniGlyph name="next" size={compact ? 11 : 12} color={colors.paper} />

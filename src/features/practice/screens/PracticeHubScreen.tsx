@@ -1,4 +1,4 @@
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -39,14 +39,15 @@ import { computeCategoryStats } from '../utils/practiceEngine';
 type Props = StackScreenProps<RootStackParamList, 'PracticeHub'>;
 
 export function PracticeHubScreen({ navigation }: Props) {
+  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
-  const studyProfile = useStudyProfile();
-  const practiceState = usePracticeState();
+  const studyProfile = useStudyProfile(isFocused);
+  const practiceState = usePracticeState(isFocused);
 
   const [trackSheetOpen, setTrackSheetOpen] = useState(false);
   const [trackSheetEverOpened, setTrackSheetEverOpened] = useState(false);
@@ -176,12 +177,12 @@ export function PracticeHubScreen({ navigation }: Props) {
             </IconButton>
 
             <View style={styles.canopyTitleCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 Teste <Text style={styles.canopyTitleAccent}>&amp; Practică</Text>
               </Text>
               <View style={styles.canopyEyebrowRow}>
                 <View style={styles.canopyEyebrowDot} />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                   {`${studyProfile.hasChosenTrack ? trackMeta.shortLabel.toUpperCase() : 'TOATĂ PROGRAMA'} · ${trackTotals.mastered}/${trackTotals.total} STĂPÂNITE`}
                 </Text>
               </View>
@@ -213,6 +214,8 @@ export function PracticeHubScreen({ navigation }: Props) {
               <Text
                 maxFontSizeMultiplier={1.15}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.74}
                 style={[styles.trackPillText, !studyProfile.hasChosenTrack && styles.trackPillTextUnchosen]}
               >
                 {studyProfile.hasChosenTrack ? `${trackMeta.shortLabel} ▾` : 'Nivel ▾'}
@@ -412,7 +415,7 @@ export function PracticeHubScreen({ navigation }: Props) {
                     <AppIcon name="test" size={24} />
                   </View>
                 </View>
-                <Text numberOfLines={2} style={styles.heroCtaText}>Începe testul fulger</Text>
+                <Text style={styles.heroCtaText}>Începe testul fulger</Text>
                 <View style={styles.heroCtaArrow}>
                   <MiniGlyph name="next" size={16} color={colors.paper} />
                 </View>
@@ -560,7 +563,7 @@ export function PracticeHubScreen({ navigation }: Props) {
                       <View style={[styles.chapterRail, { backgroundColor: stat.accent }]} />
                       <View style={styles.chapterBody}>
                         <View style={styles.chapterHeader}>
-                          <Text numberOfLines={1} style={styles.chapterTitle}>{stat.label}</Text>
+                          <Text style={styles.chapterTitle}>{stat.label}</Text>
                           <View style={styles.chapterRatioPill}>
                             <Text style={styles.chapterRatio}>
                               {stat.mastered}/{stat.total}

@@ -6,6 +6,7 @@ import { clearTemporaryCapturedImagesOnStartup, deleteTemporaryCapturedImages, i
 
 const PENDING_ANALYSIS_FILE = 'profu-pending-analysis-v1.json';
 const PENDING_ANALYSIS_MAX_AGE_MS = 30 * 60 * 1000;
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 let preparedSnapshot: PendingAnalysis | null | undefined;
 let revision = 0;
 
@@ -37,7 +38,7 @@ function isPendingAnalysis(value: unknown): value is PendingAnalysis {
     && /^analysis-[a-z0-9]+-[a-z0-9]+$/.test(pending.requestId)
     && typeof pending.createdAt === 'number'
     && Number.isFinite(pending.createdAt)
-    && Date.now() - pending.createdAt >= 0
+    && Date.now() - pending.createdAt >= -MAX_CLOCK_SKEW_MS
     && Date.now() - pending.createdAt <= PENDING_ANALYSIS_MAX_AGE_MS;
   if (!validBase) return false;
   if (pending.schemaVersion === 3) {

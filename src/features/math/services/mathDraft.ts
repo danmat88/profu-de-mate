@@ -5,6 +5,7 @@ import { isMathDocument, type MathDocument } from '../utils/mathEditor';
 
 export type MathDraft = { problem: MathDocument; solution: MathDocument };
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const draftFile = (mode: FlowMode) => new File(Paths.document, `profu-math-draft-${mode}-v1.json`);
 
 type CachedEntry = { draft: MathDraft | null; updatedAt: number };
@@ -28,7 +29,7 @@ export function getCachedMathDraft(mode: FlowMode, session: ActiveSession): Math
   if (!entry) return undefined;
   if (entry.draft) {
     const age = Date.now() - entry.updatedAt;
-    if (!Number.isFinite(age) || age < 0 || age > MAX_AGE_MS) {
+    if (!Number.isFinite(age) || age < -MAX_CLOCK_SKEW_MS || age > MAX_AGE_MS) {
       memoryCache.delete(cacheKey(mode, session));
       return undefined;
     }
@@ -54,7 +55,7 @@ export function readMathDraft(mode: FlowMode, session: ActiveSession): MathDraft
     const value = JSON.parse(file.textSync());
     const age = Date.now() - value.updatedAt;
     if (value.userId !== session.userId || value.sessionKey !== session.sessionKey
-      || !Number.isFinite(age) || age < 0 || age > MAX_AGE_MS
+      || !Number.isFinite(age) || age < -MAX_CLOCK_SKEW_MS || age > MAX_AGE_MS
       || !isMathDocument(value.problem) || !isMathDocument(value.solution)) {
       file.delete();
       memoryCache.set(key, { draft: null, updatedAt: Date.now() });

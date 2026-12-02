@@ -36,12 +36,18 @@ export class DataDeletionCancelledError extends Error {
 export async function deleteAllUserData(): Promise<DataDeletionResult> {
   const user = await initializeVerifiedFirebaseServices();
   const session = captureSession(user.uid);
+  // Overlap installation token + pending merge lookup while the user confirms
+  // their Google account so server deletion starts immediately on return.
+  const prepPromise = Promise.all([
+    getInstallationToken(),
+    pendingGoogleMergeTickets(user.uid),
+  ]);
+  prepPromise.catch(() => undefined);
   if (!await confirmGoogleIdentityForDeletion()) throw new DataDeletionCancelledError();
   assertSessionActive(session);
   const app = getApp();
   const functions = getFunctions(app, 'europe-west1');
-  const installationToken = await getInstallationToken();
-  const pendingMergeTickets = await pendingGoogleMergeTickets(user.uid);
+  const [installationToken, pendingMergeTickets] = await prepPromise;
   assertSessionActive(session);
   const deleteData = httpsCallable<{ installationToken: string; pendingMergeTickets: string[] }, DeleteMyDataResponse>(functions, 'deleteMyData', { timeout: 120_000 });
   const response = await deleteData({ installationToken, pendingMergeTickets });

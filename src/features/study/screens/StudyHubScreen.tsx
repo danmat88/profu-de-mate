@@ -280,7 +280,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   </View>
                 </View>
               </View>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.headerTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.headerTitle}>
                 Învață
               </Text>
             </View>
@@ -380,7 +380,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                     padBottom={9}
                   />
                   <View style={styles.heroEyebrowDot} />
-                  <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.heroEyebrowText}>
+                  <Text maxFontSizeMultiplier={1.1} style={styles.heroEyebrowText}>
                     {profile.hasChosenTrack ? trackMeta.eyebrow : 'EN & BAC · RECAPITULARE V–XII'}
                   </Text>
                 </View>
@@ -499,10 +499,10 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                 <Text maxFontSizeMultiplier={1.1} style={styles.trackBannerKicker}>
                   PERSONALIZEAZĂ NIVELUL
                 </Text>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} style={styles.trackBannerTitle}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={styles.trackBannerTitle}>
                   Alege clasa sau examenul
                 </Text>
-                <Text numberOfLines={2} style={styles.trackBannerNote}>
+                <Text style={styles.trackBannerNote}>
                   Adaptăm formulele, testele și simulările pentru tine.
                 </Text>
               </View>
@@ -560,10 +560,10 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                 <Text maxFontSizeMultiplier={1.1} style={[styles.trackBannerKicker, { color: colors.limeDeep }]}>
                   ⏸ SIMULARE ÎN PAUZĂ · {draftBanner.guideTitle.toUpperCase()}
                 </Text>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} style={[styles.trackBannerTitle, { color: colors.ink }]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={[styles.trackBannerTitle, { color: colors.ink }]}>
                   Continuă simularea
                 </Text>
-                <Text numberOfLines={1} style={styles.trackBannerNote}>
+                <Text style={styles.trackBannerNote}>
                   {draftBanner.answered}/{draftBanner.total} itemi · ⏱ {draftBanner.remaining} rămas
                 </Text>
               </View>
@@ -626,7 +626,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                 ) : null}
               </View>
 
-              <Text numberOfLines={2} style={styles.questDesc}>
+              <Text style={styles.questDesc}>
                 {profile.hasChosenTrack
                   ? trackMeta.description
                   : 'Test rapid de 5 întrebări cu explicații pas cu pas. Alege nivelul tău mai sus pentru programă personalizată.'}
@@ -670,7 +670,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                     <AppIcon name="test" size={24} />
                   </View>
                 </View>
-                <Text numberOfLines={2} style={styles.heroCtaText}>
+                <Text style={styles.heroCtaText}>
                   Test fulger · 5 întrebări
                 </Text>
                 <View style={styles.heroCtaArrow}>
@@ -729,7 +729,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   </View>
                 ) : null}
               </View>
-              <Text numberOfLines={2} style={styles.practiceNote}>
+              <Text style={styles.practiceNote}>
                 Capitole, grilă + răspuns scurt și exerciții noi cu Profu’ AI
               </Text>
             </View>
@@ -789,8 +789,8 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   <AppIcon name="formulas" size={32} />
                 </View>
               </View>
-              <Text numberOfLines={2} style={styles.tileTitle}>Formule & Fișe</Text>
-              <Text numberOfLines={2} style={styles.tileNote}>
+              <Text style={styles.tileTitle}>Formule & Fișe</Text>
+              <Text style={styles.tileNote}>
                 {trackFormulas.length} fișe offline · exemple & capcane
               </Text>
               <View style={styles.tileFooterPill}>
@@ -848,8 +848,8 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   <AppIcon name="trophy" size={32} />
                 </View>
               </View>
-              <Text numberOfLines={2} style={styles.tileTitle}>EN & BAC</Text>
-              <Text numberOfLines={2} style={styles.tileNote}>
+              <Text style={styles.tileTitle}>EN & BAC</Text>
+              <Text style={styles.tileNote}>
                 {draftBanner
                   ? `⏸ În pauză: ${draftBanner.answered}/${draftBanner.total} itemi · ${draftBanner.remaining}`
                   : bestExamGrade !== null

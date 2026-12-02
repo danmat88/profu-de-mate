@@ -2,7 +2,7 @@ import { useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
   AppState,
   BackHandler,
@@ -48,11 +48,12 @@ import { StepTransitionStage } from '../../../shared/ui/StepTransitionStage';
 import { Text, TextInput } from '../../../shared/ui/Typography';
 import { useCommercial } from '../../access/context/CommercialContext';
 import { commercialGateFromError, isTemporaryCommercialLimit } from '../../access/services/commercial';
+import { deleteTemporaryCapturedImages } from '../../capture/services/temporaryImages';
 import { StudyInlineText } from '../../study/components/StudyInlineText';
 import { StudyBlocksView } from '../../study/components/StudyRichContent';
 import { prewarmStudyMath } from '../../study/utils/prewarmStudyMath';
 import { EXAM_SIMULATIONS, getExamSimulationById } from '../data/examSimulationsCatalog';
-import { clearExamDraft, getExamDraft, saveExamDraft } from '../services/examDraftStorage';
+import { clearExamDraft, getExamDraft, getExamDraftEpoch, saveExamDraft } from '../services/examDraftStorage';
 import { friendlyExamGradingError, gradeExamSolutionPhoto } from '../services/examGrading';
 import { recordExamSimulation } from '../services/examStorage';
 import type { AiRubricGradingResult, ExamItemKind, ExamSubjectKey } from '../types';
@@ -101,6 +102,89 @@ function formatCountdown(secondsLeft: number): string {
   return `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
+type ExamTimerPillProps = {
+  startedAtRef: MutableRefObject<number | null>;
+  pausedAtRef: MutableRefObject<number | null>;
+  totalSeconds: number;
+  initialRemaining: number;
+  timerPaused: boolean;
+  examPaused: boolean;
+  gradingBusy: boolean;
+  timeExpired: boolean;
+  onExpire: () => void;
+  onTogglePause: () => void;
+};
+
+/**
+ * Isolated 1Hz exam countdown pill so ticking seconds never re-render the full
+ * simulation tree, Skia math blocks, or navigation strip.
+ */
+const ExamTimerPill = memo(function ExamTimerPill({
+  startedAtRef,
+  pausedAtRef,
+  totalSeconds,
+  initialRemaining,
+  timerPaused,
+  examPaused,
+  gradingBusy,
+  timeExpired,
+  onExpire,
+  onTogglePause,
+}: ExamTimerPillProps) {
+  const [secondsLeft, setSecondsLeft] = useState(initialRemaining);
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
+
+  useEffect(() => {
+    const syncRemaining = () => {
+      if (startedAtRef.current === null) return;
+      const effectiveNow = pausedAtRef.current ?? Date.now();
+      const elapsed = Math.max(0, Math.floor((effectiveNow - startedAtRef.current) / 1000));
+      const next = Math.max(0, totalSeconds - elapsed);
+      setSecondsLeft((prev) => (prev === next ? prev : next));
+      if (next === 0 && !timerPaused) {
+        onExpireRef.current();
+      }
+    };
+
+    syncRemaining();
+    if (timerPaused || timeExpired) return undefined;
+    const interval = setInterval(syncRemaining, 1000);
+    return () => clearInterval(interval);
+  }, [pausedAtRef, startedAtRef, timeExpired, timerPaused, totalSeconds]);
+
+  const lowTime = secondsLeft < 600;
+  const expired = timeExpired || secondsLeft === 0;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={examPaused ? 'Reia cronometrul simulării' : 'Pune cronometrul simulării pe pauză'}
+      disabled={gradingBusy || expired}
+      hitSlop={4}
+      onPress={onTogglePause}
+      style={({ pressed }) => [
+        styles.timerPill,
+        examPaused ? styles.timerPillPaused : lowTime && styles.timerPillLow,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.82}
+        maxFontSizeMultiplier={1.12}
+        style={[
+          styles.timerText,
+          examPaused ? styles.timerTextPaused : lowTime && styles.timerTextLow,
+        ]}
+      >
+        {examPaused ? `▶ ${formatCountdown(secondsLeft)}` : `⏱ ${formatCountdown(secondsLeft)} · ⏸`}
+      </Text>
+    </Pressable>
+  );
+});
+
 /**
  * Pure native 60fps timed EN/BAC exam simulation screen. Paints every item,
  * subpoint, MathJax SVG choice, and official rubric sheet synchronously on
@@ -140,6 +224,9 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   const initialElapsedSeconds = initialDraft
     ? Math.min(totalSeconds, Math.max(initialDraft.elapsedSeconds, totalSeconds - initialDraft.secondsLeft))
     : 0;
+  const initialRemainingSeconds = initialDraft
+    ? Math.min(totalSeconds, Math.max(0, initialDraft.secondsLeft))
+    : totalSeconds;
 
   const [currentIndex, setCurrentIndex] = useState(() => (
     initialDraft ? Math.min(Math.max(0, items.length - 1), Math.max(0, initialDraft.currentIndex)) : 0
@@ -148,9 +235,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     direction: 0,
     animate: false,
   });
-  const [secondsLeft, setSecondsLeft] = useState(() => (
-    initialDraft ? Math.min(totalSeconds, Math.max(0, initialDraft.secondsLeft)) : totalSeconds
-  ));
+  const [timeExpired, setTimeExpired] = useState(() => initialRemainingSeconds === 0);
   const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
   const [choiceAnswers, setChoiceAnswers] = useState<Record<string, number>>(
     () => initialDraft?.choiceAnswers ?? {},
@@ -183,6 +268,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   const focusedRef = useRef(isFocused);
   const initialSessionKeyRef = useRef(authSessionKey);
   const latestSessionKeyRef = useRef(authSessionKey);
+  const draftEpochRef = useRef(getExamDraftEpoch());
   const gradingLockRef = useRef(false);
   const gradingRequestSeqRef = useRef(0);
   const confirmModeRef = useRef<'submit' | 'exit' | null>(null);
@@ -196,6 +282,19 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   const navStripRef = useRef<ScrollView>(null);
   const navChipPositionsRef = useRef<Record<number, number>>({});
   const currentItem = items[currentIndex] ?? items[0];
+
+  useLayoutEffect(() => {
+    if (startedAtRef.current === null) {
+      startedAtRef.current = Date.now() - initialElapsedSeconds * 1000;
+    }
+  }, [initialElapsedSeconds]);
+
+  const getRemainingSeconds = useCallback(() => {
+    if (startedAtRef.current === null) return initialRemainingSeconds;
+    const effectiveNow = pausedAtRef.current ?? Date.now();
+    const elapsed = Math.max(0, Math.floor((effectiveNow - startedAtRef.current) / 1000));
+    return Math.max(0, totalSeconds - elapsed);
+  }, [initialRemainingSeconds, totalSeconds]);
 
   const latestDraftRef = useRef({
     currentIndex,
@@ -235,9 +334,6 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     focusedRef.current = isFocused;
-    if (isFocused) {
-      initialSessionKeyRef.current = latestSessionKeyRef.current;
-    }
   }, [isFocused]);
 
   useEffect(() => {
@@ -246,7 +342,8 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
 
   const persistDraftNow = useCallback((force: boolean) => {
     if (submittedOrDiscardedRef.current) return;
-    if (!focusedRef.current && latestSessionKeyRef.current !== initialSessionKeyRef.current) return;
+    if (latestSessionKeyRef.current !== initialSessionKeyRef.current) return;
+    if (getExamDraftEpoch() !== draftEpochRef.current) return;
     const snap = latestDraftRef.current;
     const effectiveNow = pausedAtRef.current ?? Date.now();
     const elapsed = startedAtRef.current !== null
@@ -374,31 +471,15 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     }
   }, [timerPaused]);
 
-  useEffect(() => {
-    if (startedAtRef.current === null) {
-      startedAtRef.current = Date.now() - initialElapsedSeconds * 1000;
-    }
-    let tickCount = 0;
-    const interval = setInterval(() => {
-      if (startedAtRef.current === null || pausedAtRef.current !== null || !focusedRef.current) return;
-      const elapsed = Math.floor((Date.now() - startedAtRef.current) / 1000);
-      setSecondsLeft(Math.max(0, totalSeconds - elapsed));
-      tickCount += 1;
-      if (tickCount % 10 === 0) {
-        persistDraftNow(false);
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [initialElapsedSeconds, persistDraftNow, totalSeconds]);
-
-  useEffect(() => {
-    if (!isFocused || secondsLeft > 0 || timeExpiredNotifiedRef.current || timerPaused) return;
+  const handleTimerExpire = useCallback(() => {
+    if (!focusedRef.current || timeExpiredNotifiedRef.current) return;
     timeExpiredNotifiedRef.current = true;
+    setTimeExpired(true);
     Keyboard.dismiss();
     Haptics.notification(Haptics.NotificationFeedbackType.Warning);
     setRubricSheetOpen(false);
     setConfirmMode('submit');
-  }, [isFocused, secondsLeft, timerPaused]);
+  }, []);
 
   // Auto-scroll smoothly into short-answer input when the soft keyboard opens.
   useEffect(() => {
@@ -440,8 +521,8 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   );
   const answeredCount = items.length - unansweredItems.length;
 
-  const toggleExamPause = () => {
-    if (gradingBusy || secondsLeft === 0) return;
+  const toggleExamPause = useCallback(() => {
+    if (gradingBusy || timeExpired) return;
     Keyboard.dismiss();
     Haptics.selection();
     setRubricSheetOpen(false);
@@ -458,7 +539,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
       latestDraftRef.current.examPaused = false;
       setExamPaused(false);
     }
-  };
+  }, [examPaused, gradingBusy, persistDraftNow, timeExpired]);
 
   const saveAndExitSimulation = () => {
     if (gradingBusy || submittedOrDiscardedRef.current || leavingAllowedRef.current) return;
@@ -495,12 +576,14 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     setFlaggedIds((map) => ({ ...map, [currentItem.id]: !map[currentItem.id] }));
   };
 
-  const hasSessionProgress = Boolean(initialDraft)
+  const hasSessionProgress = useCallback(() => (
+    Boolean(initialDraft)
     || answeredCount > 0
     || examPaused
     || flaggedItems.length > 0
     || currentIndex > 0
-    || secondsLeft < totalSeconds - 3;
+    || getRemainingSeconds() < totalSeconds - 3
+  ), [answeredCount, currentIndex, examPaused, flaggedItems.length, getRemainingSeconds, initialDraft, totalSeconds]);
 
   // Block hardware Back and navigation removal while AI grades.
   useEffect(() => {
@@ -518,26 +601,21 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   }, [gradingBusy, navigation]);
 
   useEffect(() => {
-    if (gradingBusy || confirmMode !== null || rubricSheetOpen) return undefined;
-    if (!examPaused && !hasSessionProgress) return undefined;
+    if (!isFocused || gradingBusy || confirmMode !== null || rubricSheetOpen) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!examPaused && !hasSessionProgress()) return false;
       Keyboard.dismiss();
       Haptics.selection();
       if (examPaused) {
         latestDraftRef.current.examPaused = false;
         setExamPaused(false);
       } else {
-        if (pausedAtRef.current === null) pausedAtRef.current = Date.now();
-        if (startedAtRef.current !== null) {
-          const elapsed = Math.floor((pausedAtRef.current - startedAtRef.current) / 1000);
-          setSecondsLeft(Math.max(0, totalSeconds - elapsed));
-        }
         setConfirmMode('exit');
       }
       return true;
     });
     return () => sub.remove();
-  }, [confirmMode, examPaused, gradingBusy, hasSessionProgress, rubricSheetOpen, totalSeconds]);
+  }, [confirmMode, examPaused, gradingBusy, hasSessionProgress, isFocused, rubricSheetOpen]);
 
   const jumpToIndex = (nextIdx: number) => {
     if (gradingBusy || nextIdx < 0 || nextIdx >= items.length || nextIdx === currentIndex) return;
@@ -610,6 +688,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     gradingRequestSeqRef.current = requestSeq;
     gradingLockRef.current = true;
     setGradingError(null);
+    let pickedUri: string | undefined;
     try {
       let picked: ImagePicker.ImagePickerResult;
       if (source === 'camera') {
@@ -634,8 +713,9 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
           exif: false,
         });
       }
+      pickedUri = picked.assets?.[0]?.uri;
       if (!mountedRef.current || gradingRequestSeqRef.current !== requestSeq) return;
-      if (picked.canceled || !picked.assets?.[0]?.uri) {
+      if (picked.canceled || !pickedUri) {
         gradingLockRef.current = false;
         resumeTimerIfUnlocked();
         return;
@@ -644,10 +724,12 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
       setGradingTargetLabel(`${targetItem.numberLabel} · ${targetItem.maxPoints} PUNCTE`);
       setGradingBusy(true);
       Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
+      const asset = picked.assets[0];
       const grading = await gradeExamSolutionPhoto({
         examId: variant.examId,
         item: targetItem,
-        imageUri: picked.assets[0].uri,
+        imageUri: pickedUri,
+        imageDimensions: { width: asset.width, height: asset.height },
       });
       if (!mountedRef.current || gradingRequestSeqRef.current !== requestSeq) {
         void refreshAccess();
@@ -656,6 +738,12 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
       void refreshAccess();
       setAiGradingResults((map) => ({ ...map, [targetItem.id]: grading }));
       if (grading.status === 'graded') {
+        setCheckedRubricSteps((map) => {
+          if (!(targetItem.id in map)) return map;
+          const next = { ...map };
+          delete next[targetItem.id];
+          return next;
+        });
         setRubricScores((map) => ({ ...map, [targetItem.id]: grading.awardedPoints }));
         Haptics.notification(Haptics.NotificationFeedbackType.Success);
       } else {
@@ -687,6 +775,10 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
       }
       setGradingError(friendlyExamGradingError(error));
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      if (pickedUri) {
+        deleteTemporaryCapturedImages([pickedUri]);
+      }
     }
   };
 
@@ -780,7 +872,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     });
   };
 
-  const lowTime = secondsLeft < 600;
+  const displayRemainingSeconds = examPaused || confirmMode !== null ? getRemainingSeconds() : initialRemainingSeconds;
   const currentRubricScore = rubricScores[currentItem.id];
   const currentAiResult = aiGradingResults[currentItem.id];
   const currentCheckedSteps = checkedRubricSteps[currentItem.id] ?? [];
@@ -823,14 +915,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
             disabled={gradingBusy}
             hitSlop={8}
             onPress={() => {
-              if (hasSessionProgress) {
-                if (pausedAtRef.current === null) {
-                  pausedAtRef.current = Date.now();
-                }
-                if (startedAtRef.current !== null) {
-                  const elapsed = Math.floor((pausedAtRef.current - startedAtRef.current) / 1000);
-                  setSecondsLeft(Math.max(0, totalSeconds - elapsed));
-                }
+              if (hasSessionProgress()) {
                 openConfirmModal('exit');
               } else {
                 Keyboard.dismiss();
@@ -856,31 +941,18 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
             <MiniGlyph name="close" size={16} color={colors.violetDeep} />
           </Pressable>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={examPaused ? 'Reia cronometrul simulării' : 'Pune cronometrul simulării pe pauză'}
-            disabled={gradingBusy || secondsLeft === 0}
-            hitSlop={4}
-            onPress={toggleExamPause}
-            style={({ pressed }) => [
-              styles.timerPill,
-              examPaused ? styles.timerPillPaused : lowTime && styles.timerPillLow,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.82}
-              maxFontSizeMultiplier={1.12}
-              style={[
-                styles.timerText,
-                examPaused ? styles.timerTextPaused : lowTime && styles.timerTextLow,
-              ]}
-            >
-              {examPaused ? `▶ ${formatCountdown(secondsLeft)}` : `⏱ ${formatCountdown(secondsLeft)} · ⏸`}
-            </Text>
-          </Pressable>
+          <ExamTimerPill
+            startedAtRef={startedAtRef}
+            pausedAtRef={pausedAtRef}
+            totalSeconds={totalSeconds}
+            initialRemaining={initialRemainingSeconds}
+            timerPaused={timerPaused}
+            examPaused={examPaused}
+            gradingBusy={gradingBusy}
+            timeExpired={timeExpired}
+            onExpire={handleTimerExpire}
+            onTogglePause={toggleExamPause}
+          />
 
           <View style={styles.progressPill}>
             <Text maxFontSizeMultiplier={1.12} style={styles.progressPillText}>
@@ -951,7 +1023,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               </View>
               <View style={styles.pauseBadge}>
                 <Text style={styles.pauseBadgeText}>
-                  CRONOMETRU OPRIT · {formatCountdown(secondsLeft)}{pauseCount > 0 ? ` · PAUZA #${pauseCount}` : ''}
+                  CRONOMETRU OPRIT · {formatCountdown(displayRemainingSeconds)}{pauseCount > 0 ? ` · PAUZA #${pauseCount}` : ''}
                 </Text>
               </View>
               <Text style={styles.pauseTitle}>Simulare în pauză</Text>
@@ -1333,7 +1405,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                     />
                     <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
                     <AppIcon name="camera" size={22} />
-                    <Text numberOfLines={2} style={styles.cameraBtnText}>
+                    <Text style={styles.cameraBtnText}>
                       Corectează poza (AI)
                     </Text>
                   </PressableScale>
@@ -1429,7 +1501,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                     padBottom={8}
                   />
                   <AppIcon name="explain" size={20} />
-                  <Text numberOfLines={2} style={styles.manualRubricText}>
+                  <Text style={styles.manualRubricText}>
                     Vezi baremul model & notează-te offline
                   </Text>
                   <MiniGlyph name="next" size={14} color={colors.violetDeep} />
@@ -1516,7 +1588,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                     style={styles.fill}
                   />
                   <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-                  <Text numberOfLines={2} style={styles.keyboardNextText}>
+                  <Text style={styles.keyboardNextText}>
                     Itemul următor →
                   </Text>
                 </PressableScale>
@@ -1547,7 +1619,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                     style={styles.fill}
                   />
                   <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-                  <Text numberOfLines={2} style={styles.keyboardNextText}>
+                  <Text style={styles.keyboardNextText}>
                     Predă lucrarea ★
                   </Text>
                 </PressableScale>
@@ -1613,7 +1685,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 style={styles.fill}
               />
               <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-              <Text numberOfLines={2} style={styles.mainNavText}>Itemul următor</Text>
+              <Text style={styles.mainNavText}>Itemul următor</Text>
               <View style={styles.mainNavArrow}>
                 <MiniGlyph name="next" size={16} color={colors.paper} />
               </View>
@@ -1645,7 +1717,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 style={styles.fill}
               />
               <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-              <Text numberOfLines={2} style={styles.mainNavText}>Predă lucrarea ★</Text>
+              <Text style={styles.mainNavText}>Predă lucrarea ★</Text>
               <View style={styles.mainNavArrow}>
                 <MiniGlyph name="check" size={16} color={colors.paper} />
               </View>
@@ -1667,7 +1739,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
           <View style={styles.sheetHeader}>
             <View style={styles.sheetHeaderCopy}>
               <Text style={styles.cardKicker}>{currentItem.numberLabel} · BAREM MODEL</Text>
-              <Text numberOfLines={2} style={styles.sheetTitle}>{currentItem.title}</Text>
+              <Text style={styles.sheetTitle}>{currentItem.title}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -1766,7 +1838,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               style={styles.fill}
             />
             <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-            <Text numberOfLines={2} style={styles.rubricSaveBtnText}>
+            <Text style={styles.rubricSaveBtnText}>
               Salvează punctajul ({currentRubricScore ?? 0}/{currentItem.maxPoints}p)
             </Text>
             <MiniGlyph name="check" size={15} color={colors.ink} />
@@ -1782,17 +1854,17 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
         <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
           <Text style={styles.confirmTitle}>
             {confirmMode === 'submit'
-              ? secondsLeft === 0
+              ? timeExpired
                 ? 'Timpul alocat a expirat!'
                 : 'Predai lucrarea acum?'
               : 'Salvezi simularea pentru mai târziu?'}
           </Text>
           <Text style={styles.confirmText}>
             {confirmMode === 'submit'
-              ? secondsLeft === 0
+              ? timeExpired
                 ? `Ai completat ${answeredCount} din ${items.length} itemi. Poți preda lucrarea acum pentru ${scope === 'full' ? 'nota estimată' : 'punctajul estimat'} sau poți finaliza punctarea pe barem.`
                 : `Ai completat ${answeredCount} din ${items.length} itemi. Calculăm punctajul și afișăm baremul complet.`
-              : `Ai completat ${answeredCount} din ${items.length} itemi (${formatCountdown(secondsLeft)} timp rămas). Poți salva acum și relua oricând exact de unde ai rămas.`}
+              : `Ai completat ${answeredCount} din ${items.length} itemi (${formatCountdown(displayRemainingSeconds)} timp rămas). Poți salva acum și relua oricând exact de unde ai rămas.`}
           </Text>
 
           {confirmMode === 'submit' && flaggedItems.length > 0 ? (
@@ -1814,7 +1886,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
           ) : null}
 
           <View style={styles.confirmActions}>
-            {confirmMode === 'submit' && flaggedItems.length > 0 && secondsLeft > 0 ? (
+            {confirmMode === 'submit' && flaggedItems.length > 0 && !timeExpired ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Mergi la primul item marcat de revizuit: ${flaggedItems[0].item.numberLabel}`}
@@ -1826,13 +1898,13 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 }}
                 style={({ pressed }) => [styles.jumpFlaggedBtn, pressed && styles.pressed]}
               >
-                <Text numberOfLines={2} style={styles.jumpFlaggedText}>
+                <Text style={styles.jumpFlaggedText}>
                   ★ Mergi la {flaggedItems[0].item.numberLabel} (de revizuit)
                 </Text>
               </Pressable>
             ) : null}
 
-            {confirmMode === 'submit' && unansweredItems.length > 0 && secondsLeft > 0 ? (
+            {confirmMode === 'submit' && unansweredItems.length > 0 && !timeExpired ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Mergi la primul item necompletat: ${unansweredItems[0].item.numberLabel}`}
@@ -1844,7 +1916,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 }}
                 style={({ pressed }) => [styles.jumpUnansweredBtn, pressed && styles.pressed]}
               >
-                <Text numberOfLines={2} style={styles.jumpUnansweredText}>
+                <Text style={styles.jumpUnansweredText}>
                   Mergi la {unansweredItems[0].item.numberLabel} (necompletat)
                 </Text>
               </Pressable>
@@ -1880,7 +1952,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 style={styles.fill}
               />
               <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-              <Text numberOfLines={2} style={styles.confirmPrimaryText}>
+              <Text style={styles.confirmPrimaryText}>
                 {confirmMode === 'submit'
                   ? scope === 'full'
                     ? 'Da, predă și calculează nota'
@@ -1900,12 +1972,12 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
             ) : null}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={confirmMode === 'submit' && secondsLeft === 0 ? 'Verifică baremul înainte de predare' : 'Rămâi în simulare'}
+              accessibilityLabel={confirmMode === 'submit' && timeExpired ? 'Verifică baremul înainte de predare' : 'Rămâi în simulare'}
               onPress={() => setConfirmMode(null)}
               style={({ pressed }) => [styles.confirmSecondaryBtn, pressed && styles.pressed]}
             >
               <Text style={styles.confirmSecondaryText}>
-                {confirmMode === 'submit' && secondsLeft === 0 ? 'Verifică baremul înainte de predare' : 'Rămâi la simulare'}
+                {confirmMode === 'submit' && timeExpired ? 'Verifică baremul înainte de predare' : 'Rămâi la simulare'}
               </Text>
             </Pressable>
           </View>

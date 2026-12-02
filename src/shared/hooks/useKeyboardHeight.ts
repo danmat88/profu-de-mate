@@ -37,11 +37,15 @@ export function useKeyboardHeight(enabled = true): KeyboardState {
         : prev));
       return undefined;
     }
+    baselineHeightRef.current = Dimensions.get('window').height;
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
     const updateForKeyboard = (rawMeasured: number) => {
       const windowH = Dimensions.get('window').height;
+      if (windowH > baselineHeightRef.current) {
+        baselineHeightRef.current = windowH;
+      }
       const safeRaw = Math.max(0, Math.min(Math.round(windowH * 0.65), Math.round(rawMeasured)));
       rawHeightRef.current = safeRaw;
       if (safeRaw === 0) {

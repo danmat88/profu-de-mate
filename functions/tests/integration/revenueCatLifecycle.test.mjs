@@ -75,3 +75,23 @@ test('a deletion queued while a provider fetch is pending prevents entitlement r
   assert.deepEqual(result, inactive);
   assert.equal((await entitlement(id).get()).exists, false);
 });
+
+test('a recreated Google account with a new UID can restore Pro/Max despite a prior UID deletion review', async (t) => {
+  const id = principal('7');
+  await requestRevenueCatDeletionReview(db, id, 'rc-deleted-v1');
+  t.mock.method(globalThis, 'fetch', async () => ({ status: 200, ok: true, json: async () => customer }));
+
+  // Deleted UID stays blocked.
+  const blocked = await syncRevenueCatEntitlement({
+    db, appUserId: id, secretApiKey: 'local-mock', entitlementId: 'premium', source: 'callable', userId: 'rc-deleted-v1',
+  });
+  assert.deepEqual(blocked, inactive);
+
+  // Brand-new recreated UID is NOT permanently bricked.
+  const restored = await syncRevenueCatEntitlement({
+    db, appUserId: id, secretApiKey: 'local-mock', entitlementId: 'premium', source: 'callable', userId: 'rc-recreated-v2',
+  });
+  assert.equal(restored.active, true);
+  assert.equal(restored.planTier, 'pro');
+  assert.equal((await entitlement(id).get()).data()?.active, true);
+});

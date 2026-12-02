@@ -276,12 +276,38 @@ export function buildExamSubjectModelDocument(
   };
 }
 
+const FORMULAS_BY_ID = new Map<string, FormulaEntry>(
+  FORMULAS_CATALOG.map((formula) => [formula.id, formula]),
+);
+const FORMULAS_BY_TRACK = new Map<StudyTrackId, FormulaEntry[]>();
+const FORMULA_SEARCH_CACHE = new WeakMap<FormulaEntry, string>();
+
+function formulaSearchHaystack(formula: FormulaEntry): string {
+  const cached = FORMULA_SEARCH_CACHE.get(formula);
+  if (cached !== undefined) return cached;
+  const categoryMeta = getFormulaCategoryMeta(formula.category);
+  const haystack = normalizeStudySearch([
+    formula.title,
+    formula.preview,
+    formula.whenToUse,
+    formula.examTag ?? '',
+    categoryMeta.label,
+    ...formula.keywords,
+  ].join(' '));
+  FORMULA_SEARCH_CACHE.set(formula, haystack);
+  return haystack;
+}
+
 export function getFormulaById(id: string): FormulaEntry | undefined {
-  return FORMULAS_CATALOG.find((formula) => formula.id === id);
+  return FORMULAS_BY_ID.get(id);
 }
 
 export function getFormulasForTrack(track: StudyTrackId): FormulaEntry[] {
-  return FORMULAS_CATALOG.filter((formula) => formula.tracks.includes(track));
+  const cached = FORMULAS_BY_TRACK.get(track);
+  if (cached) return cached;
+  const filtered = FORMULAS_CATALOG.filter((formula) => formula.tracks.includes(track));
+  FORMULAS_BY_TRACK.set(track, filtered);
+  return filtered;
 }
 
 export function filterFormulas(
@@ -298,15 +324,7 @@ export function filterFormulas(
     if (favoriteSet && !favoriteSet.has(formula.id)) return false;
     if (tokens.length === 0) return true;
 
-    const categoryMeta = getFormulaCategoryMeta(formula.category);
-    const haystack = normalizeStudySearch([
-      formula.title,
-      formula.preview,
-      formula.whenToUse,
-      formula.examTag ?? '',
-      categoryMeta.label,
-      ...formula.keywords,
-    ].join(' '));
+    const haystack = formulaSearchHaystack(formula);
     return tokens.every((token) => haystack.includes(token));
   });
 }

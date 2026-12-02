@@ -2,7 +2,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 
 const CONFIG_CACHE_MS = 15_000;
 const DEFAULT_GLOBAL_DAILY_LIMIT = 300;
-const MAX_CONFIGURED_GLOBAL_DAILY_LIMIT = 1000;
+export const MAX_CONFIGURED_GLOBAL_DAILY_LIMIT = 100_000;
 
 export type AIRuntimeConfig = {
   enabled: boolean;

@@ -231,7 +231,7 @@ export function AnalysisActivity({
                 </Text>
               </View>
             </View>
-            <Text numberOfLines={2} style={styles.note}>
+            <Text style={styles.note}>
               {preparing
                 ? 'Rezultatul este gata. Îl așez acum frumos în pagină.'
                 : 'Poți reveni acasă. Analiza poate fi reluată de acolo.'}
@@ -289,6 +289,8 @@ export function AnalysisActivity({
               />
               <Text
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
                 style={[
                   styles.phaseText,
                   check && !preparing && styles.phaseTextCheck,

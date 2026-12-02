@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { FieldValue, type Firestore, Timestamp } from 'firebase-admin/firestore';
+import { type DocumentData, FieldValue, type Firestore, Timestamp } from 'firebase-admin/firestore';
 import { assertUserActive } from '../accounts/userLifecycle.js';
 
 const REVENUECAT_API_BASE = 'https://api.revenuecat.com/v1';
@@ -106,6 +106,18 @@ export async function deleteRevenueCatCustomer(appUserId: string, secretApiKey: 
   if (!response.ok) throw new Error(`RevenueCat customer deletion failed with status ${response.status}.`);
 }
 
+function deletionBlocksUser(deletionData: DocumentData | undefined, uid: string): boolean {
+  if (!deletionData) return false;
+  const recordedUid = typeof deletionData.userId === 'string' ? deletionData.userId : null;
+  const lastUid = typeof deletionData.lastRequestedByUserId === 'string' ? deletionData.lastRequestedByUserId : null;
+  const requestedUids = Array.isArray(deletionData.requestedUserIds)
+    ? deletionData.requestedUserIds.filter((item): item is string => typeof item === 'string')
+    : [];
+  // Legacy review records without any recorded UID fail closed.
+  if (!recordedUid && !lastUid && requestedUids.length === 0) return true;
+  return recordedUid === uid || lastUid === uid || requestedUids.includes(uid);
+}
+
 export async function syncRevenueCatEntitlement(args: {
   db: Firestore;
   appUserId: string;
@@ -127,15 +139,17 @@ export async function syncRevenueCatEntitlement(args: {
   const profileRef = args.db.collection('_commercialUsers').doc(args.appUserId);
   const deletionRef = args.db.collection('_pendingRevenueCatDeletions').doc(args.appUserId);
   // Bind the fetch to the account that owned this stable commercial identity
-  // when it began. A deleted/recreated Google account has a different UID.
+  // when it began. A deleted/recreated Google account has a different UID, so
+  // historical deletion-review records block only the deleted UID(s) and never
+  // permanently brick a brand-new recreated account from using Pro/Max.
   const expectedUid = await args.db.runTransaction(async (transaction) => {
     const [profile, deletion] = await Promise.all([
       transaction.get(profileRef), transaction.get(deletionRef),
     ]);
-    if (deletion.exists) return null;
     const profileUid = profile.data()?.userId;
     const uid = args.userId ?? profileUid;
     if (typeof uid !== 'string' || (typeof profileUid === 'string' && profileUid !== uid)) return null;
+    if (deletion.exists && deletionBlocksUser(deletion.data(), uid)) return null;
     await assertUserActive(transaction, args.db, uid);
     return uid;
   });
@@ -151,7 +165,8 @@ export async function syncRevenueCatEntitlement(args: {
       transaction.get(profileRef), transaction.get(deletionRef),
     ]);
     const profileUid = profile.data()?.userId;
-    if (deletion.exists || (typeof profileUid === 'string' && profileUid !== expectedUid)
+    if ((deletion.exists && deletionBlocksUser(deletion.data(), expectedUid))
+      || (typeof profileUid === 'string' && profileUid !== expectedUid)
       || (args.source === 'webhook' && profileUid !== expectedUid)) return inactive;
     await assertUserActive(transaction, args.db, expectedUid);
     // Keep `_commercialUsers/{g_xxx}` present and fresh across direct
@@ -185,21 +200,33 @@ export function verifyRevenueCatSignature(
   nowSeconds = Math.floor(Date.now() / 1000),
   toleranceSeconds = 300,
 ): boolean {
-  const parts = Object.fromEntries(signatureHeader.split(',').map((part) => {
+  let timestamp: string | undefined;
+  const signatures: string[] = [];
+  for (const part of signatureHeader.split(',')) {
     const separator = part.indexOf('=');
-    return separator > 0 ? [part.slice(0, separator).trim(), part.slice(separator + 1).trim()] : ['', ''];
-  }));
-  const timestamp = parts.t;
-  const supplied = parts.v1;
-  if (!/^\d{10,13}$/.test(timestamp ?? '') || !/^[a-f0-9]{64}$/i.test(supplied ?? '')) return false;
-  const timestampSeconds = Number(timestamp);
-  if (!Number.isSafeInteger(timestampSeconds) || Math.abs(nowSeconds - timestampSeconds) > toleranceSeconds) return false;
+    if (separator <= 0) continue;
+    const key = part.slice(0, separator).trim();
+    const value = part.slice(separator + 1).trim();
+    if (key === 't' && !timestamp) timestamp = value;
+    else if (key === 'v1') signatures.push(value);
+  }
+  if (!timestamp || !/^\d{10,13}$/.test(timestamp) || signatures.length === 0) return false;
+  const rawTimestamp = Number(timestamp);
+  if (!Number.isSafeInteger(rawTimestamp)) return false;
+  // Normalize 13-digit millisecond timestamps while verifying HMAC over the
+  // exact wire timestamp string, and support multiple v1 signatures during
+  // zero-downtime secret rotation.
+  const timestampSeconds = timestamp.length === 13 ? Math.floor(rawTimestamp / 1000) : rawTimestamp;
+  if (Math.abs(nowSeconds - timestampSeconds) > toleranceSeconds) return false;
 
   const expected = createHmac('sha256', signingSecret)
     .update(Buffer.concat([Buffer.from(`${timestamp}.`, 'utf8'), rawBody]))
     .digest();
-  const suppliedBytes = Buffer.from(supplied, 'hex');
-  return suppliedBytes.length === expected.length && timingSafeEqual(suppliedBytes, expected);
+  return signatures.some((supplied) => {
+    if (!/^[a-f0-9]{64}$/i.test(supplied)) return false;
+    const suppliedBytes = Buffer.from(supplied, 'hex');
+    return suppliedBytes.length === expected.length && timingSafeEqual(suppliedBytes, expected);
+  });
 }
 
 export function secureSecretEquals(actual: string | undefined, expected: string): boolean {

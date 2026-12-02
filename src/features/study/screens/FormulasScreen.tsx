@@ -1,4 +1,4 @@
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -56,14 +56,15 @@ function FormulaSeparator() {
 }
 
 export function FormulasScreen({ navigation, route }: Props) {
+  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth, isNarrow } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
-  const { keyboardInset, keyboardVisible } = useKeyboardHeight();
+  const { keyboardInset, keyboardVisible } = useKeyboardHeight(isFocused);
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
-  const profile = useStudyProfile();
+  const profile = useStudyProfile(isFocused);
   const trackMeta = getStudyTrackMeta(profile.track);
 
   const [queryText, setQueryText] = useState('');
@@ -307,12 +308,12 @@ export function FormulasScreen({ navigation, route }: Props) {
             </IconButton>
 
             <View style={styles.canopyCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 Formule <Text style={styles.canopyTitleAccent}>&amp; Fișe</Text>
               </Text>
               <View style={styles.canopyEyebrowRow}>
                 <View style={styles.canopyEyebrowDot} />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                   {eyebrowText}
                 </Text>
               </View>
@@ -344,6 +345,8 @@ export function FormulasScreen({ navigation, route }: Props) {
               <Text
                 maxFontSizeMultiplier={1.15}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.74}
                 style={[styles.trackPillText, !profile.hasChosenTrack && styles.trackPillTextUnchosen]}
               >
                 {profile.hasChosenTrack ? `${trackMeta.shortLabel} ▾` : 'Nivel ▾'}
@@ -401,7 +404,7 @@ export function FormulasScreen({ navigation, route }: Props) {
                   onPress={() => setSearchActivated(true)}
                   style={styles.searchPlaceholderTouch}
                 >
-                  <Text numberOfLines={1} style={styles.searchPlaceholderText}>{searchPlaceholder}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.searchPlaceholderText}>{searchPlaceholder}</Text>
                 </Pressable>
               )}
               {queryText ? (

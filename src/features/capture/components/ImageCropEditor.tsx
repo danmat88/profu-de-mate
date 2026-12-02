@@ -1,4 +1,5 @@
 import * as Haptics from '../../../shared/services/haptics';
+import { File } from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -197,6 +198,7 @@ export function ImageCropEditor({
   const pinchStartWidth = useSharedValue(0);
   const pinchStartHeight = useSharedValue(0);
   const pinchActive = useSharedValue(0);
+  const handleActive = useSharedValue(0);
   const activeGestures = useSharedValue(0);
 
   const commitCrop = useCallback((x: number, y: number, width: number, cropHeightValue: number) => {
@@ -438,9 +440,15 @@ export function ImageCropEditor({
 
     const createHandle = (kind: GestureKind) => Gesture.Pan()
       .enabled(!busy)
+      .maxPointers(1)
       .minDistance(0)
-      .onBegin(beginHandleGesture)
+      .onBegin(() => {
+        if (handleActive.get() > 0) return;
+        handleActive.set(1);
+        beginHandleGesture();
+      })
       .onUpdate((event) => {
+        if (handleActive.get() <= 0) return;
         let left = startX.get();
         let top = startY.get();
         let right = startX.get() + startWidth.get();
@@ -466,7 +474,12 @@ export function ImageCropEditor({
         cropWidth.set(right - left);
         cropHeight.set(bottom - top);
       })
-      .onFinalize(finishGesture);
+      .onFinalize(() => {
+        if (handleActive.get() > 0) {
+          handleActive.set(0);
+          finishGesture();
+        }
+      });
 
     return {
       content: Gesture.Simultaneous(move, pinch),
@@ -479,7 +492,7 @@ export function ImageCropEditor({
       left: createHandle('left'),
       right: createHandle('right'),
     };
-  }, [activeGestures, busy, commitCrop, cropHeight, cropWidth, cropX, cropY, hapticTick, imageRect.height, imageRect.width, moveActive, panStartX, panStartY, pinchActive, pinchStartHeight, pinchStartWidth, pinchStartX, pinchStartY, startHeight, startWidth, startX, startY]);
+  }, [activeGestures, busy, commitCrop, cropHeight, cropWidth, cropX, cropY, handleActive, hapticTick, imageRect.height, imageRect.width, moveActive, panStartX, panStartY, pinchActive, pinchStartHeight, pinchStartWidth, pinchStartX, pinchStartY, startHeight, startWidth, startX, startY]);
 
   const setCropFromJS = useCallback((next: Rect, animated = false) => {
     cropRef.current = next;
@@ -545,14 +558,18 @@ export function ImageCropEditor({
 
   const cancelEditing = () => {
     if (operationLocked.current || busy) return;
-    deleteCapturedImageFiles([originalImage.current.uri, workingImage.uri, preparedSubmission.current?.image.uri]);
+    const activePending = getPreparedPendingAnalysis();
+    const keepUris = activePending?.schemaVersion === 2 ? [activePending.image.uri] : [];
+    deleteCapturedImageFiles([originalImage.current.uri, workingImage.uri, preparedSubmission.current?.image.uri], keepUris);
     preparedSubmission.current = null;
     onCancel();
   };
 
   const retakePhoto = () => {
     if (operationLocked.current || busy) return;
-    deleteCapturedImageFiles([originalImage.current.uri, workingImage.uri, preparedSubmission.current?.image.uri]);
+    const activePending = getPreparedPendingAnalysis();
+    const keepUris = activePending?.schemaVersion === 2 ? [activePending.image.uri] : [];
+    deleteCapturedImageFiles([originalImage.current.uri, workingImage.uri, preparedSubmission.current?.image.uri], keepUris);
     preparedSubmission.current = null;
     if (onRetake) onRetake();
     else onCancel();
@@ -618,6 +635,7 @@ export function ImageCropEditor({
         Math.round(crop.height),
       ].join(':');
       let edited = preparedSubmission.current?.key === submissionKey
+        && new File(preparedSubmission.current.image.uri).exists
         ? preparedSubmission.current.image
         : workingImage;
 
@@ -706,7 +724,7 @@ export function ImageCropEditor({
                   style={[styles.modeTab, !isCheck && styles.modeTabActive]}
                 >
                   <View style={[styles.modeTabDot, !isCheck ? styles.modeTabDotSolve : styles.modeTabDotIdle]} />
-                  <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, !isCheck && styles.modeTabTextActive]}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, !isCheck && styles.modeTabTextActive]}>
                     Rezolvă
                   </Text>
                 </Pressable>
@@ -718,14 +736,14 @@ export function ImageCropEditor({
                   style={[styles.modeTab, isCheck && styles.modeTabActive]}
                 >
                   <View style={[styles.modeTabDot, isCheck ? styles.modeTabDotCheck : styles.modeTabDotIdle]} />
-                  <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, isCheck && styles.modeTabTextActive]}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, isCheck && styles.modeTabTextActive]}>
                     Verifică
                   </Text>
                 </Pressable>
               </View>
             </View>
           ) : (
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.topTitle}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.2} style={styles.topTitle}>
               {isCheck ? 'Enunțul și rezolvarea' : 'Încadrează exercițiul'}
             </Text>
           )}
@@ -753,7 +771,7 @@ export function ImageCropEditor({
 
         <View style={styles.guideRow}>
           <View style={[styles.guideDot, isCheck && styles.guideDotCheck]} />
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={styles.guideText}>
+          <Text maxFontSizeMultiplier={1.15} style={styles.guideText}>
             {isCheck
               ? 'Prinde enunțul și pașii tăi — trage marginile sau colțurile'
               : 'Trage marginile sau colțurile ca să păstrezi doar exercițiul'}
@@ -948,7 +966,7 @@ export function ImageCropEditor({
                 />
                 <CachedInsetRelief borderRadius={16} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
                 <View style={styles.workspaceHintDotError} />
-                <Text numberOfLines={2} maxFontSizeMultiplier={1.2} style={styles.workspaceErrorText}>{visibleError}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.workspaceErrorText}>{visibleError}</Text>
               </View>
             </View>
           ) : null}

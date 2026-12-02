@@ -65,7 +65,7 @@ export function GoogleAccountButton({ busy = false, disabled = false, note, onPr
       <View style={styles.googleMark}><GoogleGlyph /></View>
       <View style={styles.copy}>
         <Text style={styles.title}>{busy ? 'Conectez contul…' : 'Continuă cu Google'}</Text>
-        {note ? <Text numberOfLines={2} style={styles.note}>{note}</Text> : null}
+        {note ? <Text style={styles.note}>{note}</Text> : null}
       </View>
       {busy
         ? <PlayfulLoader micro />

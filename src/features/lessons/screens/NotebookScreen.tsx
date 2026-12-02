@@ -445,7 +445,7 @@ const LessonRow = memo(function LessonRow({
           <View style={styles.lessonMeta}>
             <View style={styles.metaLeft}>
               <View style={[styles.metaDot, { backgroundColor: spineTone }]} />
-              <Text numberOfLines={1} style={styles.metaKindText}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.metaKindText}>
                 {modeLabel}
               </Text>
               {verdict ? (
@@ -464,7 +464,7 @@ const LessonRow = memo(function LessonRow({
             <Text style={styles.timeText}>{lessonTime(lesson)}</Text>
           </View>
 
-          <Text numberOfLines={2} style={styles.problemIdentity}>{presentation.title}</Text>
+          <Text style={styles.problemIdentity}>{presentation.title}</Text>
 
           {problemMath ? (
             <View style={styles.formulaStage}>
@@ -478,7 +478,7 @@ const LessonRow = memo(function LessonRow({
             </View>
           ) : snippetDisplay ? (
             <View style={styles.snippetBox}>
-              <Text numberOfLines={2} style={styles.snippetText}>{snippetDisplay}</Text>
+              <Text style={styles.snippetText}>{snippetDisplay}</Text>
             </View>
           ) : null}
 
@@ -522,14 +522,14 @@ const LessonRow = memo(function LessonRow({
               <View style={[styles.answerStarBadge, { backgroundColor: answerTone.badgeBg }]}>
                 <Text style={styles.answerStarBadgeText}>★</Text>
               </View>
-              <Text numberOfLines={1} style={[styles.answerPreviewText, { color: answerTone.text }]}>
+              <Text style={[styles.answerPreviewText, { color: answerTone.text }]}>
                 {presentation.answerPreview}
               </Text>
             </View>
           ) : null}
 
           <View style={styles.lessonFooter}>
-            <Text numberOfLines={1} style={styles.footerMetaText}>
+            <Text style={styles.footerMetaText}>
               {footerMeta}
             </Text>
 
@@ -839,8 +839,20 @@ export function NotebookScreen({
   const [mistakeSheetOpen, setMistakeSheetOpen] = useState(false);
 
   const listRef = useRef<FlatList<StoredLesson>>(null);
+  const mountedRef = useRef(true);
   const openingNoteRef = useRef(false);
   const activeSessionKeyRef = useRef(authSessionKey);
+  const filterRef = useRef<NotebookFilter>(tabState.filter);
+  const sectionRef = useRef<NotebookSection>(section);
+  const inspectMistakeIdRef = useRef<string | null>(inspectMistake?.id ?? null);
+
+  useEffect(() => () => {
+    mountedRef.current = false;
+  }, []);
+
+  filterRef.current = tabState.filter;
+  sectionRef.current = section;
+  inspectMistakeIdRef.current = inspectMistake?.id ?? null;
 
   // Reset account-owned lesson state synchronously on the exact render that
   // authSessionKey changes so old account lessons never flash on screen and
@@ -964,10 +976,12 @@ export function NotebookScreen({
 
   const chooseFilter = useCallback((next: NotebookFilter) => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
+    const prevFilter = filterRef.current;
+    if (prevFilter === next) return;
+    const nextDirection: -1 | 1 = FILTER_ORDER[next] > FILTER_ORDER[prevFilter] ? 1 : -1;
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
     setTabState((current) => {
       if (current.filter === next) return current;
-      const nextDirection: -1 | 1 = FILTER_ORDER[next] > FILTER_ORDER[current.filter] ? 1 : -1;
-      listRef.current?.scrollToOffset({ offset: 0, animated: false });
       return {
         filter: next,
         direction: nextDirection,
@@ -1061,13 +1075,13 @@ export function NotebookScreen({
     setRemoveError(false);
     try {
       await setLessonFavorite(lesson.id, false);
-      if (activeSessionKeyRef.current !== sessionAtStart) return;
+      if (!mountedRef.current || activeSessionKeyRef.current !== sessionAtStart) return;
       setNotes((current) => current.filter((note) => note.id !== lesson.id));
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
       setRemoving(false);
       setRemoveVisible(false);
     } catch (error) {
-      if (activeSessionKeyRef.current !== sessionAtStart) return;
+      if (!mountedRef.current || activeSessionKeyRef.current !== sessionAtStart) return;
       recordDiagnosticError('notebook_update', error);
       setRemoveError(true);
       setRemoving(false);
@@ -1230,13 +1244,10 @@ export function NotebookScreen({
     Keyboard.dismiss();
     Haptics.selection();
     removeWrongQuestion(questionId);
-    setInspectMistake((current) => {
-      if (current?.id === questionId) {
-        setMistakeSheetOpen(false);
-        return null;
-      }
-      return current;
-    });
+    if (inspectMistakeIdRef.current === questionId) {
+      setMistakeSheetOpen(false);
+      setInspectMistake(null);
+    }
   }, []);
   const openMistakeExplanation = useCallback((item: PracticeQuestion) => {
     Keyboard.dismiss();
@@ -1326,22 +1337,21 @@ export function NotebookScreen({
 
   const handleChangeSection = useCallback((next: NotebookSection) => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
-    setSectionState((current) => {
-      if (current.section === next) return current;
-      const nextDirection: -1 | 1 = SECTION_ORDER[next] > SECTION_ORDER[current.section] ? 1 : -1;
-      if (next === 'lessons') {
-        setTabState((prev) => ({
-          ...prev,
-          direction: nextDirection,
-          generation: prev.generation + 1,
-        }));
-      }
-      return {
-        section: next,
+    const prevSection = sectionRef.current;
+    if (prevSection === next) return;
+    const nextDirection: -1 | 1 = SECTION_ORDER[next] > SECTION_ORDER[prevSection] ? 1 : -1;
+    setSectionState((current) => ({
+      section: next,
+      direction: nextDirection,
+      generation: current.generation + 1,
+    }));
+    if (next === 'lessons') {
+      setTabState((prev) => ({
+        ...prev,
         direction: nextDirection,
-        generation: current.generation + 1,
-      };
-    });
+        generation: prev.generation + 1,
+      }));
+    }
   }, []);
 
   const canopyColors: readonly [string, string, string, string] = section === 'mistakes'
@@ -1406,7 +1416,7 @@ export function NotebookScreen({
             )}
 
             <View style={styles.canopyCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 Caietul <Text style={styles.canopyTitleAccent}>meu</Text>
               </Text>
               <View style={styles.canopyEyebrowRow}>
@@ -1417,7 +1427,7 @@ export function NotebookScreen({
                     section === 'mistakes' && { backgroundColor: '#FFD066' },
                   ]}
                 />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                   {headerCount}
                 </Text>
               </View>
@@ -1533,6 +1543,10 @@ export function NotebookScreen({
           onAfterClose={() => setInspectMistake(null)}
           onRetry={openSingleMistake}
           onOpenFormula={openMistakeFormula}
+        />
+        <ActionToast
+          toast={formulaToast}
+          bottomOffset={embedded ? bottomClearance + 14 : Math.max(insets.bottom, 16) + 14}
         />
       </View>
     );
@@ -1653,7 +1667,7 @@ export function NotebookScreen({
                   onPress={() => setSearchActivated(true)}
                   style={styles.searchPlaceholderTouch}
                 >
-                  <Text numberOfLines={1} style={styles.searchPlaceholderText}>{searchPlaceholder}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.searchPlaceholderText}>{searchPlaceholder}</Text>
                 </Pressable>
               )}
               {queryText ? (
@@ -1740,7 +1754,7 @@ export function NotebookScreen({
                     />
                     <View collapsable={false} style={styles.topicFilterPillInner}>
                       <View style={[styles.topicFilterDot, { backgroundColor: active ? colors.lime : dotColor }]} />
-                      <Text numberOfLines={1} style={[styles.topicFilterText, active && styles.topicFilterTextActive]}>
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.topicFilterText, active && styles.topicFilterTextActive]}>
                         {item.topic}
                       </Text>
                       <View collapsable={false} style={[styles.topicFilterCount, active && styles.topicFilterCountActive]}>
@@ -1783,10 +1797,10 @@ export function NotebookScreen({
               </View>
             </View>
             <View style={styles.listHeadingCopy}>
-              <Text numberOfLines={1} style={styles.listEyebrow}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.listEyebrow}>
                 {shelfEyebrow}
               </Text>
-              <Text numberOfLines={1} style={styles.listTitle}>{resultLabel}</Text>
+              <Text style={styles.listTitle}>{resultLabel}</Text>
             </View>
           </View>
           <View style={styles.listHeadingRight}>
@@ -1884,6 +1898,10 @@ export function NotebookScreen({
           onAfterClose={handleRemovalClosed}
         />
       ) : null}
+      <ActionToast
+        toast={formulaToast}
+        bottomOffset={embedded ? bottomClearance + 14 : Math.max(insets.bottom, 16) + 14}
+      />
     </View>
   );
 }

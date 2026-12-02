@@ -21,10 +21,32 @@ export type { CommercialIdentity, CommercialPrincipal } from './commercialIdenti
 const COMMERCIAL_TIME_ZONE = 'Europe/Bucharest';
 const BURST_LIMIT = 4;
 const BURST_WINDOW_MS = 60_000;
+const MAX_DAILY_REFUNDED_ATTEMPTS = 8;
+const MAX_GLOBAL_DAILY_LIMIT = 100_000;
 const COUNTER_RETENTION_MS = 35 * 24 * 60 * 60 * 1000;
 export const COMMERCIAL_PROFILE_RETENTION_MS = 400 * 24 * 60 * 60 * 1000;
 const STALE_RESERVATION_RECOVERY_MS = 5 * 60 * 1000;
 const CONFIG_CACHE_MS = 15_000;
+
+const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getZonedFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = zonedFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    zonedFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
 
 export type CommercialTier = 'guest' | 'free' | 'premium';
 export type PaidPlanTier = 'pro' | 'max';
@@ -210,16 +232,7 @@ type ZonedParts = {
 };
 
 function zonedParts(timestamp: number, timeZone = COMMERCIAL_TIME_ZONE): ZonedParts {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  });
+  const formatter = getZonedFormatter(timeZone);
   const values = Object.fromEntries(formatter.formatToParts(new Date(timestamp)).map((part) => [part.type, part.value]));
   return {
     year: Number(values.year),
@@ -376,7 +389,7 @@ export async function consumeProviderAttempt(
   now = Date.now(),
   userId?: string,
 ): Promise<void> {
-  if (!Number.isInteger(globalDailyLimit) || globalDailyLimit < 1 || globalDailyLimit > 1000) {
+  if (!Number.isInteger(globalDailyLimit) || globalDailyLimit < 1 || globalDailyLimit > MAX_GLOBAL_DAILY_LIMIT) {
     throw new HttpsError('failed-precondition', 'Limita serviciului nu este configurată corect.');
   }
   const { day } = bucharestQuotaWindow(now);
@@ -411,6 +424,56 @@ export async function consumeProviderAttempt(
   });
 }
 
+export async function readCommercialAccessWithBindingCheck(
+  db: Firestore,
+  userId: string,
+  principal: CommercialPrincipal,
+  now = Date.now(),
+  devicePrincipalId?: string,
+): Promise<{ access: CommercialAccess; needsBinding: boolean }> {
+  const config = await getCommercialConfig(db, now);
+  const window = bucharestQuotaWindow(now);
+  const refs = refsFor(db, userId, principal.principalId, '_status', window.day, devicePrincipalId);
+  const installProfileRef = principal.identity === 'google' && refs.devicePrincipalId
+    ? db.collection('_commercialUsers').doc(refs.devicePrincipalId)
+    : null;
+  const docRefs: DocumentReference[] = [refs.profile, refs.daily, refs.entitlement];
+  const deviceDailyIndex = refs.deviceDaily ? docRefs.push(refs.deviceDaily) - 1 : -1;
+  const installProfileIndex = installProfileRef ? docRefs.push(installProfileRef) - 1 : -1;
+  const snapshots = await db.getAll(...docRefs);
+  const profile = snapshots[0];
+  const daily = snapshots[1];
+  const entitlement = snapshots[2];
+  const deviceDaily = deviceDailyIndex >= 0 ? snapshots[deviceDailyIndex] : null;
+  const installProfile = installProfileIndex >= 0 ? snapshots[installProfileIndex] : null;
+
+  let needsBinding = false;
+  if (principal.identity === 'google' && refs.devicePrincipalId && installProfile) {
+    const installUnchanged = installProfile.data()?.linkedAccountPrincipalId === principal.principalId
+      && installProfile.data()?.linkedAccountUserId === userId
+      && installProfile.data()?.welcomeLocked === undefined;
+    const accountProfileReady = profile.exists
+      && profile.data()?.userId === userId
+      && profile.data()?.principalId === principal.principalId;
+    needsBinding = !installUnchanged || !accountProfileReady;
+  }
+
+  return {
+    access: buildCommercialAccess({
+      identity: principal.identity,
+      principalId: principal.principalId,
+      profile: profile.data(),
+      daily: daily.data(),
+      deviceDaily: deviceDaily?.data(),
+      entitlement: entitlement.data(),
+      config,
+      now,
+      resetAt: window.resetAt,
+    }),
+    needsBinding,
+  };
+}
+
 export async function readCommercialAccess(
   db: Firestore,
   userId: string,
@@ -418,26 +481,8 @@ export async function readCommercialAccess(
   now = Date.now(),
   devicePrincipalId?: string,
 ): Promise<CommercialAccess> {
-  const config = await getCommercialConfig(db, now);
-  const window = bucharestQuotaWindow(now);
-  const refs = refsFor(db, userId, principal.principalId, '_status', window.day, devicePrincipalId);
-  const [profile, daily, entitlement, deviceDaily] = await Promise.all([
-    refs.profile.get(),
-    refs.daily.get(),
-    refs.entitlement.get(),
-    refs.deviceDaily ? refs.deviceDaily.get() : Promise.resolve(null),
-  ]);
-  return buildCommercialAccess({
-    identity: principal.identity,
-    principalId: principal.principalId,
-    profile: profile.data(),
-    daily: daily.data(),
-    deviceDaily: deviceDaily?.data(),
-    entitlement: entitlement.data(),
-    config,
-    now,
-    resetAt: window.resetAt,
-  });
+  const { access } = await readCommercialAccessWithBindingCheck(db, userId, principal, now, devicePrincipalId);
+  return access;
 }
 
 function quotaError(access: CommercialAccess): HttpsError {
@@ -467,15 +512,29 @@ export async function reserveAnalysisQuota(
   }
   const refs = refsFor(db, userId, principal.principalId, requestId, window.day, devicePrincipalId);
 
+  const sessionBindingRef = principal.identity === 'anonymous'
+    ? db.collection('_commercialUsers').doc(`s_${userId}`)
+    : null;
+
   return db.runTransaction(async (transaction) => {
     await assertUserActive(transaction, db, userId);
-    const [profileSnapshot, dailySnapshot, entitlementSnapshot, reservationSnapshot, deviceDailySnapshot] = await Promise.all([
-      transaction.get(refs.profile),
-      transaction.get(refs.daily),
-      transaction.get(refs.entitlement),
-      transaction.get(refs.reservation),
-      refs.deviceDaily ? transaction.get(refs.deviceDaily) : Promise.resolve(null),
-    ]);
+    const readRefs: DocumentReference[] = [refs.profile, refs.daily, refs.entitlement, refs.reservation];
+    const deviceDailyIndex = refs.deviceDaily ? readRefs.push(refs.deviceDaily) - 1 : -1;
+    const sessionBindingIndex = sessionBindingRef ? readRefs.push(sessionBindingRef) - 1 : -1;
+    const snapshots = await transaction.getAll(...readRefs);
+    const profileSnapshot = snapshots[0];
+    const dailySnapshot = snapshots[1];
+    const entitlementSnapshot = snapshots[2];
+    const reservationSnapshot = snapshots[3];
+    const deviceDailySnapshot = deviceDailyIndex >= 0 ? snapshots[deviceDailyIndex] : null;
+    const sessionBindingSnapshot = sessionBindingIndex >= 0 ? snapshots[sessionBindingIndex] : null;
+
+    if (sessionBindingRef && sessionBindingSnapshot?.exists) {
+      const boundPrincipal = sessionBindingSnapshot.data()?.principalId;
+      if (typeof boundPrincipal === 'string' && boundPrincipal !== principal.principalId) {
+        throw new HttpsError('permission-denied', 'Identitatea sesiunii nu corespunde dispozitivului.');
+      }
+    }
     const profile = profileSnapshot.data();
     const daily = dailySnapshot.data();
     const deviceDaily = deviceDailySnapshot?.data();
@@ -573,6 +632,14 @@ export async function reserveAnalysisQuota(
     }
 
     transaction.set(refs.profile, profileWrite, { merge: true });
+    if (sessionBindingRef && !sessionBindingSnapshot?.exists) {
+      transaction.set(sessionBindingRef, {
+        userId,
+        principalId: principal.principalId,
+        updatedAt: FieldValue.serverTimestamp(),
+        expiresAt: Timestamp.fromMillis(now + COMMERCIAL_PROFILE_RETENTION_MS),
+      }, { merge: true });
+    }
     transaction.set(refs.reservation, {
       userId,
       ...(options?.leaseId ? { leaseId: options.leaseId } : {}),
@@ -650,12 +717,14 @@ function applyCounterRefund(
   data: DocumentData | undefined,
   requestId: string,
   reservation: ReservationData,
+  countTowardsRefundCap = false,
 ): boolean {
   const ids = stringArray(data, counter.requestIdsKey);
   if (!ids.includes(requestId)) return false;
   const update: DocumentData = {
     [counter.requestsKey]: Math.max(0, numeric(data, counter.requestsKey) - 1),
     [counter.requestIdsKey]: ids.filter((value) => value !== requestId),
+    ...(countTowardsRefundCap ? { refundedAttempts: numeric(data, 'refundedAttempts') + 1 } : {}),
     updatedAt: FieldValue.serverTimestamp(),
   };
   if (Array.isArray(data?.guestRequestIds)) {
@@ -677,6 +746,7 @@ export async function settleAnalysisQuota(
   onlyIfReservedBefore?: number,
   beforeSettle?: (transaction: Transaction) => Promise<void>,
   ownership?: { expectedUserId?: string; expectedLeaseId?: string },
+  options?: { countTowardsRefundCap?: boolean },
 ): Promise<boolean> {
   const reservationRef = db.collection('_commercialReservations').doc(`${principalId}_${requestId}`);
   return db.runTransaction(async (transaction) => {
@@ -732,9 +802,38 @@ export async function settleAnalysisQuota(
         deviceCounter ? transaction.get(deviceCounter.ref) : Promise.resolve(null),
         reservation.budgetVersion === 2 ? Promise.resolve(null) : transaction.get(globalRef),
       ]);
-      const refunded = applyCounterRefund(transaction, counter, counterSnapshot.data(), requestId, reservation);
+      const countTowardsRefundCap = options?.countTowardsRefundCap === true;
+      const refundCapExceeded = countTowardsRefundCap && Math.max(
+        numeric(counterSnapshot.data(), 'refundedAttempts'),
+        numeric(deviceCounterSnapshot?.data(), 'refundedAttempts'),
+      ) >= MAX_DAILY_REFUNDED_ATTEMPTS;
+      if (refundCapExceeded) {
+        transaction.update(reservationRef, {
+          state: 'consumed',
+          refundCapReached: true,
+          settledAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        addResultWrites(transaction);
+        return false;
+      }
+      const refunded = applyCounterRefund(
+        transaction,
+        counter,
+        counterSnapshot.data(),
+        requestId,
+        reservation,
+        countTowardsRefundCap,
+      );
       if (deviceCounter && deviceCounterSnapshot) {
-        applyCounterRefund(transaction, deviceCounter, deviceCounterSnapshot.data(), requestId, reservation);
+        applyCounterRefund(
+          transaction,
+          deviceCounter,
+          deviceCounterSnapshot.data(),
+          requestId,
+          reservation,
+          countTowardsRefundCap,
+        );
       }
       if (refunded && globalSnapshot?.exists) {
         transaction.update(globalRef, {

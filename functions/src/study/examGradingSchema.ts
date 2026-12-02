@@ -1,14 +1,12 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
+import { assertValidImagePayload } from '../analysis/validation.js';
 
 export const examIdSchema = z.enum(['en', 'bac_m1', 'bac_m2', 'bac_m3']);
 export type ExamId = z.infer<typeof examIdSchema>;
 
 const REQUEST_ID_PATTERN = /^analysis-[a-z0-9]{6,16}-[a-z0-9]{6,16}$/;
 const INSTALLATION_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
-const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
-const MAX_BASE64_LENGTH = 7_000_000;
-const MAX_IMAGE_BYTES = 5_000_000;
 
 export type RubricCriterionInput = {
   step: string;
@@ -200,6 +198,7 @@ export function parseGradeExamSolutionRequest(value: unknown): GradeExamSolution
   }
 
   const rubricCriteria: RubricCriterionInput[] = [];
+  let rubricPointsTotal = 0;
   for (const item of data.rubricCriteria) {
     if (!item || typeof item !== 'object') {
       throw new HttpsError('invalid-argument', 'Criteriu invalid în barem.');
@@ -210,18 +209,18 @@ export function parseGradeExamSolutionRequest(value: unknown): GradeExamSolution
       || typeof points !== 'number' || !Number.isInteger(points) || points < 1 || points > 30) {
       throw new HttpsError('invalid-argument', 'Criteriu invalid în barem.');
     }
+    rubricPointsTotal += points;
     rubricCriteria.push({ step: step.trim(), points });
   }
+  if (rubricPointsTotal > data.maxPoints) {
+    throw new HttpsError('invalid-argument', 'Suma punctelor din barem depășește punctajul maxim al subiectului.');
+  }
 
-  if (data.mimeType !== 'image/jpeg' && data.mimeType !== 'image/png') {
-    throw new HttpsError('invalid-argument', 'Formatul imaginii nu este acceptat.');
-  }
-  if (typeof data.imageBase64 !== 'string' || data.imageBase64.length === 0 || data.imageBase64.length > MAX_BASE64_LENGTH) {
-    throw new HttpsError('invalid-argument', 'Fotografia este goală sau prea mare.');
-  }
-  if (!BASE64_PATTERN.test(data.imageBase64) || Buffer.byteLength(data.imageBase64, 'base64') > MAX_IMAGE_BYTES) {
-    throw new HttpsError('invalid-argument', 'Datele fotografiei nu sunt valide.');
-  }
+  const validatedImage = assertValidImagePayload(data.imageBase64, data.mimeType, {
+    unsupportedMime: 'Formatul imaginii nu este acceptat.',
+    emptyOrTooLarge: 'Fotografia este goală sau prea mare.',
+    invalidData: 'Datele fotografiei nu sunt valide.',
+  });
 
   return {
     examId: examId.data,
@@ -229,8 +228,8 @@ export function parseGradeExamSolutionRequest(value: unknown): GradeExamSolution
     maxPoints: data.maxPoints,
     problemText: data.problemText.trim(),
     rubricCriteria,
-    imageBase64: data.imageBase64,
-    mimeType: data.mimeType,
+    imageBase64: validatedImage.imageBase64,
+    mimeType: validatedImage.mimeType,
     requestId: data.requestId,
     installationToken: data.installationToken,
   };

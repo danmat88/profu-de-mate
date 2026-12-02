@@ -288,7 +288,9 @@ export const LiveRichContentView = memo(function LiveRichContentView({
   return (
     <View style={styles.stack}>
       {content.map((block, index) => {
+        if (!block || typeof block !== 'object') return null;
         if (block.type === 'text') {
+          if (typeof block.text !== 'string' || !block.text) return null;
           return (
             <StudyInlineText
               key={`lt-${index}`}
@@ -300,6 +302,15 @@ export const LiveRichContentView = memo(function LiveRichContentView({
           );
         }
         if (block.type === 'math') {
+          if (!block.rendered || typeof block.rendered.svg !== 'string' || !block.rendered.svg) {
+            const fallback = block.spoken || block.latex || '';
+            if (!fallback) return null;
+            return (
+              <Text key={`lm-fb-${index}`} style={styles.bodyText}>
+                {fallback}
+              </Text>
+            );
+          }
           return (
             <View key={`lm-${index}`} style={[styles.mathBand, { borderLeftColor: colors.violet }]}>
               <LinearGradient
@@ -323,7 +334,7 @@ export const LiveRichContentView = memo(function LiveRichContentView({
             </View>
           );
         }
-        if (block.type === 'visual') {
+        if (block.type === 'visual' && block.visual) {
           return (
             <NativeMathVisual
               key={`lv-${index}`}

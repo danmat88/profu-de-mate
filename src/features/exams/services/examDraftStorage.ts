@@ -5,7 +5,12 @@ import { sanitizeExamDraft, type ExamSimulationDraft } from '../utils/examDraft'
 const draftFile = new File(Paths.document, 'study-exam-draft-v1.json');
 
 let cachedDraft: ExamSimulationDraft | null | undefined;
+let draftEpoch = 0;
 const listeners = new Set<() => void>();
+
+export function getExamDraftEpoch(): number {
+  return draftEpoch;
+}
 
 function readDraftFromDisk(): ExamSimulationDraft | null {
   try {
@@ -71,6 +76,7 @@ export function saveExamDraft(draft: ExamSimulationDraft): ExamSimulationDraft |
 }
 
 export function clearExamDraft(): void {
+  draftEpoch += 1;
   cachedDraft = null;
   writeDraftToDisk(null);
   emit();

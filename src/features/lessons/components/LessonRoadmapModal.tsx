@@ -100,7 +100,7 @@ export function LessonRoadmapModal({
                 <Text style={styles.progressChipText}>{completedCount} / {lesson.steps.length}</Text>
               </View>
             </View>
-            <Text numberOfLines={1} style={styles.bannerTitle}>{lesson.title}</Text>
+            <Text style={styles.bannerTitle}>{lesson.title}</Text>
           </View>
           <View style={styles.frontLayer}>
             <IconButton label="Închide harta pașilor" onPress={() => closeAndRun()} size={40}>
@@ -183,7 +183,7 @@ export function LessonRoadmapModal({
 
               <View style={styles.stepCopy}>
                 <View style={styles.stepTopRow}>
-                  <Text numberOfLines={1} style={styles.stepKicker}>
+                  <Text style={styles.stepKicker}>
                     {item.kicker || `PASUL ${index + 1}`}
                   </Text>
                   {active ? (
@@ -196,7 +196,7 @@ export function LessonRoadmapModal({
                     </View>
                   ) : null}
                 </View>
-                <Text numberOfLines={2} style={styles.stepTitle}>{item.title}</Text>
+                <Text style={styles.stepTitle}>{item.title}</Text>
               </View>
 
               <MiniGlyph
@@ -248,7 +248,7 @@ export function LessonRoadmapModal({
           <View style={styles.stepCopy}>
             <Text style={styles.finaleKicker}>FINALUL LECȚIEI</Text>
             <Text style={styles.finaleTitle}>Răspuns final și idei cheie</Text>
-            <Text numberOfLines={1} style={styles.finaleNote}>
+            <Text style={styles.finaleNote}>
               {lesson.takeaways.length > 0
                 ? `Include ${lesson.takeaways.length} ${lesson.takeaways.length === 1 ? 'idee' : 'idei'} de reținut`
                 : 'Vezi concluzia și rezultatul verificat'}

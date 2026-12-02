@@ -9,7 +9,8 @@ test('uses conservative AI runtime defaults', () => {
 
 test('normalizes the private kill switch and aggregate quota', () => {
   assert.deepEqual(normalizeAIRuntimeConfig({ enabled: false, maxDailyRequests: 75 }), { enabled: false, maxDailyRequests: 75 });
-  assert.equal(normalizeAIRuntimeConfig({ maxDailyRequests: 5000 }).maxDailyRequests, 1000);
+  assert.equal(normalizeAIRuntimeConfig({ maxDailyRequests: 5000 }).maxDailyRequests, 5000);
+  assert.equal(normalizeAIRuntimeConfig({ maxDailyRequests: 250_000 }).maxDailyRequests, 100_000);
   assert.equal(normalizeAIRuntimeConfig({ maxDailyRequests: 0 }).maxDailyRequests, 1);
   assert.equal(normalizeAIRuntimeConfig({ maxDailyRequests: 12.5 }).maxDailyRequests, 300);
 });

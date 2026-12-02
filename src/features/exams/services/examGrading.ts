@@ -7,7 +7,7 @@ import { getInstallationToken } from '../../../shared/services/installationIdent
 import { assertSessionActive, captureSession } from '../../../shared/services/sessionGuard';
 import { createAnalysisRequestId } from '../../analysis/services/mathAnalysis';
 import type { ExamGuideId } from '../../study/types';
-import type { AiRubricGradingResult, ExamSimulationItem } from '../types';
+import type { AiRubricCriterionResult, AiRubricGradingResult, ExamSimulationItem } from '../types';
 
 type GradeExamSolutionWireRequest = {
   examId: ExamGuideId;
@@ -25,20 +25,35 @@ type GradeExamSolutionWireResponse = {
   grading?: AiRubricGradingResult;
 };
 
-async function preparePhotoBase64(uri: string): Promise<string> {
+async function preparePhotoBase64(
+  uri: string,
+  dimensions?: { width?: number; height?: number },
+): Promise<string> {
+  const width = dimensions?.width ?? 0;
+  const height = dimensions?.height ?? 0;
+  const actions: ImageManipulator.Action[] = [];
+  if (width > 0 && height > 0) {
+    if (Math.max(width, height) > 1600) {
+      actions.push(width >= height ? { resize: { width: 1600 } } : { resize: { height: 1600 } });
+    }
+  } else {
+    actions.push({ resize: { width: 1600 } });
+  }
   const manipulated = await ImageManipulator.manipulateAsync(
     uri,
-    [{ resize: { width: 1600 } }],
+    actions,
     { compress: 0.82, format: ImageManipulator.SaveFormat.JPEG },
   );
   const file = new File(manipulated.uri);
-  const base64 = await file.base64();
   try {
-    if (file.exists) file.delete();
-  } catch {
-    // Non-critical temporary file cleanup.
+    return await file.base64();
+  } finally {
+    try {
+      if (file.exists) file.delete();
+    } catch {
+      // Non-critical temporary file cleanup.
+    }
   }
-  return base64;
 }
 
 export function friendlyExamGradingError(error: unknown): string {
@@ -83,17 +98,75 @@ export function friendlyExamGradingError(error: unknown): string {
   return 'Nu am putut analiza fotografia acum. Încearcă o poză mai clară sau folosește baremul oficial.';
 }
 
+function sanitizeGradingResult(
+  raw: unknown,
+  fallbackMaxPoints: number,
+): AiRubricGradingResult | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const candidate = raw as Partial<AiRubricGradingResult>;
+  if (candidate.status !== 'graded' && candidate.status !== 'unclear' && candidate.status !== 'not_math') return null;
+  if (typeof candidate.awardedPoints !== 'number' || !Number.isFinite(candidate.awardedPoints)) return null;
+  if (typeof candidate.summary !== 'string' || !candidate.summary.trim()) return null;
+  if (!Array.isArray(candidate.criteriaScores)) return null;
+
+  const maxPoints = typeof candidate.maxPoints === 'number' && Number.isFinite(candidate.maxPoints) && candidate.maxPoints > 0
+    ? Math.min(fallbackMaxPoints, Math.max(1, Math.round(candidate.maxPoints)))
+    : fallbackMaxPoints;
+  const awardedPoints = Math.min(maxPoints, Math.max(0, Math.round(candidate.awardedPoints)));
+  const verdict: AiRubricGradingResult['verdict'] =
+    candidate.verdict === 'complete' || candidate.verdict === 'partial' || candidate.verdict === 'needs_work'
+      ? candidate.verdict
+      : awardedPoints >= maxPoints
+        ? 'complete'
+        : awardedPoints > 0
+          ? 'partial'
+          : 'needs_work';
+  const criteriaScores: AiRubricCriterionResult[] = [];
+  for (const item of candidate.criteriaScores) {
+    if (!item || typeof item !== 'object') return null;
+    const entry = item as Partial<AiRubricCriterionResult>;
+    if (
+      typeof entry.step !== 'string'
+      || typeof entry.comment !== 'string'
+      || typeof entry.awardedPoints !== 'number'
+      || !Number.isFinite(entry.awardedPoints)
+      || typeof entry.maxPoints !== 'number'
+      || !Number.isFinite(entry.maxPoints)
+    ) {
+      return null;
+    }
+    const critMax = Math.max(0, Math.round(entry.maxPoints));
+    criteriaScores.push({
+      step: entry.step,
+      awardedPoints: Math.min(critMax, Math.max(0, Math.round(entry.awardedPoints))),
+      maxPoints: critMax,
+      comment: entry.comment,
+    });
+  }
+
+  return {
+    status: candidate.status,
+    awardedPoints,
+    maxPoints,
+    verdict,
+    summary: candidate.summary.trim(),
+    criteriaScores,
+    improvementTip: typeof candidate.improvementTip === 'string' ? candidate.improvementTip.trim() : '',
+  };
+}
+
 export async function gradeExamSolutionPhoto(params: {
   examId: ExamGuideId;
   item: ExamSimulationItem;
   imageUri: string;
+  imageDimensions?: { width?: number; height?: number };
 }): Promise<AiRubricGradingResult> {
-  const user = await initializeVerifiedFirebaseServices();
+  const [user, installationToken, imageBase64] = await Promise.all([
+    initializeVerifiedFirebaseServices(),
+    getInstallationToken(),
+    preparePhotoBase64(params.imageUri, params.imageDimensions),
+  ]);
   const session = captureSession(user.uid);
-  const installationToken = await getInstallationToken();
-  assertSessionActive(session);
-
-  const imageBase64 = await preparePhotoBase64(params.imageUri);
   assertSessionActive(session);
 
   const functions = getFunctions(getApp(), 'europe-west1');
@@ -123,8 +196,8 @@ export async function gradeExamSolutionPhoto(params: {
   });
   assertSessionActive(session);
 
-  const grading = response.data?.grading;
-  if (!grading || typeof grading.awardedPoints !== 'number' || typeof grading.summary !== 'string') {
+  const grading = sanitizeGradingResult(response.data?.grading, params.item.maxPoints);
+  if (!grading) {
     throw new Error('Rezultatul corectării nu a putut fi validat. Încearcă din nou.');
   }
   return grading;

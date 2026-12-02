@@ -96,12 +96,22 @@ export function HomeScreen(props?: HomeScreenProps) {
   const homeFocused = screenFocused && active;
   const navigationLocked = useRef(false);
   const galleryLocked = useRef(false);
+  const coldStartSettled = useRef(false);
+  const warmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
   const focused = useRef(true);
 
+  const cancelPendingWarmup = useCallback(() => {
+    if (warmTimerRef.current) {
+      clearTimeout(warmTimerRef.current);
+      warmTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => () => {
     mounted.current = false;
-  }, []);
+    cancelPendingWarmup();
+  }, [cancelPendingWarmup]);
 
   useEffect(() => {
     const syncPreview = () => {
@@ -122,30 +132,35 @@ export function HomeScreen(props?: HomeScreenProps) {
     navigationLocked.current = false;
     galleryLocked.current = false;
     setGalleryBusy((prev) => (prev ? false : prev));
-    const warmDelayMs = animateSkyDome || splashCurtain ? 880 : 340;
-    const warmTimer = setTimeout(() => {
-      if (!active) return;
-      setNotebookPreview((previous) => {
-        const next = readNotebookPreview();
-        return previous.latestTitle === next.latestTitle && previous.count === next.count ? previous : next;
-      });
-      setPendingAnalysis((previous) => {
-        const next = getPreparedPendingAnalysis() ?? null;
-        return previous?.requestId === next?.requestId && previous?.mode === next?.mode ? previous : next;
-      });
+    // Immediately synchronize in-memory pending banner and Caiet preview on
+    // focus so returning from an analysis never flashes stale state.
+    setNotebookPreview((previous) => {
+      const next = readNotebookPreview();
+      return previous.latestTitle === next.latestTitle && previous.count === next.count ? previous : next;
+    });
+    setPendingAnalysis((previous) => {
+      const next = getPreparedPendingAnalysis() ?? null;
+      return previous?.requestId === next?.requestId && previous?.mode === next?.mode ? previous : next;
+    });
+    const warmDelayMs = !coldStartSettled.current && (animateSkyDome || splashCurtain) ? 880 : 120;
+    cancelPendingWarmup();
+    warmTimerRef.current = setTimeout(() => {
+      warmTimerRef.current = null;
+      coldStartSettled.current = true;
+      if (!active || galleryLocked.current || navigationLocked.current) return;
       try { warmMathDrafts(captureSession()); } catch { /* Ignore when session is not yet ready. */ }
       try { prewarmNotebookPresentations(getCachedFavoriteLessons()); } catch { /* Ignore cache prewarm errors. */ }
       void preparePendingAnalysisOnStartup().then((pending) => {
-        if (active) setPendingAnalysis(pending);
+        if (active && !galleryLocked.current) setPendingAnalysis(pending);
       });
       void refreshCommercialAccessIfStale();
     }, warmDelayMs);
     return () => {
       active = false;
       focused.current = false;
-      clearTimeout(warmTimer);
+      cancelPendingWarmup();
     };
-  }, [animateSkyDome, refreshCommercialAccessIfStale, splashCurtain]));
+  }, [animateSkyDome, cancelPendingWarmup, refreshCommercialAccessIfStale, splashCurtain]));
 
   const activeMode = pendingAnalysis?.mode ?? mode;
 
@@ -185,10 +200,11 @@ export function HomeScreen(props?: HomeScreenProps) {
 
   const openCapture = useCallback(() => {
     if (navigationLocked.current || galleryLocked.current) return;
+    cancelPendingWarmup();
     navigationLocked.current = true;
     beginAppTransition();
     if (!resume()) navigation.navigate('Capture', { mode });
-  }, [mode, navigation, resume]);
+  }, [cancelPendingWarmup, mode, navigation, resume]);
 
   useEffect(() => {
     if (!captureActionRef) return undefined;
@@ -206,10 +222,11 @@ export function HomeScreen(props?: HomeScreenProps) {
 
   const openMath = useCallback(() => {
     if (navigationLocked.current || galleryLocked.current) return;
+    cancelPendingWarmup();
     navigationLocked.current = true;
     beginAppTransition();
     if (!resume()) navigation.navigate('MathInput', { mode });
-  }, [mode, navigation, resume]);
+  }, [cancelPendingWarmup, mode, navigation, resume]);
 
   const openNotebook = useCallback(() => {
     if (navigationLocked.current || galleryLocked.current) return;
@@ -217,13 +234,15 @@ export function HomeScreen(props?: HomeScreenProps) {
       onOpenNotebookTab();
       return;
     }
+    cancelPendingWarmup();
     navigationLocked.current = true;
     beginAppTransition();
     navigation.navigate('Notebook');
-  }, [navigation, onOpenNotebookTab]);
+  }, [cancelPendingWarmup, navigation, onOpenNotebookTab]);
 
   const openGallery = useCallback(async () => {
     if (galleryLocked.current || navigationLocked.current) return;
+    cancelPendingWarmup();
     if (getPreparedPendingAnalysis()) {
       navigationLocked.current = true;
       beginAppTransition();
@@ -243,11 +262,27 @@ export function HomeScreen(props?: HomeScreenProps) {
         exif: false,
       });
       assertSessionActive(session);
-      if (!focused.current || result.canceled) return;
       const asset = result.assets?.[0];
-      if (!asset?.uri || asset.width <= 0 || asset.height <= 0) throw new Error('invalid-image');
+      if (!focused.current || result.canceled) {
+        if (asset?.uri) {
+          void import('../../capture/services/temporaryImages')
+            .then(({ deleteTransientCapturedSource }) => deleteTransientCapturedSource(asset.uri))
+            .catch(() => undefined);
+        }
+        return;
+      }
+      if (!asset?.uri || asset.width <= 0 || asset.height <= 0) {
+        if (asset?.uri) {
+          void import('../../capture/services/temporaryImages')
+            .then(({ deleteTransientCapturedSource }) => deleteTransientCapturedSource(asset.uri))
+            .catch(() => undefined);
+        }
+        throw new Error('invalid-image');
+      }
       const image = { uri: asset.uri, width: asset.width, height: asset.height, source: 'gallery' as const };
+      navigationLocked.current = true;
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
+      beginAppTransition();
       navigation.navigate('Review', { mode, image });
     } catch {
       if (mounted.current && focused.current) setGalleryError('Fotografia nu s-a deschis. Încearcă alta.');
@@ -256,7 +291,7 @@ export function HomeScreen(props?: HomeScreenProps) {
       galleryLocked.current = false;
       if (mounted.current) setGalleryBusy(false);
     }
-  }, [mode, navigation, resume]);
+  }, [cancelPendingWarmup, mode, navigation, resume]);
 
   const handleOpenGallery = useCallback(() => {
     void openGallery();

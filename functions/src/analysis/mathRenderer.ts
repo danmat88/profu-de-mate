@@ -37,6 +37,21 @@ export type RenderedMathAnalysis = Omit<MathAnalysis, 'problem' | 'summary' | 'f
   takeaways: { content: RenderedRichContent }[];
 };
 
+const MAX_LATEX_LENGTH = 2_000;
+const SAFE_TEX_PACKAGES = [
+  'base',
+  'ams',
+  'boldsymbol',
+  'cancel',
+  'color',
+  'mathtools',
+  'textcomp',
+  'textmacros',
+  'upgreek',
+];
+const FORBIDDEN_TEX_COMMAND = /\\(?:def|gdef|edef|xdef|let|newcommand|renewcommand|newenvironment|renewenvironment|DeclareMathOperator|require|href|class|style|cssId|unicode|bbox|toggle|mathtip|texttip|url|include|input|catcode|char|csname|endcsname)\b/i;
+const FORBIDDEN_SVG_PATTERN = /<(?:a|script|foreignObject|iframe|object|embed)\b|\b(?:xlink:)?href="(?!#)|\bjavascript:|\bon[a-z]+\s*=/i;
+
 let mathJaxReady: Promise<MathJaxApi> | null = null;
 const renderCache = new Map<string, RenderedMath>();
 
@@ -48,8 +63,11 @@ function initializeMathJax(): Promise<MathJaxApi> {
     const packageDirectory = new URL('.', import.meta.resolve('mathjax')).href.replace(/\/$/, '');
     mathJax.config.loader.paths.mathjax = packageDirectory;
     return mathJax.init({
-      loader: { load: ['input/tex', 'output/svg'] },
+      loader: { load: ['input/tex-base', 'output/svg', ...SAFE_TEX_PACKAGES.filter((pkg) => pkg !== 'base').map((pkg) => `[tex]/${pkg}`)] },
       tex: {
+        packages: SAFE_TEX_PACKAGES,
+        maxMacros: 1_000,
+        maxBuffer: 5 * 1024,
         formatError: (_jax: unknown, error: { message?: string }) => {
           throw new Error(error.message ?? 'Invalid mathematical notation.');
         },
@@ -84,7 +102,13 @@ function prefixSvgIds(svg: string, prefix: string): string {
 
 export async function renderLatex(latex: string): Promise<RenderedMath> {
   const normalized = latex.trim();
-  const cacheKey = createHash('sha256').update(`mathjax-4.1.3-fira-v3\u0000${normalized}`).digest('hex');
+  if (!normalized || normalized.length > MAX_LATEX_LENGTH) {
+    throw new Error('Mathematical expression length is out of bounds.');
+  }
+  if (FORBIDDEN_TEX_COMMAND.test(normalized)) {
+    throw new Error('Mathematical expression contains a disallowed TeX macro.');
+  }
+  const cacheKey = createHash('sha256').update(`mathjax-4.1.3-fira-v3-safe\u0000${normalized}`).digest('hex');
   const cached = renderCache.get(cacheKey);
   if (cached) return cached;
 
@@ -95,6 +119,9 @@ export async function renderLatex(latex: string): Promise<RenderedMath> {
   if (!svgMatch) throw new Error('MathJax did not produce SVG output.');
 
   const rawSvg = svgMatch[0];
+  if (FORBIDDEN_SVG_PATTERN.test(rawSvg)) {
+    throw new Error('MathJax produced unsafe SVG markup.');
+  }
   const viewBox = rawSvg.match(/\bviewBox="([^"]+)"/)?.[1];
   const widthEx = Number.parseFloat(rawSvg.match(/\bwidth="([\d.]+)ex"/)?.[1] ?? '0');
   const heightEx = Number.parseFloat(rawSvg.match(/\bheight="([\d.]+)ex"/)?.[1] ?? '0');

@@ -535,10 +535,10 @@ function LessonProblemModal({
                     <Text style={styles.sheetModePillText}>{isCheck ? 'VERIFICARE' : 'ENUNȚ COMPLET'}</Text>
                   </View>
                   <View collapsable={false} style={styles.sheetTopicPill}>
-                    <Text numberOfLines={1} style={styles.sheetTopicPillText}>{topic} · {stepCount} {stepCount === 1 ? 'pas' : 'pași'}</Text>
+                    <Text style={styles.sheetTopicPillText}>{topic} · {stepCount} {stepCount === 1 ? 'pas' : 'pași'}</Text>
                   </View>
                 </View>
-                <Text numberOfLines={2} style={styles.sheetTitle}>{title}</Text>
+                <Text style={styles.sheetTitle}>{title}</Text>
               </View>
               <View style={styles.frontLayer}>
                 <IconButton label="Închide enunțul" onPress={requestClose} size={40}>
@@ -669,7 +669,7 @@ export function LessonScreen({ navigation, route }: Props) {
   const [roadmapOpen, setRoadmapOpen] = useState(false);
   const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
   const [saved, setSaved] = useState(route.params.isFavorite ?? false);
-  const { toast, showToast, hideToast } = useActionToast();
+  const { toast, showToast } = useActionToast();
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
   const [removeEverOpened, setRemoveEverOpened] = useState(false);
   const [removingFromNotebook, setRemovingFromNotebook] = useState(false);
@@ -679,13 +679,10 @@ export function LessonScreen({ navigation, route }: Props) {
   const [arrivalPulse, setArrivalPulse] = useState(0);
   const [hasWideHorizontalScroll, setHasWideHorizontalScroll] = useState(false);
 
-  if (removeConfirmOpen && !removeEverOpened) {
-    setRemoveEverOpened(true);
-  }
-
   const cardShiftX = useRef(new Animated.Value(0)).current;
   const ribbonSweep = useRef(new Animated.Value(0)).current;
 
+  const mountedRef = useRef(true);
   const saveLocked = useRef(false);
   const removedToastPending = useRef(false);
   const pagingLocked = useRef(false);
@@ -776,6 +773,7 @@ export function LessonScreen({ navigation, route }: Props) {
   }, [cardShiftX, motionActive, playRibbonSweep, reducedMotion, step, stepState.direction]);
 
   useEffect(() => () => {
+    mountedRef.current = false;
     if (pagingTimer.current) clearTimeout(pagingTimer.current);
     cardShiftX.stopAnimation();
     ribbonSweep.stopAnimation();
@@ -938,6 +936,10 @@ export function LessonScreen({ navigation, route }: Props) {
     });
   }, [lesson.title, showToast]);
 
+  useEffect(() => {
+    if (removeConfirmOpen) setRemoveEverOpened(true);
+  }, [removeConfirmOpen]);
+
   const toggleSaved = async () => {
     if (saveLocked.current || removingFromNotebook) return;
     if (saved) {
@@ -952,8 +954,14 @@ export function LessonScreen({ navigation, route }: Props) {
     try {
       await setLessonFavorite(route.params.lessonId, true);
     } catch {
+      if (!mountedRef.current) return;
       setSaved(false);
-      hideToast();
+      showToast({
+        message: 'Nu am putut salva în Caiet',
+        subtitle: 'Verifică conexiunea și încearcă din nou.',
+        tone: 'rose',
+        durationMs: 2600,
+      });
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     } finally {
       saveLocked.current = false;
@@ -966,12 +974,14 @@ export function LessonScreen({ navigation, route }: Props) {
     setRemoveError(false);
     try {
       await setLessonFavorite(route.params.lessonId, false);
+      if (!mountedRef.current) return;
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
       setSaved(false);
       removedToastPending.current = true;
       setRemovingFromNotebook(false);
       setRemoveConfirmOpen(false);
     } catch {
+      if (!mountedRef.current) return;
       setRemoveError(true);
       setRemovingFromNotebook(false);
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
@@ -1055,12 +1065,12 @@ export function LessonScreen({ navigation, route }: Props) {
               </IconButton>
 
               <View style={styles.canopyCopy}>
-                <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.canopyTitle}>
+                <Text maxFontSizeMultiplier={1.2} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82} style={styles.canopyTitle}>
                   {lesson.title}
                 </Text>
                 <View style={styles.canopyEyebrowRow}>
                   <View style={styles.canopyEyebrowDot} />
-                  <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                  <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                     {isCheck ? 'VERIFICARE' : isFromNotebook ? 'DIN CAIETUL TĂU' : 'REZOLVARE PAS CU PAS'}
                   </Text>
                   {verdictChip ? (

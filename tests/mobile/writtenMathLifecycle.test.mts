@@ -147,3 +147,50 @@ test('typed errors never ask for a photograph or reveal provider details', () =>
     assert.doesNotMatch(text, /fotograf|sensitive-provider-data/i);
   }
 });
+
+test('mathAnalysis coalesces duplicate in-flight requests and recovers completed results after ambiguous transport drops', async () => {
+  const auth = { currentUser: alice as any };
+  let analyzeCalls = 0;
+  let statusCalls = 0;
+  let releaseFirst!: (value: unknown) => void;
+  const result = { mode: 'solve', status: 'ready' };
+
+  const load = serviceLoader({
+    '@react-native-firebase/app': { getApp() {} },
+    '@react-native-firebase/auth': { getAuth: () => auth },
+    '@react-native-firebase/functions': {
+      getFunctions() {},
+      httpsCallable: (_f: any, name: string) => async () => {
+        if (name === 'getAnalysisStatus') {
+          statusCalls += 1;
+          return { data: { state: 'completed', response: { lessonId: 'lesson-recovered', result } } };
+        }
+        analyzeCalls += 1;
+        if (analyzeCalls === 1) {
+          return new Promise((resolve) => { releaseFirst = resolve; });
+        }
+        throw Object.assign(new Error('network dropped'), { code: 'functions/unavailable' });
+      },
+    },
+    'expo-file-system': { File: class { async base64() { return 'aW1hZ2U='; } } },
+    'src/features/math/utils/mathContent.ts': { isMathAnalysis: () => true },
+    'src/shared/services/firebase.ts': { initializeVerifiedFirebaseServices: async () => auth.currentUser },
+    'src/shared/services/installationIdentity.ts': { getInstallationToken: async () => 'a'.repeat(64) },
+  });
+  const service = load('src/features/analysis/services/mathAnalysis.ts');
+
+  // 1. Concurrent callers for the same requestId share one in-flight upload.
+  const first = service.analyzeOrResumeMathImage('solve', { uri: 'photo' }, 'analysis-coalesce-111111', false, () => false, 'alice');
+  const second = service.analyzeOrResumeMathImage('solve', { uri: 'photo' }, 'analysis-coalesce-111111', true, () => false, 'alice');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(analyzeCalls, 1);
+  releaseFirst({ data: { lessonId: 'lesson-1', result } });
+  const [res1, res2] = await Promise.all([first, second]);
+  assert.equal(res1.lessonId, 'lesson-1');
+  assert.equal(res2.lessonId, 'lesson-1');
+
+  // 2. Ambiguous transport drop ('functions/unavailable') checks getAnalysisStatus and recovers completed lesson.
+  const recovered = await service.analyzeOrResumeMathImage('solve', { uri: 'photo' }, 'analysis-recover-222222', false, () => false, 'alice');
+  assert.equal(recovered.lessonId, 'lesson-recovered');
+  assert.equal(statusCalls, 1);
+});

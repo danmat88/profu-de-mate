@@ -114,12 +114,24 @@ export const StudyTrackSheet = memo(function StudyTrackSheet({
           <View style={styles.trackBody}>
             <View style={styles.trackTop}>
               <View style={[styles.eyebrowBadge, { backgroundColor: active ? 'rgba(255,255,255,0.16)' : tone.tint, flexShrink: 1 }]}>
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.trackEyebrow, { color: active ? colors.lime : tone.dot }]}>
+                <Text
+                  maxFontSizeMultiplier={1.15}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  style={[styles.trackEyebrow, { color: active ? colors.lime : tone.dot }]}
+                >
                   {track.eyebrow}
                 </Text>
               </View>
               <View style={styles.trackTopRight}>
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.trackCountMeta, active && styles.trackCountMetaActive]}>
+                <Text
+                  maxFontSizeMultiplier={1.15}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  style={[styles.trackCountMeta, active && styles.trackCountMetaActive]}
+                >
                   {counts.formulas} fișe · {counts.questions} ex.
                 </Text>
                 {active ? (

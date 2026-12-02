@@ -124,7 +124,7 @@ function PeriodCard({
       />
       <View style={styles.periodTopRow}>
         <View style={styles.periodTitleWrap}>
-          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.periodTitle}>
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.periodTitle}>
             {annual ? 'Anual' : 'Lunar'}
           </Text>
           <View collapsable={false} style={[styles.saveBadge, !annual && styles.saveBadgeGhost]}>
@@ -151,7 +151,7 @@ function PeriodCard({
         {plan ? <Text maxFontSizeMultiplier={1.1} style={styles.periodUnit}>{annual ? '/ an' : '/ lună'}</Text> : null}
       </View>
 
-      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.periodNote}>
+      <Text maxFontSizeMultiplier={1.15} style={styles.periodNote}>
         {subNote}
       </Text>
     </PressableScale>
@@ -406,13 +406,15 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
 
         <View style={[styles.header, { paddingHorizontal: gutter }]}>
           <View style={styles.brandRow}>
-            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.brand}>
+            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.brand}>
               Planuri Profu’
             </Text>
             <View style={[styles.brandBadge, (maxActive || viewingMax) && styles.brandBadgeMax]}>
               <Text
                 maxFontSizeMultiplier={1.05}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
                 style={[styles.brandBadgeText, (maxActive || viewingMax) && styles.brandBadgeTextMax]}
               >
                 {maxActive ? 'MAX ACTIV' : proActive ? 'PRO ACTIV' : 'START ACTIV'}
@@ -453,7 +455,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
             />
           ) : (
             <View style={styles.canopyFallbackStrip}>
-              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyFallbackTitle}>
+              <Text maxFontSizeMultiplier={1.15} style={styles.canopyFallbackTitle}>
                 {success
                   ? `Profu’ ${successTier === 'max' ? 'Max' : 'Pro'} este activ`
                   : access
@@ -462,7 +464,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                       ? 'Verific contul și limita de azi…'
                       : 'Explorează planurile Profu’ de mate'}
               </Text>
-              <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.canopyFallbackSub}>
+              <Text maxFontSizeMultiplier={1.1} style={styles.canopyFallbackSub}>
                 {success
                   ? `Ai până la ${successCountLabel} pe zi.`
                   : 'Reîncărcare zilnică automată la 00:00 (ora României).'}
@@ -607,6 +609,8 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                             <Text
                               maxFontSizeMultiplier={1.0}
                               numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.78}
                               style={[
                                 styles.tierTagText,
                                 isSelected && styles.tierTagTextActive,
@@ -619,6 +623,8 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                         <Text
                           maxFontSizeMultiplier={1.12}
                           numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.78}
                           style={[styles.tierTabMeta, isSelected && styles.tierTabMetaActive]}
                         >
                           {tab.quota}
@@ -653,13 +659,15 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                     shadow={viewingMax ? LIQUID_SHADOWS.goldSoftInset : LIQUID_SHADOWS.cardInset}
                   />
                   <View style={styles.benefitsHeader}>
-                    <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.benefitsHeading}>
+                    <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={styles.benefitsHeading}>
                       Profu’ {selectedTierLabel}
                     </Text>
                     <View style={[styles.specTag, selectedTab === activePlanTab && styles.specTagActive, viewingMax && selectedTab !== activePlanTab && styles.specTagMax]}>
                       <Text
                         maxFontSizeMultiplier={1.05}
                         numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
                         style={[styles.specTagText, selectedTab === activePlanTab && styles.specTagTextActive]}
                       >
                         {specStatusTag}
@@ -697,10 +705,10 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                           </Text>
                         </View>
                         <View style={styles.benefitCopy}>
-                          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.benefitTitle}>
+                          <Text maxFontSizeMultiplier={1.15} style={styles.benefitTitle}>
                             {item.title}
                           </Text>
-                          <Text maxFontSizeMultiplier={1.15} numberOfLines={2} style={styles.benefitDetail}>
+                          <Text maxFontSizeMultiplier={1.15} style={styles.benefitDetail}>
                             {item.detail}
                           </Text>
                         </View>
@@ -1005,12 +1013,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   canopyFallbackStrip: {
-    height: 58,
+    minHeight: 58,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.16)',
     backgroundColor: 'rgba(18, 8, 54, 0.42)',
     paddingHorizontal: 13,
+    paddingVertical: 8,
     justifyContent: 'center',
     gap: 2,
   },
@@ -1210,11 +1219,12 @@ const styles = StyleSheet.create({
   },
   periodCard: {
     width: '100%',
-    height: 100,
+    minHeight: 100,
     paddingHorizontal: 13,
     paddingVertical: 10,
     borderRadius: 20,
     justifyContent: 'space-between',
+    gap: 4,
     position: 'relative',
   },
   periodTopRow: {

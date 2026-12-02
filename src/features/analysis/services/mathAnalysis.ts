@@ -29,7 +29,10 @@ type AnalysisStatusResponse =
 // The callable itself can run for 120 seconds. The client must leave enough
 // room for the platform to deliver the function's terminal response.
 const ANALYSIS_CLIENT_TIMEOUT_MS = 135_000;
-const ANALYSIS_POLL_INTERVAL_MS = 1_250;
+const ANALYSIS_POLL_DELAYS_MS = [1_500, 2_200, 3_200, 4_500, 5_000] as const;
+const MAX_TRANSIENT_POLL_ERRORS = 3;
+
+const inFlightAnalyses = new Map<string, { sessionKey: string; promise: Promise<AnalyzeMathResponse> }>();
 
 function validAnalyzeMathResponse(value: unknown, mode: FlowMode): value is AnalyzeMathResponse {
   if (!value || typeof value !== 'object') return false;
@@ -45,6 +48,27 @@ function callableCode(error: unknown): string {
   return typeof code === 'string' ? code : '';
 }
 
+function isRecoverableAnalysisTransportError(error: unknown): boolean {
+  const code = callableCode(error);
+  if (!code) return true;
+  if (
+    code === 'session/changed'
+    || code.endsWith('/invalid-argument')
+    || code.endsWith('/resource-exhausted')
+    || code.endsWith('/permission-denied')
+    || code.endsWith('/failed-precondition')
+    || code.endsWith('/unauthenticated')
+  ) {
+    return false;
+  }
+  return code.endsWith('/aborted')
+    || code.endsWith('/unavailable')
+    || code.endsWith('/deadline-exceeded')
+    || code.endsWith('/internal')
+    || code.endsWith('/unknown')
+    || code.includes('network');
+}
+
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
@@ -57,13 +81,11 @@ export function createAnalysisRequestId(): string {
 
 export async function analyzeMathImage(mode: FlowMode, image: CapturedImage, requestId: string, session: ActiveSession): Promise<AnalyzeMathResponse> {
   assertSessionActive(session);
-  await initializeVerifiedFirebaseServices();
-  assertSessionActive(session);
-  const installationToken = await getInstallationToken();
-  assertSessionActive(session);
-
-  const imageFile = new File(image.uri);
-  const imageBase64 = await imageFile.base64();
+  const [, installationToken, imageBase64] = await Promise.all([
+    initializeVerifiedFirebaseServices(),
+    getInstallationToken(),
+    new File(image.uri).base64(),
+  ]);
   assertSessionActive(session);
   const functions = getFunctions(getApp(), 'europe-west1');
   const analyze = httpsCallable<AnalyzeMathRequest, AnalyzeMathResponse>(functions, 'analyzeMathImage', { timeout: ANALYSIS_CLIENT_TIMEOUT_MS });
@@ -102,11 +124,24 @@ async function waitForExistingAnalysis(
   session: ActiveSession,
 ): Promise<AnalyzeMathResponse | null> {
   const deadline = Date.now() + ANALYSIS_CLIENT_TIMEOUT_MS;
+  let pollAttempt = 0;
+  let consecutiveTransientErrors = 0;
   while (!shouldStop() && Date.now() < deadline) {
-    const status = await getAnalysisStatus(requestId, mode, session);
-    if (status.state === 'completed') return status.response;
-    if (status.state === 'missing' || status.state === 'failed') return null;
-    await wait(ANALYSIS_POLL_INTERVAL_MS);
+    try {
+      const status = await getAnalysisStatus(requestId, mode, session);
+      consecutiveTransientErrors = 0;
+      if (status.state === 'completed') return status.response;
+      if (status.state === 'missing' || status.state === 'failed') return null;
+    } catch (error) {
+      assertSessionActive(session);
+      if (!isRecoverableAnalysisTransportError(error) || ++consecutiveTransientErrors > MAX_TRANSIENT_POLL_ERRORS) {
+        throw error;
+      }
+    }
+    const baseDelay = ANALYSIS_POLL_DELAYS_MS[Math.min(pollAttempt, ANALYSIS_POLL_DELAYS_MS.length - 1)];
+    const jitter = Math.round(baseDelay * (0.85 + Math.random() * 0.3));
+    pollAttempt += 1;
+    await wait(jitter);
   }
   if (shouldStop()) throw new Error('Analiza a fost lăsată să continue în fundal.');
   throw Object.assign(new Error('Analiza durează mai mult decât era de așteptat.'), { code: 'functions/deadline-exceeded' });
@@ -134,9 +169,10 @@ export async function analyzeOrResumeWrittenMath(
 ): Promise<AnalyzeMathResponse> {
   return analyzeOrResume(mode, requestId, resumeExisting, shouldStop, userId, async (session) => {
     assertSessionActive(session);
-    await initializeVerifiedFirebaseServices();
-    assertSessionActive(session);
-    const installationToken = await getInstallationToken();
+    const [, installationToken] = await Promise.all([
+      initializeVerifiedFirebaseServices(),
+      getInstallationToken(),
+    ]);
     assertSessionActive(session);
     const functions = getFunctions(getApp(), 'europe-west1');
     const analyze = httpsCallable<WrittenMathProblem & {
@@ -158,21 +194,36 @@ async function analyzeOrResume(
   send: (session: ActiveSession) => Promise<AnalyzeMathResponse>,
 ): Promise<AnalyzeMathResponse> {
   const session = captureSession(userId);
-  if (resumeExisting) {
-    const existing = await waitForExistingAnalysis(requestId, mode, shouldStop, session);
-    if (existing) return existing;
+  const key = `${userId}:${requestId}`;
+  const activeInFlight = inFlightAnalyses.get(key);
+  if (activeInFlight && activeInFlight.sessionKey === session.sessionKey) {
+    return activeInFlight.promise;
   }
 
-  if (shouldStop()) throw new Error('Analiza a fost lăsată să continue în fundal.');
-  try {
-    return await send(session);
-  } catch (error) {
-    assertSessionActive(session);
-    if (!callableCode(error).endsWith('/aborted')) throw error;
-    const existing = await waitForExistingAnalysis(requestId, mode, shouldStop, session);
-    if (existing) return existing;
-    if (shouldStop()) throw error;
-    // An expired server lease is retryable with the same idempotency key.
-    return send(session);
-  }
+  const execute = (async () => {
+    if (resumeExisting) {
+      const existing = await waitForExistingAnalysis(requestId, mode, shouldStop, session);
+      if (existing) return existing;
+    }
+
+    if (shouldStop()) throw new Error('Analiza a fost lăsată să continue în fundal.');
+    try {
+      return await send(session);
+    } catch (error) {
+      assertSessionActive(session);
+      if (!isRecoverableAnalysisTransportError(error)) throw error;
+      const isAborted = callableCode(error).endsWith('/aborted');
+      const existing = await waitForExistingAnalysis(requestId, mode, shouldStop, session).catch(() => null);
+      if (existing) return existing;
+      if (!isAborted || shouldStop()) throw error;
+      // An expired server lease is retryable with the same idempotency key.
+      return send(session);
+    }
+  })().finally(() => {
+    if (inFlightAnalyses.get(key)?.promise === execute) {
+      inFlightAnalyses.delete(key);
+    }
+  });
+  inFlightAnalyses.set(key, { sessionKey: session.sessionKey, promise: execute });
+  return execute;
 }

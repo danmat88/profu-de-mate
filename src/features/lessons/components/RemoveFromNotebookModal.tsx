@@ -81,7 +81,7 @@ export function RemoveFromNotebookModal({
             <View style={styles.lessonPreviewIcon}>
               <AppIcon name="notebook" size={24} />
             </View>
-            <Text numberOfLines={2} style={styles.lessonTitle}>
+            <Text style={styles.lessonTitle}>
               {lessonTitle}
             </Text>
           </View>

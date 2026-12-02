@@ -109,6 +109,8 @@ test('filters tabs and searches the original statement, topic and LaTeX', () => 
   assert.deepEqual(filterNotebookLessons(lessons, 'all', 'radical').map((item) => item.id), ['radical']);
   assert.deepEqual(filterNotebookLessons(lessons, 'all', '2x+1').map((item) => item.id), ['check']);
   assert.deepEqual(filterNotebookLessons(lessons, 'all', 'ecuații').map((item) => item.id), ['check']);
+  assert.deepEqual(filterNotebookLessons(lessons, 'all', 'ecuatii').map((item) => item.id), ['check']);
+  assert.deepEqual(filterNotebookLessons(lessons, 'all', 'ecuatia').map((item) => item.id), ['check']);
 });
 
 test('presents verification outcomes consistently for every math domain', () => {

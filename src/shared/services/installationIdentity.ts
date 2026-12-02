@@ -44,7 +44,6 @@ export function getInstallationToken(): Promise<string> {
     const deviceToken = await stableAndroidDeviceToken();
     if (deviceToken) {
       cachedToken = deviceToken;
-      void storage.setItemAsync(INSTALLATION_TOKEN_KEY, deviceToken).catch(() => undefined);
       return deviceToken;
     }
     const stored = await storage.getItemAsync(INSTALLATION_TOKEN_KEY);

@@ -20,6 +20,7 @@ export async function requestRevenueCatDeletionReview(
       appUserId,
       ...(!existing.exists ? { userId, createdAt: FieldValue.serverTimestamp(), attempts: 0 } : {}),
       lastRequestedByUserId: userId,
+      requestedUserIds: FieldValue.arrayUnion(userId),
       state: 'review_required',
       reviewReason: 'customer_identity_reused_across_account_generations',
       nextAttemptAt: FieldValue.delete(),

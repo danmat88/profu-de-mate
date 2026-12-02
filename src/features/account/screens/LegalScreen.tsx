@@ -128,12 +128,12 @@ export function LegalScreen({ navigation }: Props) {
             </IconButton>
 
             <View style={styles.canopyCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 Legal și <Text style={styles.canopyTitleAccent}>siguranță</Text>
               </Text>
               <View style={styles.canopyEyebrowRow}>
                 <View style={styles.canopyEyebrowDot} />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                   INFORMAȚII CLARE
                 </Text>
               </View>

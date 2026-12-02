@@ -42,20 +42,65 @@ type WireResponse = {
   };
 };
 
-function isValidRichContent(value: unknown): value is RichContent {
-  return Array.isArray(value) && value.length > 0 && value.every(
-    (item) => Boolean(item) && typeof item === 'object' && typeof (item as { type?: unknown }).type === 'string',
+const VALID_CATEGORIES = new Set<StudyFormulaCategoryParam>([
+  'algebra',
+  'geometry',
+  'trigonometry',
+  'combinatorics',
+  'matrices',
+  'analysis',
+]);
+const VALID_DIFFICULTIES = new Set<PracticeDifficultyParam>(['easy', 'medium', 'exam']);
+
+function isValidRenderedMath(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as { svg?: unknown; viewBox?: unknown; widthEx?: unknown; heightEx?: unknown };
+  return (
+    typeof r.svg === 'string'
+    && r.svg.includes('<svg')
+    && typeof r.viewBox === 'string'
+    && r.viewBox.trim().length > 0
+    && typeof r.widthEx === 'number'
+    && Number.isFinite(r.widthEx)
+    && r.widthEx > 0
+    && typeof r.heightEx === 'number'
+    && Number.isFinite(r.heightEx)
+    && r.heightEx > 0
   );
+}
+
+function isValidRichContent(value: unknown): value is RichContent {
+  return Array.isArray(value) && value.length > 0 && value.every((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const block = item as { type?: unknown; text?: unknown; rendered?: unknown; spoken?: unknown; visual?: unknown };
+    if (block.type === 'text') return typeof block.text === 'string';
+    if (block.type === 'math') return isValidRenderedMath(block.rendered);
+    if (block.type === 'visual') return Boolean(block.visual) && typeof block.visual === 'object' && typeof block.spoken === 'string';
+    return false;
+  });
 }
 
 function isValidExercisePayload(value: WireResponse['exercise']): value is AiPracticeExercisePayload {
   if (!value || typeof value !== 'object') return false;
-  if (typeof value.id !== 'string' || typeof value.title !== 'string') return false;
+  if (typeof value.id !== 'string' || !value.id.trim() || typeof value.title !== 'string' || !value.title.trim()) return false;
+  if (typeof value.category !== 'string' || !VALID_CATEGORIES.has(value.category as StudyFormulaCategoryParam)) return false;
+  if (typeof value.difficulty !== 'string' || !VALID_DIFFICULTIES.has(value.difficulty as PracticeDifficultyParam)) return false;
   if (typeof value.hint !== 'string') return false;
   if (!Array.isArray(value.choices) || value.choices.length !== 4 || !value.choices.every((c) => typeof c === 'string' && c.trim().length > 0)) {
     return false;
   }
   if (typeof value.correctIndex !== 'number' || ![0, 1, 2, 3].includes(value.correctIndex)) {
+    return false;
+  }
+  if (
+    value.renderedChoices !== undefined
+    && (!Array.isArray(value.renderedChoices)
+      || value.renderedChoices.length !== 4
+      || !value.renderedChoices.every((entry) => entry === null || isValidRenderedMath(entry)))
+  ) {
+    return false;
+  }
+  if (value.renderedHint !== undefined && !isValidRichContent(value.renderedHint)) {
     return false;
   }
   return isValidRichContent(value.prompt) && isValidRichContent(value.explanation);
@@ -137,9 +182,11 @@ const MAX_SEED_PROBLEM_CHARS = 400;
 export async function generateAiPracticeExercise(
   params: GenerateAiExerciseRequest,
 ): Promise<AiPracticeExercisePayload> {
-  const user = await initializeVerifiedFirebaseServices();
+  const [user, installationToken] = await Promise.all([
+    initializeVerifiedFirebaseServices(),
+    getInstallationToken(),
+  ]);
   const session = captureSession(user.uid);
-  const installationToken = await getInstallationToken();
   assertSessionActive(session);
 
   const functions = getFunctions(getApp(), 'europe-west1');

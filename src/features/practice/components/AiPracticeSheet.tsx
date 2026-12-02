@@ -109,9 +109,12 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
         : 'en';
 
   const busyRef = useRef(false);
+  const visibleRef = useRef(visible);
   const requestSeqRef = useRef(0);
   const mountedRef = useRef(true);
   const [cancelReady, setCancelReady] = useState(false);
+
+  visibleRef.current = visible;
 
   useEffect(() => () => {
     mountedRef.current = false;
@@ -125,6 +128,11 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
     if (visible) {
       Keyboard.dismiss();
       setErrorText(null);
+    } else if (busyRef.current) {
+      requestSeqRef.current += 1;
+      busyRef.current = false;
+      setBusy(false);
+      setCancelReady(false);
     }
   }, [visible]);
 
@@ -179,7 +187,7 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
         difficulty,
         ...(formulaTitle ? { formulaTitle } : {}),
       });
-      if (!mountedRef.current || requestSeqRef.current !== requestSeq) {
+      if (!mountedRef.current || !visibleRef.current || requestSeqRef.current !== requestSeq) {
         void refreshAccess();
         return;
       }
@@ -192,7 +200,7 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
       onClose();
       onGenerated(enriched);
     } catch (error) {
-      if (!mountedRef.current || requestSeqRef.current !== requestSeq) return;
+      if (!mountedRef.current || !visibleRef.current || requestSeqRef.current !== requestSeq) return;
       busyRef.current = false;
       setBusy(false);
       const gate = commercialGateFromError(error);
@@ -242,7 +250,7 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
           </View>
 
           <View style={styles.busyMetaPill}>
-            <Text numberOfLines={2} style={styles.busyMetaPillText}>
+            <Text style={styles.busyMetaPillText}>
               {formulaTitle || !hasChosenTrack
                 ? `${categoryMeta.shortLabel.toUpperCase()} · ${diffMeta.label.toUpperCase()}`
                 : `${trackMeta.shortLabel.toUpperCase()} · ${categoryMeta.shortLabel.toUpperCase()} · ${diffMeta.label.toUpperCase()}`}
@@ -305,10 +313,10 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
               <AppIcon name="hint" size={28} />
             </View>
             <View style={styles.headerCopy}>
-              <Text numberOfLines={1} style={styles.eyebrow}>
+              <Text style={styles.eyebrow}>
                 {hasChosenTrack ? `PROFU’ AI · ${trackMeta.shortLabel.toUpperCase()}` : 'PROFU’ AI · ADAPTAT PE CAPITOL'}
               </Text>
-              <Text numberOfLines={2} style={styles.title}>
+              <Text style={styles.title}>
                 {formulaTitle ? 'Exercițiu AI pe formulă' : 'Generează exercițiu nou'}
               </Text>
             </View>
@@ -458,7 +466,7 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
               />
               <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
               <MiniGlyph name="spark" size={16} color={colors.ink} />
-              <Text numberOfLines={2} style={styles.generateBtnText}>
+              <Text style={styles.generateBtnText}>
                 {quotaExhausted ? 'Vezi Profu’ Pro & Max' : 'Generează exercițiul acum'}
               </Text>
               <View style={styles.generateArrow}>

@@ -60,9 +60,10 @@ export function parseIntegrityVerdict(
   };
 }
 
+const playIntegrityAuth = new GoogleAuth({ scopes: [PLAY_INTEGRITY_SCOPE] });
+
 async function playIntegrityAccessToken(): Promise<string> {
-  const auth = new GoogleAuth({ scopes: [PLAY_INTEGRITY_SCOPE] });
-  const token = await auth.getAccessToken();
+  const token = await playIntegrityAuth.getAccessToken();
   if (!token) throw new Error('Play Integrity access token is unavailable.');
   return token;
 }

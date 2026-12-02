@@ -19,9 +19,25 @@ const warmSubscribers = new Set<{ onChange: LessonListener; onError: LessonError
 const cacheListeners = new Set<() => void>();
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SAVED_RETENTION_MS = 400 * DAY_MS;
-const RETENTION_REFRESH_WINDOW_MS = 399 * DAY_MS;
+const RETENTION_REFRESH_WINDOW_MS = 300 * DAY_MS;
+const MAX_RETENTION_REFRESHES_PER_SNAPSHOT = 5;
 const OFFLINE_FAVORITE_WRITE_TIMEOUT_MS = 1_800;
 const retentionRefreshes = new Map<string, number>();
+
+function sameStoredLesson(previous: StoredLesson | undefined, next: StoredLesson): boolean {
+  if (!previous) return false;
+  return previous.id === next.id
+    && previous.title === next.title
+    && previous.topic === next.topic
+    && previous.mode === next.mode
+    && previous.verdict === next.verdict
+    && previous.headline === next.headline
+    && previous.steps.length === next.steps.length
+    && previous.takeaways.length === next.takeaways.length
+    && previous.problem.length === next.problem.length
+    && previous.finalAnswer.length === next.finalAnswer.length
+    && previous.createdAt?.toDate?.().getTime() === next.createdAt?.toDate?.().getTime();
+}
 
 function notifyCacheListeners(): void {
   cacheListeners.forEach((listener) => listener());
@@ -97,20 +113,24 @@ async function openDirectFavoriteLessonsSubscription(
 
   return onSnapshot(lessonsQuery, (snapshot) => {
     if (generation !== cacheGeneration || firebaseUserSessionKey(getAuth(getApp()).currentUser) !== sessionKey) return;
-    snapshot.docs.forEach((snapshotDoc) => {
+    let refreshedInBatch = 0;
+    const now = Date.now();
+    for (const snapshotDoc of snapshot.docs) {
+      if (refreshedInBatch >= MAX_RETENTION_REFRESHES_PER_SNAPSHOT) break;
       const data = snapshotDoc.data() as { isFavorite?: unknown; expiresAt?: { toMillis?: () => number } };
       const refreshKey = `${sessionKey}:${snapshotDoc.id}`;
-      if (data.isFavorite !== true || Date.now() - (retentionRefreshes.get(refreshKey) ?? 0) < DAY_MS) return;
+      if (data.isFavorite !== true || now - (retentionRefreshes.get(refreshKey) ?? 0) < DAY_MS) continue;
       const expiresAt = data.expiresAt?.toMillis?.() ?? 0;
-      if (expiresAt > Date.now() + RETENTION_REFRESH_WINDOW_MS) return;
+      if (expiresAt > now + RETENTION_REFRESH_WINDOW_MS) continue;
 
-      retentionRefreshes.set(refreshKey, Date.now());
+      refreshedInBatch += 1;
+      retentionRefreshes.set(refreshKey, now);
       void updateDoc(snapshotDoc.ref, {
         isFavorite: true,
-        expiresAt: Timestamp.fromMillis(Date.now() + SAVED_RETENTION_MS),
+        expiresAt: Timestamp.fromMillis(now + SAVED_RETENTION_MS),
         updatedAt: serverTimestamp(),
       }).catch(() => retentionRefreshes.delete(refreshKey));
-    });
+    }
 
     snapshot.docChanges().forEach((change) => {
       if (change.type === 'removed') {
@@ -119,8 +139,14 @@ async function openDirectFavoriteLessonsSubscription(
       }
 
       const lesson = readLesson(change.doc.id, change.doc.data());
-      if (lesson) lessonCache.set(change.doc.id, lesson);
-      else lessonCache.delete(change.doc.id);
+      if (lesson) {
+        const existing = lessonCache.get(change.doc.id);
+        if (!sameStoredLesson(existing, lesson)) {
+          lessonCache.set(change.doc.id, lesson);
+        }
+      } else {
+        lessonCache.delete(change.doc.id);
+      }
     });
 
     const lessons = snapshot.docs.flatMap((snapshotDoc) => {
@@ -261,6 +287,10 @@ export async function subscribeToFavoriteLessons(onChange: LessonListener, onErr
 
 export async function setLessonFavorite(lessonId: string, isFavorite: boolean): Promise<void> {
   const user = await initializeFirebaseServices();
+  const sessionKey = firebaseUserSessionKey(user);
+  if (!sessionKey || firebaseUserSessionKey(getAuth(getApp()).currentUser) !== sessionKey) {
+    throw new Error('Sesiunea Caietului s-a schimbat. Încearcă din nou.');
+  }
   const db = getFirestore(getApp());
   const writePromise = updateDoc(doc(db, 'users', user.uid, 'lessons', lessonId), {
     isFavorite,

@@ -38,7 +38,7 @@ import { commercialGateFromError, isTemporaryCommercialLimit } from '../../acces
 import { FeedbackSheet } from '../../feedback/components/FeedbackSheet';
 import { beginLessonPresentation, waitForLessonPresentation } from '../../lessons/services/lessonPresentation';
 import { MathExpression } from '../../math/components/MathEditor';
-import { readMathDraft } from '../../math/services/mathDraft';
+import { getCachedMathDraft, readMathDraft } from '../../math/services/mathDraft';
 import { contentToAccessibleText } from '../../math/utils/mathContent';
 import { serializeMathDocument } from '../../math/utils/mathEditor';
 import { recordDailyStudyActivity } from '../../practice/services/practiceStorage';
@@ -65,12 +65,16 @@ export function MathProcessingScreen({ route, navigation }: Props) {
   const [feedback, setFeedback] = useState(false);
   const [preparingLesson, setPreparingLesson] = useState(false);
   const [sceneReady, setSceneReady] = useState(reducedMotion);
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const returningFromPaywall = useRef(false);
   const { mode, math, requestId, userId, origin } = route.params;
   const topSpace = Math.max(insets.top ?? 0, 0);
   const [preview] = useState(() => {
     try {
-      const draft = readMathDraft(mode, captureSession(userId));
+      const session = captureSession(userId);
+      const cached = getCachedMathDraft(mode, session);
+      const draft = cached !== undefined ? cached : readMathDraft(mode, session);
       // A resumed request may outlive an edited draft. Show only the exact submitted problem.
       return draft && serializeMathDocument(draft.problem) === math.problemLatex ? draft.problem : null;
     } catch { return null; }
@@ -136,11 +140,9 @@ export function MathProcessingScreen({ route, navigation }: Props) {
   };
 
   useFocusEffect(useCallback(() => {
-    if (returningFromPaywall.current) {
+    if (returningFromPaywall.current && commercialAccess?.canAnalyze) {
       returningFromPaywall.current = false;
-      if (commercialAccess?.canAnalyze) {
-        setAttempt((value) => value + 1);
-      }
+      setAttempt((value) => value + 1);
     }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (feedback) return false;
@@ -151,7 +153,6 @@ export function MathProcessingScreen({ route, navigation }: Props) {
   }, [commercialAccess?.canAnalyze, feedback]));
 
   useEffect(() => {
-    if (!sceneReady) return undefined;
     let mounted = true;
     let session: ReturnType<typeof captureSession>;
     try {
@@ -175,7 +176,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
           const params: RootStackParamList['Lesson'] = { lesson: result, lessonId, source: 'flow' };
           beginLessonPresentation(lessonId);
           navigation.preload('Lesson', params);
-          const celebrationBeat = reducedMotion
+          const celebrationBeat = reducedMotionRef.current
             ? Promise.resolve()
             : new Promise<void>((resolve) => { setTimeout(resolve, 520); });
           await waitForLessonPresentation(lessonId);
@@ -207,7 +208,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
         }
       });
     return () => { mounted = false; clearTimeout(timer); };
-  }, [attempt, math, mode, navigation, origin, reducedMotion, requestId, sceneReady, userId]);
+  }, [attempt, math, mode, navigation, origin, requestId, userId]);
 
   const edit = () => {
     clearPendingAnalysis(requestId);
@@ -316,7 +317,15 @@ export function MathProcessingScreen({ route, navigation }: Props) {
               >
                 {title}
               </Text>
-              <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.copy, styles.workingSubtitle]}>{message}</Text>
+              <Text
+                accessibilityLiveRegion="polite"
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                style={[styles.copy, styles.workingSubtitle]}
+              >
+                {message}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -367,7 +376,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
             />
             {working ? (
               <View style={[styles.bubble, isCheck && styles.bubbleCheck, preparingLesson && styles.bubbleReady]}>
-                <Text numberOfLines={1} style={styles.bubbleText}>{preparingLesson ? 'Gata! O așez…' : 'Hai să vedem!'}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.bubbleText}>{preparingLesson ? 'Gata! O așez…' : 'Hai să vedem!'}</Text>
               </View>
             ) : null}
             <Mascot pose={mascotPose} size={working ? (isVeryShort ? 122 : 144) : 146} active={focused && (working ? sceneReady : true)} />

@@ -12,8 +12,20 @@ const MAX_PROVIDER_CALLS = 3;
 const MAX_REPAIR_SOURCE_CHARS = 120_000;
 export const MAX_PROVIDER_OUTPUT_CHARS = 120_000;
 export const PROVIDER_CALL_TIMEOUT_MS = 35_000;
+export const PROVIDER_MEDIUM_CALL_TIMEOUT_MS = 65_000;
 export const PROVIDER_PIPELINE_TIMEOUT_MS = 100_000;
 export const MAX_PROVIDER_OUTPUT_TOKENS = 8192;
+
+/**
+ * Upstream HTTP 4xx errors (except 408 Request Timeout and 429 Rate Limit) are
+ * deterministic client/payload rejections; retrying them wastes provider budget
+ * and must not trip the shared circuit breaker.
+ */
+export function isNonRetryableProviderHttpError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const status = (error as { status?: unknown }).status;
+  return typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
 
 export type ProviderGenerationContext = {
   signal: AbortSignal;
@@ -46,6 +58,7 @@ type InternalRequest =
 
 type RunProviderPipelineInput = {
   mode: FlowMode;
+  callTimeoutMs?: number;
   generate: (request: ProviderGenerationRequest, context: ProviderGenerationContext) => Promise<string | undefined>;
   /** Must commit the non-refundable attempt budget before any provider I/O. */
   beforeGenerate?: (request: ProviderGenerationRequest, context: ProviderGenerationContext) => Promise<void>;
@@ -60,6 +73,7 @@ function queueRepair(queue: InternalRequest[], request: InternalRequest, source:
 
 export async function runProviderPipeline(input: RunProviderPipelineInput): Promise<RenderedMathAnalysis> {
   const deadline = Date.now() + PROVIDER_PIPELINE_TIMEOUT_MS;
+  const perCallBudgetMs = input.callTimeoutMs ?? PROVIDER_CALL_TIMEOUT_MS;
   const queue: InternalRequest[] = [
     { kind: input.kind ?? 'image', attempt: 0 },
     { kind: input.kind ?? 'image', attempt: 1 },
@@ -67,7 +81,7 @@ export async function runProviderPipeline(input: RunProviderPipelineInput): Prom
   let lastError: unknown = new Error('Provider returned no usable response.');
 
   for (let call = 1; call <= MAX_PROVIDER_CALLS && queue.length > 0; call += 1) {
-    const timeoutMs = Math.min(PROVIDER_CALL_TIMEOUT_MS, deadline - Date.now());
+    const timeoutMs = Math.min(perCallBudgetMs, deadline - Date.now());
     if (timeoutMs <= 0) throw new ProviderDeadlineError();
     const request = queue.shift() as InternalRequest;
     const generationRequest: ProviderGenerationRequest = request.kind === 'repair'
@@ -117,9 +131,16 @@ export async function runProviderPipeline(input: RunProviderPipelineInput): Prom
       ]);
       if (!output) throw new Error('Provider returned an empty response.');
     } catch (error) {
-      // Capacity/lifecycle failures are terminal. An ambiguous timed-out
-      // request is also terminal, because cancellation cannot undo its cost.
-      if (!providerStarted || error instanceof ProviderDeadlineError || controller.signal.aborted) throw error;
+      // Capacity/lifecycle failures, deterministic 4xx payload rejections, and
+      // ambiguous timed-out requests are terminal and must not launch retries.
+      if (
+        !providerStarted
+        || error instanceof ProviderDeadlineError
+        || controller.signal.aborted
+        || isNonRetryableProviderHttpError(error)
+      ) {
+        throw error;
+      }
       lastError = error;
       input.onRejected?.({ call, requestKind: request.kind, stage: 'provider', issues: [] }, error);
       continue;

@@ -1,4 +1,4 @@
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -66,15 +66,16 @@ const VARIANT_TRACK_BORDER = 1.2;
 const VARIANT_TRACK_GAP = 6;
 
 export function ExamsHubScreen({ navigation, route }: Props) {
+  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
-  const studyProfile = useStudyProfile();
-  const history = useExamHistory();
-  const savedDraft = useExamDraft();
+  const studyProfile = useStudyProfile(isFocused);
+  const history = useExamHistory(isFocused);
+  const savedDraft = useExamDraft(isFocused);
 
   const defaultExamId = route.params?.examId ?? getStudyTrackMeta(studyProfile.track).examGuideId;
   const [examId, setExamId] = useState<ExamGuideRouteId>(defaultExamId);
@@ -280,12 +281,12 @@ export function ExamsHubScreen({ navigation, route }: Props) {
             </IconButton>
 
             <View style={styles.canopyTitleCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 Examene <Text style={styles.canopyTitleAccent}>EN &amp; BAC</Text>
               </Text>
               <View style={styles.canopyEyebrowRow}>
                 <View style={styles.canopyEyebrowDot} />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                   {guide.eyebrow}
                 </Text>
               </View>
@@ -344,7 +345,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                   </View>
                 ) : null}
               </View>
-              <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={styles.canopyHeroTitle}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.canopyHeroTitle}>
                 {activeVariant?.title ?? guide.title}
               </Text>
             </View>
@@ -572,6 +573,8 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                         </Text>
                         <Text
                           numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.78}
                           maxFontSizeMultiplier={1.1}
                           style={[
                             styles.variantPillMeta,
@@ -631,7 +634,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                     <AppIcon name="simulation" size={24} />
                   </View>
                 </View>
-                <Text numberOfLines={2} style={styles.heroCtaText}>
+                <Text style={styles.heroCtaText}>
                   {activeFullDraftMatches && draftSummary
                     ? `Continuă Varianta ${activeVariantIndex + 1} (${draftSummary.answered}/${draftSummary.total})`
                     : variants.length > 1
@@ -695,7 +698,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
             <View style={styles.guideCopy}>
               <Text style={styles.cardKicker}>STRUCTURĂ &amp; MODELE PE BAREM</Text>
               <Text style={styles.guideTitle}>Cum arată examenul ({guide.shortTitle})</Text>
-              <Text numberOfLines={2} style={styles.guideNote}>
+              <Text style={styles.guideNote}>
                 10p oficiu + 30p S.I + 30p S.II + 30p S.III, strategia pe minute și modele rezolvate.
               </Text>
             </View>
@@ -773,7 +776,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                           )}
                         </View>
                         <Text style={styles.subjectTitle}>{subject.label}</Text>
-                        <Text numberOfLines={2} style={styles.subjectFormat}>
+                        <Text style={styles.subjectFormat}>
                           {subject.formatLabel} · {subject.summary}
                         </Text>
                       </View>

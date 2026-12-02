@@ -282,7 +282,7 @@ export function QuotaResetTimer({
                   liveDotStyle,
                 ]}
               />
-              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyStripKicker}>
+              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyStripKicker}>
                 {snapshot.expired ? 'SE REÎNCARCĂ' : `PLAN ${paidPlanLabel.toUpperCase()} · RESET LA 00:00`}
               </Text>
             </View>
@@ -451,7 +451,7 @@ export function QuotaResetTimer({
                 liveDotStyle,
               ]}
             />
-            <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.compactKicker}>
+            <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.compactKicker}>
               REÎNCĂRCARE ZILNICĂ
             </Text>
           </View>

@@ -691,3 +691,57 @@ test('dual-bound daily quota survives uninstall/reinstall, sign-out, alt Gmail, 
     ]);
   }
 });
+
+test('rotating installationToken on the same anonymous UID is rejected', async () => {
+  const uid = `anon-rotate-${Date.now()}`;
+  const firstPrincipal = { identity: 'anonymous', principalId: `i_${'e'.repeat(63)}1` };
+  const rotatedPrincipal = { identity: 'anonymous', principalId: `i_${'e'.repeat(63)}2` };
+  const testAt = Date.parse('2044-06-10T10:00:00.000Z');
+  try {
+    await reserveAnalysisQuota(db, uid, 'rotate-req-1', firstPrincipal, testAt);
+    await assert.rejects(
+      reserveAnalysisQuota(db, uid, 'rotate-req-2', rotatedPrincipal, testAt + 1_000),
+      (error) => error?.code === 'permission-denied',
+    );
+  } finally {
+    await Promise.all([
+      deleteIfPresent(db.collection('_commercialUsers').doc(`s_${uid}`)),
+      deleteIfPresent(db.collection('_commercialUsers').doc(firstPrincipal.principalId)),
+      deleteIfPresent(db.collection('_commercialUsage').doc(`${firstPrincipal.principalId}_2044-06-10`)),
+      deleteIfPresent(db.collection('_commercialReservations').doc(`${firstPrincipal.principalId}_rotate-req-1`)),
+    ]);
+  }
+});
+
+test('daily refund cap stops infinite zero-cost not_math vision drain', async () => {
+  const uid = `refund-cap-${Date.now()}`;
+  const principal = { identity: 'anonymous', principalId: `i_${'f'.repeat(63)}1` };
+  const testAt = Date.parse('2044-06-12T10:00:00.000Z');
+  const reqIds = Array.from({ length: 9 }, (_, i) => `refund-cap-req-${i}`);
+  try {
+    for (let i = 0; i < 8; i += 1) {
+      await reserveAnalysisQuota(db, uid, reqIds[i], principal, testAt + i * 61_000);
+      const refunded = await settleAnalysisQuota(
+        db, principal.principalId, reqIds[i], false, () => undefined,
+        undefined, undefined, undefined, { countTowardsRefundCap: true },
+      );
+      assert.equal(refunded, true);
+    }
+    // 9th non-math attempt exceeds the daily refund cap and consumes a slot.
+    await reserveAnalysisQuota(db, uid, reqIds[8], principal, testAt + 8 * 61_000);
+    const ninthRefunded = await settleAnalysisQuota(
+      db, principal.principalId, reqIds[8], false, () => undefined,
+      undefined, undefined, undefined, { countTowardsRefundCap: true },
+    );
+    assert.equal(ninthRefunded, false);
+    const access = await readCommercialAccess(db, uid, principal, testAt + 9 * 61_000);
+    assert.equal(access.used, 1);
+  } finally {
+    await Promise.all([
+      deleteIfPresent(db.collection('_commercialUsers').doc(`s_${uid}`)),
+      deleteIfPresent(db.collection('_commercialUsers').doc(principal.principalId)),
+      deleteIfPresent(db.collection('_commercialUsage').doc(`${principal.principalId}_2044-06-12`)),
+      ...reqIds.map((reqId) => deleteIfPresent(db.collection('_commercialReservations').doc(`${principal.principalId}_${reqId}`))),
+    ]);
+  }
+});

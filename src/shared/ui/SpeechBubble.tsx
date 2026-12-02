@@ -112,7 +112,6 @@ export function SpeechBubble({
       {body ? (
         <Text
           maxFontSizeMultiplier={1.3}
-          numberOfLines={compact ? 1 : 2}
           style={[styles.skyBody, compact && styles.skyBodyCompact]}
         >
           {body}
@@ -127,7 +126,7 @@ export function SpeechBubble({
           maxFontSizeMultiplier={1.3}
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.82}
+          minimumFontScale={0.8}
           style={[styles.title, compact && styles.titleCompact, tone === 'roseSoft' && styles.titleError]}
         >
           {title}
@@ -135,7 +134,6 @@ export function SpeechBubble({
         {body ? (
           <Text
             maxFontSizeMultiplier={1.3}
-            numberOfLines={compact ? 1 : 2}
             style={[styles.body, compact && styles.bodyCompact, tone === 'roseSoft' && styles.bodyError]}
           >
             {body}

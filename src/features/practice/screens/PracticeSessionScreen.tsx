@@ -2,7 +2,7 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
   Animated,
   AppState,
@@ -24,6 +24,7 @@ import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled
 import { SILKY_EASE_OUT } from '../../../shared/motion/nativeMotion';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { initializeVerifiedFirebaseServices } from '../../../shared/services/firebase';
+import { withDeadline } from '../../../shared/utils/latestTask';
 import * as Haptics from '../../../shared/services/haptics';
 import {
   getMathReadingScale,
@@ -110,6 +111,44 @@ function formatTimer(totalSeconds: number): string {
   return `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
+/**
+ * Isolated 1Hz elapsed clock pill so ticking seconds never re-render the
+ * active practice card, Skia math blocks, or choice list.
+ */
+const PracticeTimerPill = memo(function PracticeTimerPill({
+  startedAtRef,
+  pausedAtRef,
+  clockPaused,
+}: {
+  startedAtRef: MutableRefObject<number | null>;
+  pausedAtRef: MutableRefObject<number | null>;
+  clockPaused: boolean;
+}) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    const syncElapsed = () => {
+      if (startedAtRef.current === null) return;
+      const effectiveNow = pausedAtRef.current ?? Date.now();
+      const next = Math.max(0, Math.floor((effectiveNow - startedAtRef.current) / 1000));
+      setElapsedSeconds((prev) => (prev === next ? prev : next));
+    };
+
+    syncElapsed();
+    if (clockPaused) return undefined;
+    const timer = setInterval(syncElapsed, 1000);
+    return () => clearInterval(timer);
+  }, [clockPaused, pausedAtRef, startedAtRef]);
+
+  return (
+    <View style={styles.timerPill}>
+      <Text maxFontSizeMultiplier={1.15} style={styles.timerText}>
+        {formatTimer(elapsedSeconds)}
+      </Text>
+    </View>
+  );
+});
+
 function extractSeedProblemText(question: PracticeQuestion): string {
   const clamp = (raw: string) => raw.replace(/\s+/g, ' ').trim().slice(0, 400);
   if (question.prompt.length > 0) {
@@ -150,10 +189,10 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
-  const { keyboardInset, keyboardVisible } = useKeyboardHeight();
+  const { keyboardInset, keyboardVisible } = useKeyboardHeight(isFocused);
   const { runAfterKeyboardDismiss, cancelPending: cancelPendingKeyboardAction } = useAfterKeyboardDismiss(keyboardVisible);
   const { access, refresh: refreshAccess, applyServerAccess } = useCommercial();
-  const practiceState = usePracticeState();
+  const practiceState = usePracticeState(isFocused);
   const { mode, category, formulaId, questionId, aiExercise } = route.params;
   const isTargetedMistake = mode === 'mistakes' && Boolean(questionId);
 
@@ -190,7 +229,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   const [lastCorrect, setLastCorrect] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [answers, setAnswers] = useState<PracticeSummaryAnswerItem[]>([]);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
   const [explanationOpen, setExplanationOpen] = useState(false);
   const [explanationEverOpened, setExplanationEverOpened] = useState(false);
@@ -205,7 +243,9 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   const mountedRef = useRef(true);
   const aiLockRef = useRef(false);
   const similarRequestSeqRef = useRef(0);
+  const explainRequestSeqRef = useRef(0);
   const submittingShortRef = useRef(false);
+  const pendingAnswerRecordRef = useRef<{ questionId: string; correct: boolean; isCurated: boolean } | null>(null);
   const feedbackScrolledRef = useRef(false);
   const leavingAllowedRef = useRef(false);
   const startedAtRef = useRef<number | null>(null);
@@ -214,9 +254,23 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   const feedbackReveal = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const currentQuestion = questions[currentIndex];
 
+  useLayoutEffect(() => {
+    if (startedAtRef.current === null) {
+      startedAtRef.current = Date.now();
+    }
+  }, []);
+
+  const flushPendingAnswerRecord = useCallback(() => {
+    const pending = pendingAnswerRecordRef.current;
+    if (!pending) return;
+    pendingAnswerRecordRef.current = null;
+    recordPracticeAnswer(pending.questionId, pending.correct, pending.isCurated);
+  }, []);
+
   useEffect(() => () => {
     mountedRef.current = false;
-  }, []);
+    flushPendingAnswerRecord();
+  }, [flushPendingAnswerRecord]);
 
   useFocusEffect(useCallback(() => {
     leavingAllowedRef.current = false;
@@ -301,8 +355,8 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     return () => sub.remove();
   }, []);
 
-  // Pause session clock cleanly while an AI request is running or app is backgrounded.
-  const clockPaused = aiBusy || appBackgrounded;
+  // Pause session clock cleanly while unfocused, AI request is running, or app is backgrounded.
+  const clockPaused = !isFocused || aiBusy || appBackgrounded;
   useEffect(() => {
     if (clockPaused) {
       if (pausedAtRef.current === null) pausedAtRef.current = Date.now();
@@ -311,19 +365,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       pausedAtRef.current = null;
     }
   }, [clockPaused]);
-
-  useEffect(() => {
-    if (!currentQuestion) return undefined;
-    if (startedAtRef.current === null) {
-      startedAtRef.current = Date.now();
-    }
-    const timer = setInterval(() => {
-      if (startedAtRef.current !== null && pausedAtRef.current === null) {
-        setElapsedSeconds(Math.floor((Date.now() - startedAtRef.current) / 1000));
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [currentQuestion]);
 
   // Block hardware Back and navigation removal while Profu AI is generating/opening a lesson.
   useEffect(() => {
@@ -391,13 +432,14 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
 
   const leaveToPrevious = useCallback(() => {
     if (aiBusy || leavingAllowedRef.current) return;
+    flushPendingAnswerRecord();
     cancelPendingKeyboardAction();
     Keyboard.dismiss();
     Haptics.selection();
     leavingAllowedRef.current = true;
     beginAppTransition();
     navigation.goBack();
-  }, [aiBusy, cancelPendingKeyboardAction, navigation]);
+  }, [aiBusy, cancelPendingKeyboardAction, flushPendingAnswerRecord, navigation]);
 
   const requestCloseSession = useCallback(() => {
     if (aiBusy || leavingAllowedRef.current) return;
@@ -408,11 +450,12 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       });
       return;
     }
+    flushPendingAnswerRecord();
     Keyboard.dismiss();
     leavingAllowedRef.current = true;
     beginAppTransition();
     navigation.goBack();
-  }, [aiBusy, answers.length, isTargetedMistake, navigation, runAfterKeyboardDismiss]);
+  }, [aiBusy, answers.length, flushPendingAnswerRecord, isTargetedMistake, navigation, runAfterKeyboardDismiss]);
 
   const commitQuestionAnswer = useCallback((
     question: PracticeQuestion,
@@ -429,9 +472,8 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
         ? Haptics.NotificationFeedbackType.Success
         : Haptics.NotificationFeedbackType.Error,
     );
-    setAnswers((prev) => [
-      ...prev,
-      {
+    setAnswers((prev) => {
+      const nextEntry: PracticeSummaryAnswerItem = {
         questionId: question.id,
         title: question.title,
         category: question.category,
@@ -439,15 +481,29 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
         correct,
         userAnswerLabel,
         correctAnswerLabel: question.answerDisplay,
-      },
-    ]);
-    InteractionManager.runAfterInteractions(() => {
-      recordPracticeAnswer(question.id, correct, !question.aiGenerated);
+      };
+      const existingIdx = prev.findIndex((item) => item.questionId === question.id);
+      if (existingIdx >= 0) {
+        const updated = [...prev];
+        updated[existingIdx] = nextEntry;
+        return updated;
+      }
+      return [...prev, nextEntry];
     });
-  }, []);
+    flushPendingAnswerRecord();
+    pendingAnswerRecordRef.current = {
+      questionId: question.id,
+      correct,
+      isCurated: !question.aiGenerated,
+    };
+    InteractionManager.runAfterInteractions(() => {
+      flushPendingAnswerRecord();
+    });
+  }, [flushPendingAnswerRecord]);
 
   const handleSelectChoice = useCallback((index: number) => {
     if (!currentQuestion || submitted || submittingShortRef.current || aiBusy || currentQuestion.kind !== 'choice' || !currentQuestion.choices) return;
+    submittingShortRef.current = true;
     setSelectedChoice(index);
     const correct = evaluatePracticeAnswer(currentQuestion, { choiceIndex: index });
     const label = currentQuestion.choices[index]?.label ?? CHOICE_LETTERS[index];
@@ -508,6 +564,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
 
   const handleNextRemainingMistake = useCallback(() => {
     if (aiBusy) return;
+    flushPendingAnswerRecord();
     const nextMistakeId = remainingOtherMistakeIds[0];
     const nextQuestion = nextMistakeId ? getPracticeQuestionById(nextMistakeId) : undefined;
     if (!nextQuestion) {
@@ -519,10 +576,11 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     const nextIdx = questions.length;
     setQuestions((prev) => [...prev, shuffled]);
     advanceToIndex(nextIdx);
-  }, [advanceToIndex, aiBusy, leaveToPrevious, questions.length, remainingOtherMistakeIds]);
+  }, [advanceToIndex, aiBusy, flushPendingAnswerRecord, leaveToPrevious, questions.length, remainingOtherMistakeIds]);
 
   const handleNext = useCallback(() => {
     if (!submitted || aiBusy || leavingAllowedRef.current) return;
+    flushPendingAnswerRecord();
     Keyboard.dismiss();
     Haptics.selection();
     if (currentIndex + 1 < questions.length) {
@@ -530,7 +588,8 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       return;
     }
     leavingAllowedRef.current = true;
-    const totalElapsed = Math.max(1, Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000));
+    const effectiveNow = pausedAtRef.current ?? Date.now();
+    const totalElapsed = Math.max(1, Math.floor((effectiveNow - (startedAtRef.current ?? effectiveNow)) / 1000));
     const correctCount = answers.filter((item) => item.correct).length;
     recordCompletedPracticeSession({
       id: `sess-${Date.now()}`,
@@ -552,7 +611,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       elapsedSeconds: totalElapsed,
       answers,
     });
-  }, [advanceToIndex, aiBusy, answers, category, currentIndex, formulaId, mode, navigation, questions.length, sessionTrack, submitted]);
+  }, [advanceToIndex, aiBusy, answers, category, currentIndex, flushPendingAnswerRecord, formulaId, mode, navigation, questions.length, sessionTrack, submitted]);
 
   const handleOpenExplanation = () => {
     if (aiBusy) return;
@@ -572,6 +631,15 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     navigation.navigate('FormulaDetail', { formulaId: linkedFormula.id });
   }, [aiBusy, linkedFormula, navigation]);
 
+  const handleCancelExplainAi = useCallback(() => {
+    if (!explainAiBusy) return;
+    explainRequestSeqRef.current += 1;
+    aiLockRef.current = false;
+    setExplainAiBusy(false);
+    setSimilarError('Pregătirea lecției a fost anulată. Încearcă din nou când conexiunea este stabilă.');
+    Haptics.selection();
+  }, [explainAiBusy]);
+
   const handleExplainWithAiLesson = async () => {
     if (!currentQuestion?.editorLatex || aiLockRef.current || aiBusy) return;
     Keyboard.dismiss();
@@ -580,12 +648,17 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       navigation.navigate('Paywall', { source: 'quota', access });
       return;
     }
+    const requestSeq = ++explainRequestSeqRef.current;
     aiLockRef.current = true;
     setExplainAiBusy(true);
     setSimilarError(null);
     try {
-      const user = await initializeVerifiedFirebaseServices();
-      if (!mountedRef.current) return;
+      const user = await withDeadline(
+        initializeVerifiedFirebaseServices(),
+        12_000,
+        'offline',
+      );
+      if (!mountedRef.current || explainRequestSeqRef.current !== requestSeq) return;
       aiLockRef.current = false;
       setExplainAiBusy(false);
       beginAppTransition();
@@ -597,7 +670,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
         origin: 'home',
       });
     } catch {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || explainRequestSeqRef.current !== requestSeq) return;
       aiLockRef.current = false;
       setExplainAiBusy(false);
       setSimilarError('Nu putem porni lecția AI fără conexiune la internet.');
@@ -799,11 +872,11 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                 </Text>
               </View>
             ) : null}
-            <View style={styles.timerPill}>
-              <Text maxFontSizeMultiplier={1.15} style={styles.timerText}>
-                {formatTimer(elapsedSeconds)}
-              </Text>
-            </View>
+            <PracticeTimerPill
+              startedAtRef={startedAtRef}
+              pausedAtRef={pausedAtRef}
+              clockPaused={clockPaused}
+            />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Mărime text: ${mathReadingScaleBadge(readingScale)}`}
@@ -865,12 +938,12 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                 <View style={styles.promptHeaderRow}>
                   <View style={styles.promptMetaLeft}>
                     <View style={[styles.catDot, { backgroundColor: categoryMeta.accent }]} />
-                    <Text numberOfLines={1} style={styles.promptEyebrow}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.promptEyebrow}>
                       {currentQuestion.aiGenerated ? 'EXERCIȚIU PROFU’ AI' : categoryMeta.shortLabel.toUpperCase()}
                     </Text>
                   </View>
                   <View style={[styles.diffPill, { backgroundColor: diffMeta.bg }]}>
-                    <Text numberOfLines={1} style={[styles.diffPillText, { color: diffMeta.fg }]}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.diffPillText, { color: diffMeta.fg }]}>
                       {diffMeta.label}
                     </Text>
                   </View>
@@ -1129,7 +1202,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                       style={styles.fill}
                     />
                     <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-                    <Text numberOfLines={2} style={styles.verifyBtnText}>
+                    <Text style={styles.verifyBtnText}>
                       Verifică răspunsul
                     </Text>
                     <MiniGlyph name="check" size={16} color={colors.ink} />
@@ -1225,7 +1298,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                     padBottom={9}
                   />
                   <AppIcon name="bookmark" size={18} />
-                  <Text numberOfLines={2} style={styles.quickFormulaText}>
+                  <Text style={styles.quickFormulaText}>
                     Recitește formula: {linkedFormula.title}
                   </Text>
                   <MiniGlyph name="next" size={14} color={colors.violetDeep} />
@@ -1251,7 +1324,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                     padBottom={9}
                   />
                   <AppIcon name="explain" size={18} />
-                  <Text numberOfLines={2} style={styles.secondaryActionText}>
+                  <Text style={styles.secondaryActionText}>
                     Explicație pas cu pas
                   </Text>
                 </Pressable>
@@ -1275,7 +1348,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                       padBottom={9}
                     />
                     <MiniGlyph name="spark" size={13} color={colors.violet} />
-                    <Text numberOfLines={2} style={styles.secondaryActionText}>
+                    <Text style={styles.secondaryActionText}>
                       Lecție AI
                     </Text>
                   </Pressable>
@@ -1300,7 +1373,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                   padBottom={9}
                 />
                 <MiniGlyph name="spark" size={14} color={colors.violetDeep} />
-                <Text numberOfLines={2} style={styles.similarAiText}>
+                <Text style={styles.similarAiText}>
                   Dă-mi unul asemănător (Profu’ AI)
                 </Text>
               </Pressable>
@@ -1348,7 +1421,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                       style={styles.fill}
                     />
                     <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-                    <Text numberOfLines={2} style={styles.nextBtnText}>
+                    <Text style={styles.nextBtnText}>
                       {!lastCorrect
                         ? 'Reîncearcă exercițiul'
                         : remainingOtherMistakeIds.length > 0
@@ -1408,7 +1481,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                     style={styles.fill}
                   />
                   <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-                  <Text numberOfLines={2} style={styles.nextBtnText}>
+                  <Text style={styles.nextBtnText}>
                     {isLast ? 'Vezi rezultatul ★' : 'Următoarea întrebare'}
                   </Text>
                   <View style={styles.nextArrow}>
@@ -1482,7 +1555,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                 style={styles.fill}
               />
               <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-              <Text numberOfLines={2} style={styles.verifyBtnText}>
+              <Text style={styles.verifyBtnText}>
                 {submittingShort ? 'Verificăm...' : 'Verifică răspunsul'}
               </Text>
               <MiniGlyph name="check" size={16} color={colors.ink} />
@@ -1502,7 +1575,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
           <View style={styles.sheetHeader}>
             <View style={styles.sheetHeaderCopy}>
               <Text style={styles.sheetEyebrow}>REZOLVARE PAS CU PAS</Text>
-              <Text numberOfLines={2} style={styles.sheetTitle}>{currentQuestion.title}</Text>
+              <Text style={styles.sheetTitle}>{currentQuestion.title}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -1557,7 +1630,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
               style={({ pressed }) => [styles.formulaLinkBtn, pressed && styles.pressed]}
             >
               <AppIcon name="bookmark" size={20} />
-              <Text numberOfLines={2} style={styles.formulaLinkText}>
+              <Text style={styles.formulaLinkText}>
                 Fișa formulei: {linkedFormula.title}
               </Text>
               <MiniGlyph name="next" size={14} color={colors.violetDeep} />
@@ -1609,7 +1682,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
               style={styles.fill}
             />
             <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.peachInset} />
-            <Text numberOfLines={2} style={styles.confirmExitText}>
+            <Text style={styles.confirmExitText}>
               Da, închide testul
             </Text>
           </PressableScale>
@@ -1629,7 +1702,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
         eyebrow={similarBusy ? `PROFU’ AI · ${categoryMeta.shortLabel.toUpperCase()}` : 'PROFU’ AI · LECȚIE COMPLETĂ'}
         title={similarBusy ? 'Compunem un exercițiu asemănător' : 'Pregătim lecția detaliată'}
         stages={similarBusy ? SIMILAR_AI_STAGES : LESSON_AI_STAGES}
-        onCancel={similarBusy ? handleCancelSimilar : undefined}
+        onCancel={similarBusy ? handleCancelSimilar : explainAiBusy ? handleCancelExplainAi : undefined}
       />
     </View>
   );

@@ -1,4 +1,4 @@
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useRef, useState } from 'react';
@@ -40,12 +40,13 @@ function formatDuration(seconds: number): string {
 }
 
 export function PracticeSummaryScreen({ navigation, route }: Props) {
+  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
-  const practiceState = usePracticeState();
+  const practiceState = usePracticeState(isFocused);
   const { mode, category, formulaId, correctCount, totalCount, elapsedSeconds, answers } = route.params;
 
   const [inspectQuestion, setInspectQuestion] = useState<PracticeQuestion | null>(null);
@@ -133,12 +134,12 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
             </IconButton>
 
             <View style={styles.canopyCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 Rezultatul <Text style={styles.canopyTitleAccent}>testului</Text>
               </Text>
               <View style={styles.canopyEyebrowRow}>
                 <View style={styles.canopyEyebrowDot} />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                   {correctCount} DIN {totalCount} CORECTE · {formatDuration(elapsedSeconds)}
                 </Text>
               </View>
@@ -178,7 +179,7 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
                   {celebrate ? '★' : '✦'} {percent}% acuratețe
                 </Text>
               </View>
-              <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={styles.headline}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.headline}>
                 {headline}
               </Text>
             </View>
@@ -308,7 +309,7 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
                         />
                       </View>
                       <View style={styles.reviewCopy}>
-                        <Text numberOfLines={2} style={styles.reviewTitle}>
+                        <Text style={styles.reviewTitle}>
                           {idx + 1}. {item.title}
                         </Text>
                         <StudyInlineText
@@ -427,7 +428,7 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
           <View style={styles.sheetHeader}>
             <View style={styles.sheetHeaderCopy}>
               <Text style={styles.sectionKicker}>EXPLICAȚIE PAS CU PAS</Text>
-              <Text numberOfLines={2} style={styles.sheetTitle}>{inspectQuestion.title}</Text>
+              <Text style={styles.sheetTitle}>{inspectQuestion.title}</Text>
             </View>
             <Pressable
               accessibilityRole="button"

@@ -27,3 +27,13 @@ test('a successful provider response resets the circuit', () => {
   breaker.recordFailure(200);
   assert.equal(breaker.canRequest(300), true);
 });
+
+test('limits half-open recovery to a single in-flight probe and supports probe release', () => {
+  const breaker = new ProviderCircuitBreaker(2, 1_000);
+  breaker.recordFailure(100);
+  breaker.recordFailure(200);
+  assert.equal(breaker.canRequest(1_200), true);
+  assert.equal(breaker.canRequest(1_201), false);
+  breaker.releaseProbe();
+  assert.equal(breaker.canRequest(1_202), true);
+});

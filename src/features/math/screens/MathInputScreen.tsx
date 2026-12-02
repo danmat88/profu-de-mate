@@ -25,6 +25,8 @@ import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { Text } from '../../../shared/ui/Typography';
+import { useCommercial } from '../../access/context/CommercialContext';
+import { isCommercialAccessExpired } from '../../access/services/commercialRefreshPolicy';
 import { commercialGateFromError, isTemporaryCommercialLimit, preflightAnalysisAccess } from '../../access/services/commercial';
 import { createAnalysisRequestId } from '../../analysis/services/mathAnalysis';
 import { getPreparedPendingAnalysis, savePendingWrittenMath } from '../../analysis/services/pendingAnalysis';
@@ -117,6 +119,7 @@ function loadInitialDraft(mode: FlowMode, session: ActiveSession | null): MathDr
 }
 
 export function MathInputScreen({ navigation, route }: Props) {
+  const { access: commercialAccess, applyServerAccess } = useCommercial();
   const frame = useSafeAreaFrame();
   const { gutter, isVeryShort, isShort, isNarrow } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
@@ -144,6 +147,7 @@ export function MathInputScreen({ navigation, route }: Props) {
   const [errorSignal, setErrorSignal] = useState(0);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dirtyRef = useRef(false);
   const inFlight = useRef(false);
   const focused = useRef(true);
   const mounted = useRef(true);
@@ -155,7 +159,12 @@ export function MathInputScreen({ navigation, route }: Props) {
     }
     try {
       if (!session.current) session.current = captureSession();
-      const saved = writeMathDraft(modeRef.current, draftRef.current, session.current);
+      let saved = writeMathDraft(modeRef.current, draftRef.current, session.current);
+      if (!saved) {
+        session.current = captureSession();
+        saved = writeMathDraft(modeRef.current, draftRef.current, session.current);
+      }
+      if (saved) dirtyRef.current = false;
       if (publish && mounted.current) setSaveState(saved ? 'saved' : 'error');
       return saved;
     } catch {
@@ -189,13 +198,13 @@ export function MathInputScreen({ navigation, route }: Props) {
     }
     return () => {
       focused.current = false;
-      if (userEdited.current) persistDraft(false);
+      if (dirtyRef.current) persistDraft(false);
     };
   }, [persistDraft, route.params.mode]));
 
   useEffect(() => {
     draftRef.current = draft;
-    if (!userEdited.current) return undefined;
+    if (!dirtyRef.current) return undefined;
     setSaveState((prev) => (prev === 'saving' ? prev : 'saving'));
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => persistDraft(), SAVE_DELAY_MS);
@@ -206,12 +215,12 @@ export function MathInputScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' && userEdited.current) persistDraft();
+      if (state !== 'active' && dirtyRef.current) persistDraft();
     });
     return () => {
       mounted.current = false;
       subscription.remove();
-      if (userEdited.current) persistDraft(false);
+      if (dirtyRef.current) persistDraft(false);
     };
   }, [persistDraft]);
 
@@ -244,6 +253,7 @@ export function MathInputScreen({ navigation, route }: Props) {
     modeRef.current = nextMode;
     draftRef.current = nextDraft;
     userEdited.current = carriedOver;
+    dirtyRef.current = carriedOver;
     const jumpToSolution = carriedOver
       && nextMode === 'check'
       && validateMathDocument(nextDraft.problem) === null
@@ -258,11 +268,10 @@ export function MathInputScreen({ navigation, route }: Props) {
 
   const updateDocument = useCallback((document: MathDocument) => {
     userEdited.current = true;
-    setDraft((current) => {
-      const next = { ...current, [field]: document };
-      draftRef.current = next;
-      return next;
-    });
+    dirtyRef.current = true;
+    const next = { ...draftRef.current, [field]: document };
+    draftRef.current = next;
+    setDraft(next);
     setError(null);
     setErrorSignal(0);
   }, [field]);
@@ -276,8 +285,13 @@ export function MathInputScreen({ navigation, route }: Props) {
   }, [busy, field]);
 
   const isCheck = activeMode === 'check';
-  const problemValid = useMemo(() => validateMathDocument(draft.problem) === null, [draft.problem]);
-  const solutionValid = useMemo(() => validateMathDocument(draft.solution) === null, [draft.solution]);
+  const problemValidationError = useMemo(() => validateMathDocument(draft.problem), [draft.problem]);
+  const solutionValidationError = useMemo(
+    () => (isCheck ? validateMathDocument(draft.solution) : null),
+    [draft.solution, isCheck],
+  );
+  const problemValid = problemValidationError === null;
+  const solutionValid = solutionValidationError === null;
   const problemPreview = useMemo(
     () => (isCheck && field === 'solution' ? formatMathPreview(draft.problem) : ''),
     [draft.problem, field, isCheck],
@@ -295,8 +309,14 @@ export function MathInputScreen({ navigation, route }: Props) {
       return;
     }
 
-    const problemError = validateMathDocument(draftRef.current.problem);
-    const solutionError = isCheck ? validateMathDocument(draftRef.current.solution) : null;
+    const problemError = draftRef.current.problem === draft.problem
+      ? problemValidationError
+      : validateMathDocument(draftRef.current.problem);
+    const solutionError = isCheck
+      ? (draftRef.current.solution === draft.solution
+        ? solutionValidationError
+        : validateMathDocument(draftRef.current.solution))
+      : null;
     if (problemError || solutionError) {
       const targetField: Field = problemError ? 'problem' : 'solution';
       if (targetField !== field) setField(targetField);
@@ -308,20 +328,33 @@ export function MathInputScreen({ navigation, route }: Props) {
 
     const pending = getPreparedPendingAnalysis();
     if (pending) {
+      inFlight.current = true;
+      beginAppTransition();
       if (pending.schemaVersion === 3) navigation.navigate('MathProcessing', { ...pending, origin: 'home' });
       else navigation.navigate('Processing', { ...pending, origin: 'home' });
       return;
     }
 
-    persistDraft();
+    if (dirtyRef.current) persistDraft();
     inFlight.current = true;
     setBusy(true);
     setError(null);
     const requestId = createAnalysisRequestId();
+    let navigated = false;
     try {
       const activeSession = captureSession();
-      await preflightAnalysisAccess(requestId);
+      const freshLocalAccess = commercialAccess && !isCommercialAccessExpired(commercialAccess, Date.now())
+        ? commercialAccess
+        : null;
+      if (freshLocalAccess && !freshLocalAccess.deviceRecall.shouldVerify && !freshLocalAccess.canAnalyze) {
+        navigated = true;
+        beginAppTransition();
+        navigation.navigate('Paywall', { source: 'quota', access: freshLocalAccess });
+        return;
+      }
+      const verifiedAccess = await preflightAnalysisAccess(requestId);
       assertSessionActive(activeSession);
+      applyServerAccess(verifiedAccess);
       if (!focused.current) return;
       const currentDraft = draftRef.current;
       const math = {
@@ -329,6 +362,8 @@ export function MathInputScreen({ navigation, route }: Props) {
         ...(isCheck ? { solutionLatex: serializeMathDocument(currentDraft.solution) } : {}),
       };
       if (!savePendingWrittenMath(activeMode, math, requestId, activeSession.userId)) throw new Error('pending-write');
+      navigated = true;
+      beginAppTransition();
       navigation.navigate('MathProcessing', { mode: activeMode, math, requestId, userId: activeSession.userId, origin: 'editor' });
     } catch (cause) {
       if (!focused.current) return;
@@ -337,6 +372,8 @@ export function MathInputScreen({ navigation, route }: Props) {
         if (isTemporaryCommercialLimit(gate.reason)) {
           setError(gate.message);
         } else {
+          navigated = true;
+          beginAppTransition();
           navigation.navigate('Paywall', { source: 'quota', ...(gate.access ? { access: gate.access } : {}) });
         }
       } else {
@@ -345,7 +382,7 @@ export function MathInputScreen({ navigation, route }: Props) {
           : 'Nu am putut porni analiza. Verifică internetul și încearcă din nou.');
       }
     } finally {
-      inFlight.current = false;
+      if (!navigated) inFlight.current = false;
       if (focused.current) setBusy(false);
     }
   };
@@ -456,7 +493,7 @@ export function MathInputScreen({ navigation, route }: Props) {
               <View accessible accessibilityLabel={saveLabel} style={[styles.saveDot, saveState === 'error' && styles.saveDotError]} />
               <Text style={styles.eyebrow}>{isCheck ? 'MOD VERIFICARE' : 'MOD REZOLVARE'}</Text>
             </View>
-            <Text numberOfLines={1} style={[styles.title, (isNarrow || compact) && styles.titleNarrow]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[styles.title, (isNarrow || compact) && styles.titleNarrow]}>
               {isCheck && field === 'solution'
                 ? <>Rezolvarea <Text style={styles.titleAccent}>ta</Text></>
                 : <>Scrie <Text style={styles.titleAccent}>problema</Text></>}
@@ -484,7 +521,7 @@ export function MathInputScreen({ navigation, route }: Props) {
               padBottom={7}
             />
             <View style={[styles.modeSwitchDot, isCheck && styles.modeSwitchDotCheck]} />
-            <Text numberOfLines={1} style={styles.modeSwitchText}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.modeSwitchText}>
               {isCheck ? '⇄ Rezolvă' : '⇄ Verifică'}
             </Text>
           </Pressable>
@@ -529,7 +566,7 @@ export function MathInputScreen({ navigation, route }: Props) {
                   ? <MiniGlyph name="check" size={12} color={colors.ink} />
                   : <Text style={styles.stepText}>1</Text>}
               </View>
-              <Text numberOfLines={1} style={[styles.tabText, field === 'problem' && styles.tabTextActive]}>Problema</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[styles.tabText, field === 'problem' && styles.tabTextActive]}>Problema</Text>
             </Pressable>
 
             <Pressable
@@ -548,7 +585,7 @@ export function MathInputScreen({ navigation, route }: Props) {
                   ? <MiniGlyph name="check" size={12} color={colors.ink} />
                   : <Text style={styles.stepText}>2</Text>}
               </View>
-              <Text numberOfLines={1} style={[styles.tabText, field === 'solution' && styles.tabTextActive]}>Rezolvarea mea</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[styles.tabText, field === 'solution' && styles.tabTextActive]}>Rezolvarea mea</Text>
             </Pressable>
           </View>
         ) : null}
@@ -573,11 +610,11 @@ export function MathInputScreen({ navigation, route }: Props) {
         {error ? (
           <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorBanner}>
             <MiniGlyph name="wrong" size={15} color="#9B2638" />
-            <Text numberOfLines={2} style={styles.error}>{error}</Text>
+            <Text style={styles.error}>{error}</Text>
           </View>
         ) : saveState === 'error' ? (
           <Pressable accessibilityRole="button" onPress={() => persistDraft()} style={styles.saveWarning}>
-            <Text numberOfLines={1} style={styles.saveWarningText}>Ciorna nu s-a salvat. Atinge pentru reîncercare.</Text>
+            <Text style={styles.saveWarningText}>Ciorna nu s-a salvat. Atinge pentru reîncercare.</Text>
           </Pressable>
         ) : null}
 
@@ -625,11 +662,11 @@ export function MathInputScreen({ navigation, route }: Props) {
                 </View>
               )}
             <View style={styles.submitCopy}>
-              <Text numberOfLines={1} style={[styles.submitText, compact && styles.submitTextCompact]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.submitText, compact && styles.submitTextCompact]}>
                 {ctaTitle}
               </Text>
               {!busy && !compact ? (
-                <Text numberOfLines={1} style={styles.submitNote}>{ctaNote}</Text>
+                <Text style={styles.submitNote}>{ctaNote}</Text>
               ) : null}
             </View>
             {!busy ? (

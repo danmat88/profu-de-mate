@@ -640,15 +640,15 @@ export function MathEditor({
   const hViewport = useRef({ width: 0, offset: 0 });
   const vViewport = useRef({ height: 0, offset: 0 });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     stateRef.current = state;
   }, [state]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     disabledRef.current = disabled;
   }, [disabled]);
 
@@ -818,7 +818,7 @@ export function MathEditor({
                 onPress={inSlot ? () => { Haptics.selection(); run({ type: 'next-slot' }); } : undefined}
                 style={[styles.slotPill, inSlot && styles.slotPillActive]}
               >
-                <Text numberOfLines={1} style={styles.slotLabel}>{breadcrumb}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.slotLabel}>{breadcrumb}</Text>
               </Pressable>
 
               <View style={styles.toolbarActions}>
@@ -895,7 +895,7 @@ export function MathEditor({
                 style={({ pressed }) => [styles.referenceStrip, pressed && styles.toolChipPressed]}
               >
                 <Text style={styles.referenceTag}>PROBLEMA</Text>
-                <Text numberOfLines={1} style={styles.referenceFormula}>{referenceText}</Text>
+                <Text style={styles.referenceFormula}>{referenceText}</Text>
                 <MiniGlyph name="next" size={12} color={colors.violetDeep} />
               </Pressable>
             ) : null}
@@ -927,7 +927,7 @@ export function MathEditor({
                       />
                     ) : null}
                     <CaretBar height={compact ? 22 : 26} />
-                    <Text numberOfLines={2} style={[styles.writingHint, compact && styles.writingHintCompact]}>
+                    <Text style={[styles.writingHint, compact && styles.writingHintCompact]}>
                       {placeholder}
                     </Text>
                   </View>
@@ -1024,6 +1024,8 @@ export function MathEditor({
                   <Text
                     maxFontSizeMultiplier={1.1}
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
                     style={[
                       styles.instantBadgeText,
                       instantResult.kind === 'warning' && styles.instantBadgeTextWarning,
@@ -1051,6 +1053,8 @@ export function MathEditor({
                     <Text
                       maxFontSizeMultiplier={1.15}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
                       style={styles.instantSecondary}
                     >
                       {instantResult.secondary}
@@ -1098,7 +1102,7 @@ export function MathEditor({
                     onPress={() => { Haptics.selection(); run({ type: 'undo' }); }}
                     style={({ pressed }) => [styles.nextSlotPill, pressed && styles.toolChipPressed]}
                   >
-                    <Text numberOfLines={1} style={styles.nextSlotText}>Șters · Anulează ↶</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.nextSlotText}>Șters · Anulează ↶</Text>
                   </Pressable>
                 ) : expanded ? (
                   <View style={styles.expandedFooterActions}>
@@ -1110,7 +1114,7 @@ export function MathEditor({
                         onPress={() => { Haptics.selection(); run({ type: 'next-slot' }); }}
                         style={({ pressed }) => [styles.hintBadge, pressed && styles.toolChipPressed]}
                       >
-                        <Text numberOfLines={1} style={styles.hintBadgeText}>{nextSlotLabel}</Text>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.hintBadgeText}>{nextSlotLabel}</Text>
                       </Pressable>
                     ) : null}
                     <Pressable
@@ -1119,7 +1123,7 @@ export function MathEditor({
                       onPress={() => { Haptics.selection(); setExpanded(false); }}
                       style={({ pressed }) => [styles.nextSlotPill, pressed && styles.toolChipPressed]}
                     >
-                      <Text numberOfLines={1} style={styles.nextSlotText}>Tastatură</Text>
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.nextSlotText}>Tastatură</Text>
                     </Pressable>
                   </View>
                 ) : nextSlotLabel ? (
@@ -1130,14 +1134,14 @@ export function MathEditor({
                     onPress={() => { Haptics.selection(); run({ type: 'next-slot' }); }}
                     style={({ pressed }) => [styles.nextSlotPill, pressed && styles.toolChipPressed]}
                   >
-                    <Text numberOfLines={1} style={styles.nextSlotText}>{nextSlotLabel}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.nextSlotText}>{nextSlotLabel}</Text>
                   </Pressable>
                 ) : isEmpty ? (
-                  <Text numberOfLines={1} style={styles.footerTip}>Atinge orice simbol din formulă</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={styles.footerTip}>Atinge orice simbol din formulă</Text>
                 ) : validationMessage === null ? (
                   <View style={styles.readyBadge}>
                     <MiniGlyph name="check" size={12} color={colors.ink} />
-                    <Text numberOfLines={1} style={styles.readyBadgeText}>Validă</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.readyBadgeText}>Validă</Text>
                   </View>
                 ) : (
                   <Pressable
@@ -1146,7 +1150,7 @@ export function MathEditor({
                     onPress={jumpToMissingSlot}
                     style={({ pressed }) => [styles.hintBadge, pressed && styles.toolChipPressed]}
                   >
-                    <Text numberOfLines={1} style={styles.hintBadgeText}>{validationMessage}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={styles.hintBadgeText}>{validationMessage}</Text>
                   </Pressable>
                 )}
               </View>
@@ -1300,8 +1304,9 @@ const styles = StyleSheet.create({
 
   referenceStrip: {
     flexShrink: 0,
-    height: 28,
+    minHeight: 28,
     paddingHorizontal: 9,
+    paddingVertical: 4,
     borderBottomWidth: 1.25,
     borderBottomColor: '#E8DFF6',
     backgroundColor: '#F8F4FF',

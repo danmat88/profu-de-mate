@@ -19,7 +19,9 @@ import {
   firebaseUserSessionKey,
   initializeVerifiedFirebaseServices,
   recoverFirebaseSessionAfterCallableFailure,
+  resetFirebaseAuthState,
   resetFirebaseInitialization,
+  seedVerifiedFirebaseSession,
 } from '../../../shared/services/firebase';
 import { getInstallationToken } from '../../../shared/services/installationIdentity';
 import { clearFavoriteLessonsCache } from '../../lessons/services/lessons';
@@ -36,6 +38,7 @@ import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import { discardPendingAnalysis } from '../../analysis/services/pendingAnalysis';
 import { clearMathDrafts } from '../../math/services/mathDraft';
 import {
+  type ActiveSession,
   assertSessionActive,
   captureSession,
   currentSessionGeneration,
@@ -47,9 +50,14 @@ import { isGoogleSignInCancelledError } from './googleAuthErrors';
 type PrepareMergeResponse = { ticket: string };
 type CompleteMergeResponse = { merged: true; copiedLessons: number };
 type PendingMerge = { ticket: string; sourceUserId: string; targetUserId?: string; createdAt: number };
+type GuestMergePrep = { sourceUser: User; sourceSession: ActiveSession; pending: PendingMerge | null };
 
 let googleConfigured = false;
-let mergeResume: Promise<void> | null = null;
+let playServicesVerified = false;
+let googleSigninModulePromise: Promise<typeof import('react-native-nitro-google-signin')> | null = null;
+let googleSignOutInFlight: Promise<void> | null = null;
+let mergeResume: { userId: string; promise: Promise<void> } | null = null;
+let cachedPendingMerges: PendingMerge[] | null = null;
 let accessRequest: { sessionKey: string | null; generation: number; promise: Promise<CommercialAccess> } | null = null;
 const PENDING_MERGES_KEY = 'commercial.pending-google-merges.v2';
 const LEGACY_PENDING_MERGE_KEY = 'commercial.pending-google-merge.v1';
@@ -86,8 +94,14 @@ function functionsInstance() {
   return getFunctions(getApp(), 'europe-west1');
 }
 
-async function googleSigninModule() {
-  return import('react-native-nitro-google-signin');
+function googleSigninModule() {
+  if (!googleSigninModulePromise) {
+    googleSigninModulePromise = import('react-native-nitro-google-signin').catch((error) => {
+      googleSigninModulePromise = null;
+      throw error;
+    });
+  }
+  return googleSigninModulePromise;
 }
 
 function validPendingMerge(value: unknown): value is PendingMerge {
@@ -120,8 +134,25 @@ function uniquePendingMerges(values: readonly PendingMerge[]): PendingMerge[] {
   });
 }
 
+function filterActivePendingMerges(values: readonly PendingMerge[], now = Date.now()): PendingMerge[] {
+  return uniquePendingMerges(values.filter((value): value is PendingMerge => (
+    validPendingMerge(value)
+    && value.createdAt <= now + 5 * 60 * 1000
+    && (value.targetUserId !== undefined || now - value.createdAt <= MERGE_TICKET_CLIENT_LIFETIME_MS)
+  )));
+}
+
 async function readPendingMerges(): Promise<PendingMerge[]> {
   try {
+    if (cachedPendingMerges !== null) {
+      const filtered = filterActivePendingMerges(cachedPendingMerges);
+      if (filtered.length !== cachedPendingMerges.length) {
+        cachedPendingMerges = filtered;
+        if (filtered.length > 0) void SecureStore.setItemAsync(PENDING_MERGES_KEY, JSON.stringify(filtered)).catch(() => undefined);
+        else void SecureStore.deleteItemAsync(PENDING_MERGES_KEY).catch(() => undefined);
+      }
+      return filtered;
+    }
     const storage = SecureStore;
     const [raw, legacyRaw] = await Promise.all([
       storage.getItemAsync(PENDING_MERGES_KEY),
@@ -133,14 +164,14 @@ async function readPendingMerges(): Promise<PendingMerge[]> {
       ...(Array.isArray(parsed) ? parsed : []),
       ...(validPendingMerge(legacy) ? [legacy] : []),
     ];
-    const pending = uniquePendingMerges(candidates.filter((value): value is PendingMerge => (
-      validPendingMerge(value)
-      && value.createdAt <= Date.now() + 5 * 60 * 1000
-      && (value.targetUserId !== undefined || Date.now() - value.createdAt <= MERGE_TICKET_CLIENT_LIFETIME_MS)
-    )));
-    if (pending.length > 0) await storage.setItemAsync(PENDING_MERGES_KEY, JSON.stringify(pending));
-    else await storage.deleteItemAsync(PENDING_MERGES_KEY);
-    await storage.deleteItemAsync(LEGACY_PENDING_MERGE_KEY);
+    const pending = filterActivePendingMerges(candidates);
+    const serialized = pending.length > 0 ? JSON.stringify(pending) : null;
+    if (serialized !== raw) {
+      if (serialized !== null) await storage.setItemAsync(PENDING_MERGES_KEY, serialized);
+      else if (raw !== null) await storage.deleteItemAsync(PENDING_MERGES_KEY);
+    }
+    if (legacyRaw !== null) await storage.deleteItemAsync(LEGACY_PENDING_MERGE_KEY);
+    cachedPendingMerges = pending;
     return pending;
   } catch {
     return [];
@@ -155,8 +186,10 @@ async function writePendingMerges(values: readonly PendingMerge[]): Promise<void
   try {
     const storage = SecureStore;
     if (pending.length > 0) await storage.setItemAsync(PENDING_MERGES_KEY, JSON.stringify(pending));
-    else await storage.deleteItemAsync(PENDING_MERGES_KEY);
-    await storage.deleteItemAsync(LEGACY_PENDING_MERGE_KEY);
+    else if (cachedPendingMerges === null || cachedPendingMerges.length > 0) {
+      await storage.deleteItemAsync(PENDING_MERGES_KEY);
+    }
+    cachedPendingMerges = pending;
   } catch {
     throw new Error('Conectarea sigură cu Google nu este disponibilă temporar pe acest dispozitiv. Încearcă să repornești aplicația.');
   }
@@ -219,51 +252,58 @@ async function resumePendingMergeWithoutBlocking(user: User): Promise<void> {
 }
 
 async function completePendingMerges(user: User): Promise<void> {
+  if (!isGoogleFirebaseUser(user)) return;
   const session = captureSession(user.uid);
   if (mergeResume) {
-    await mergeResume.catch(() => undefined);
+    if (mergeResume.userId === user.uid) return mergeResume.promise;
+    await mergeResume.promise.catch(() => undefined);
     assertSessionActive(session);
-    return completePendingMerges(user);
   }
-  mergeResume = (async () => {
+  const promise = (async () => {
     const pendingMerges = await readPendingMerges();
     assertSessionActive(session);
     if (pendingMerges.length === 0) return;
-    const hasGoogle = user.providerData.some((provider) => provider.providerId === 'google.com');
-    if (!hasGoogle) return;
     // Bind every legacy/unbound handoff to the first Google identity that can
     // actually complete it. On a shared device, a later account must never
     // inherit a previous person's pending notebook.
-    const boundMerges = pendingMerges.map((pending) => pending.targetUserId
-      ? pending
-      : { ...pending, targetUserId: user.uid });
-    await writePendingMerges(boundMerges);
+    const needsBinding = pendingMerges.some((pending) => !pending.targetUserId);
+    const boundMerges = needsBinding
+      ? pendingMerges.map((pending) => (pending.targetUserId ? pending : { ...pending, targetUserId: user.uid }))
+      : pendingMerges;
+    if (needsBinding) await writePendingMerges(boundMerges);
+    const ownedMerges = boundMerges.filter((merge) => merge.targetUserId === user.uid);
+    if (ownedMerges.length === 0) return;
     const installationToken = await getInstallationToken();
     assertSessionActive(session);
     const complete = httpsCallable<{ ticket: string; installationToken: string }, CompleteMergeResponse>(functionsInstance(), 'completeAccountMergeWithGoogle', { timeout: 120_000 });
     const remaining = [...boundMerges];
     let firstError: unknown;
-    for (const pending of boundMerges.filter((merge) => merge.targetUserId === user.uid)) {
+    for (const pending of ownedMerges) {
       try {
         assertSessionActive(session);
         await complete({ ticket: pending.ticket, installationToken });
         assertSessionActive(session);
-        remaining.splice(remaining.findIndex((value) => value.ticket === pending.ticket), 1);
+        const idx = remaining.findIndex((value) => value.ticket === pending.ticket);
+        if (idx >= 0) remaining.splice(idx, 1);
         clearFavoriteLessonsCache({ preserveActiveSession: true });
         refreshStudyProgressFromCloud();
       } catch (error) {
         if (terminalMergeError(error)) {
-          remaining.splice(remaining.findIndex((value) => value.ticket === pending.ticket), 1);
+          const idx = remaining.findIndex((value) => value.ticket === pending.ticket);
+          if (idx >= 0) remaining.splice(idx, 1);
         } else if (firstError === undefined) {
           firstError = error;
         }
       }
     }
     assertSessionActive(session);
-    await writePendingMerges(remaining);
+    if (remaining.length !== boundMerges.length) await writePendingMerges(remaining);
     if (firstError !== undefined) throw firstError;
-  })().finally(() => { mergeResume = null; });
-  return mergeResume;
+  })().finally(() => {
+    if (mergeResume?.promise === promise) mergeResume = null;
+  });
+  mergeResume = { userId: user.uid, promise };
+  return promise;
 }
 
 async function configureGoogle(): Promise<void> {
@@ -279,6 +319,25 @@ async function configureGoogle(): Promise<void> {
   googleConfigured = true;
 }
 
+/**
+ * Preloads and configures Android Credential Manager and silently verifies
+ * Google Play Services in the background so tapping Google sign-in
+ * opens the native account chooser on the first tick with zero cold-init stall.
+ */
+export async function prewarmGoogleSignIn(): Promise<void> {
+  try {
+    await configureGoogle();
+    if (playServicesVerified) return;
+    const { GoogleOneTapSignIn } = await googleSigninModule();
+    if (typeof GoogleOneTapSignIn.checkPlayServices === 'function') {
+      await GoogleOneTapSignIn.checkPlayServices(false);
+      playServicesVerified = true;
+    }
+  } catch {
+    // Silent best-effort prewarm; real errors surface with resolution UI on tap.
+  }
+}
+
 async function requestCommercialAccess(allowSessionRecovery: boolean): Promise<CommercialAccess> {
   const startedAt = Date.now();
   // Installation storage does not depend on authentication. Resolve both in
@@ -288,8 +347,13 @@ async function requestCommercialAccess(allowSessionRecovery: boolean): Promise<C
   const sessionReadyAt = Date.now();
   const requestedSessionKey = firebaseUserSessionKey(user);
   if (!requestedSessionKey) throw new StaleCommercialSessionError();
+  if (accessRequest && accessRequest.sessionKey === null) {
+    accessRequest.sessionKey = requestedSessionKey;
+  }
   const session = captureSession(user.uid);
-  await waitBriefly(resumePendingMergeWithoutBlocking(user), INLINE_MERGE_WAIT_MS);
+  if (isGoogleFirebaseUser(user)) {
+    await waitBriefly(resumePendingMergeWithoutBlocking(user), INLINE_MERGE_WAIT_MS);
+  }
   const requestStartedAt = Date.now();
   assertSessionActive(session);
   const callable = httpsCallable<{ installationToken: string }, CommercialAccess>(functionsInstance(), 'getCommercialAccess', { timeout: 12_000 });
@@ -307,7 +371,7 @@ async function requestCommercialAccess(allowSessionRecovery: boolean): Promise<C
   const responseAt = Date.now();
   if (activeSessionKey !== requestedSessionKey) throw new StaleCommercialSessionError();
   assertSessionActive(session);
-  await writeCachedCommercialAccess(access, requestedSessionKey);
+  void writeCachedCommercialAccess(access, requestedSessionKey).catch(() => undefined);
   if (access.identity === 'google') {
     void initializePurchases(access.purchaseUserId, session).catch((error) => {
       recordDiagnosticError('purchases_identity', error);
@@ -442,11 +506,13 @@ async function waitForFirebaseCurrentUser(
   return new Promise<User | null>((resolve) => {
     let settled = false;
     let unsubscribe: (() => void) | undefined;
+    let unsubscribePending = false;
     const finish = (resolvedUser: User | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      unsubscribe?.();
+      if (unsubscribe) unsubscribe();
+      else unsubscribePending = true;
       resolve(resolvedUser);
     };
     const timer = setTimeout(() => {
@@ -455,11 +521,15 @@ async function waitForFirebaseCurrentUser(
     unsubscribe = onIdTokenChanged(auth, (user) => {
       if (matches(user)) finish(user);
     });
-    if (matches(auth.currentUser)) finish(auth.currentUser);
+    if (unsubscribePending) unsubscribe();
+    else if (matches(auth.currentUser)) finish(auth.currentUser);
   });
 }
 
 async function promptGoogleIdToken(): Promise<string | null> {
+  if (googleSignOutInFlight) {
+    await waitBriefly(googleSignOutInFlight, 1_500);
+  }
   await configureGoogle();
   const {
     GoogleOneTapSignIn,
@@ -467,21 +537,27 @@ async function promptGoogleIdToken(): Promise<string | null> {
     isNoSavedCredentialFoundResponse,
     isSuccessResponse,
   } = await googleSigninModule();
-  await GoogleOneTapSignIn.checkPlayServices(true);
+  if (!playServicesVerified) {
+    await GoogleOneTapSignIn.checkPlayServices(true);
+    playServicesVerified = true;
+  }
   let response;
   try {
-    response = await GoogleOneTapSignIn.signIn();
-    if (isNoSavedCredentialFoundResponse(response)) {
-      response = await GoogleOneTapSignIn.createAccount();
-    }
+    // On an explicit button tap, open Android's GetSignInWithGoogleOption
+    // account chooser immediately instead of cascading through One-Tap
+    // authorized-only lookups that waste seconds on fresh installs or cooldowns.
+    response = typeof GoogleOneTapSignIn.presentExplicitSignIn === 'function'
+      ? await GoogleOneTapSignIn.presentExplicitSignIn()
+      : await GoogleOneTapSignIn.signIn();
     if (
       isNoSavedCredentialFoundResponse(response)
-      && typeof GoogleOneTapSignIn.presentExplicitSignIn === 'function'
+      && typeof GoogleOneTapSignIn.createAccount === 'function'
     ) {
-      response = await GoogleOneTapSignIn.presentExplicitSignIn();
+      response = await GoogleOneTapSignIn.createAccount();
     }
   } catch (error) {
     if (isGoogleSignInCancelledError(error)) return null;
+    playServicesVerified = false;
     throw error;
   }
   if (isCancelledResponse(response)) {
@@ -493,21 +569,35 @@ async function promptGoogleIdToken(): Promise<string | null> {
   return response.data.idToken;
 }
 
-export async function connectWithGoogle(): Promise<User | null> {
-  await configureGoogle();
+async function prepareGuestMergeContext(startGeneration: number): Promise<GuestMergePrep> {
+  if (currentSessionGeneration() !== startGeneration) {
+    throw new SessionChangedError();
+  }
   const sourceUser = await initializeVerifiedFirebaseServices();
+  if (currentSessionGeneration() !== startGeneration) {
+    throw new SessionChangedError();
+  }
   const sourceSession = captureSession(sourceUser.uid);
   if (isGoogleFirebaseUser(sourceUser)) {
-    await resumePendingMergeWithoutBlocking(sourceUser);
-    return sourceUser;
+    return { sourceUser, sourceSession, pending: null };
   }
 
-  const pendingMerges = await readPendingMerges();
+  // Overlap SecureStore reads, installation token lookup, and best-effort guest
+  // study flush while the user is choosing their Google account.
+  const [pendingMerges, installationToken] = await Promise.all([
+    readPendingMerges(),
+    getInstallationToken(),
+    flushStudyProgressSync(800),
+  ]);
   assertSessionActive(sourceSession);
+
   let pending = pendingMerges.find((value) => value.sourceUserId === sourceUser.uid) ?? null;
   if (!pending) {
-    const installationToken = await getInstallationToken();
-    const prepare = httpsCallable<{ installationToken: string }, PrepareMergeResponse>(functionsInstance(), 'prepareAccountMerge', { timeout: 30_000 });
+    const prepare = httpsCallable<{ installationToken: string }, PrepareMergeResponse>(
+      functionsInstance(),
+      'prepareAccountMerge',
+      { timeout: 30_000 },
+    );
     assertSessionActive(sourceSession);
     const { data: merge } = await prepare({ installationToken });
     assertSessionActive(sourceSession);
@@ -515,14 +605,41 @@ export async function connectWithGoogle(): Promise<User | null> {
     await writePendingMerges([...pendingMerges, pending]);
   }
 
+  return { sourceUser, sourceSession, pending };
+}
+
+export async function connectWithGoogle(): Promise<User | null> {
+  const startGeneration = currentSessionGeneration();
+  const existingUser = getAuth(getApp()).currentUser;
+  if (existingUser && isGoogleFirebaseUser(existingUser)) {
+    await resumePendingMergeWithoutBlocking(existingUser);
+    return existingUser;
+  }
+
+  // Open the native Google account picker immediately while preparing the
+  // server-side guest merge ticket in parallel. The server ticket is always
+  // awaited before Firebase Auth switches credentials, preserving 100% data
+  // integrity while hiding backend cold starts behind account selection.
+  const mergePrepPromise = prepareGuestMergeContext(startGeneration);
+  // Prevent unhandled rejection noise if the user cancels before prep settles.
+  mergePrepPromise.catch(() => undefined);
+
   const idToken = await promptGoogleIdToken();
   if (!idToken) return null;
 
+  const { sourceUser, sourceSession, pending } = await mergePrepPromise;
+  if (isGoogleFirebaseUser(sourceUser)) {
+    await resumePendingMergeWithoutBlocking(sourceUser);
+    return sourceUser;
+  }
+  if (!pending) {
+    throw new Error('Conectarea sigură cu Google nu este disponibilă temporar. Încearcă din nou.');
+  }
+
   const credential = GoogleAuthProvider.credential(idToken);
   assertSessionActive(sourceSession);
-  // Best-effort flush of any recent guest study/practice edits before switching
-  // credentials so the backend account merge sees them immediately.
-  await flushStudyProgressSync(800);
+  // Final bounded flush in case anything was queued after prep started (no-op when clean).
+  await flushStudyProgressSync(400);
   assertSessionActive(sourceSession);
   const auth = getAuth(getApp());
   let targetUser: User;
@@ -541,7 +658,8 @@ export async function connectWithGoogle(): Promise<User | null> {
   // housekeeping resilient against native currentUser bridge lag and transient
   // Activity-resume network hiccups so a succeeded login never reports failure.
   const postAuthGeneration = currentSessionGeneration();
-  resetFirebaseInitialization();
+  if (typeof resetFirebaseAuthState === 'function') resetFirebaseAuthState();
+  else resetFirebaseInitialization();
   stopStudyProgressSync();
   clearFavoriteLessonsCache();
   if (sourceUser.uid !== targetUser.uid) {
@@ -564,13 +682,21 @@ export async function connectWithGoogle(): Promise<User | null> {
     throw new SessionChangedError();
   }
 
-  await getIdToken(syncedUser, true).catch((error) => {
-    recordDiagnosticError('google_connect', error);
-  });
+  let tokenRefreshed = false;
+  await getIdToken(syncedUser, true)
+    .then(() => { tokenRefreshed = true; })
+    .catch((error) => {
+      recordDiagnosticError('google_connect', error);
+    });
   if (currentSessionGeneration() !== postAuthGeneration) {
     throw new SessionChangedError();
   }
-  if (needsMerge) await resumePendingMergeWithoutBlocking(syncedUser);
+  if (tokenRefreshed && typeof seedVerifiedFirebaseSession === 'function') {
+    seedVerifiedFirebaseSession(syncedUser);
+  }
+  if (needsMerge) {
+    await waitBriefly(resumePendingMergeWithoutBlocking(syncedUser), INLINE_MERGE_WAIT_MS);
+  }
   return syncedUser;
 }
 
@@ -614,9 +740,17 @@ export async function disconnectGoogleAccount(): Promise<User | null> {
   // backend is slow or unavailable.
   await signOut(getAuth(app));
   // Native provider cleanup may wait for a network-dependent SDK operation;
-  // it must never delay completion of local Firebase sign-out.
+  // it must never delay completion of local Firebase sign-out. Track the
+  // Google sign-out promise so an immediate re-login waits briefly instead of
+  // racing clearCredentialState().
+  const googleSignOut = googleSigninModule()
+    .then(({ GoogleOneTapSignIn }) => GoogleOneTapSignIn.signOut())
+    .then(() => undefined, () => undefined);
+  googleSignOutInFlight = googleSignOut.finally(() => {
+    if (googleSignOutInFlight === googleSignOut) googleSignOutInFlight = null;
+  });
   void Promise.allSettled([
-    googleSigninModule().then(({ GoogleOneTapSignIn }) => GoogleOneTapSignIn.signOut()),
+    googleSignOutInFlight,
     resetPurchasesForSignedOutUser(),
   ]);
   resetFirebaseInitialization();

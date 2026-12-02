@@ -64,14 +64,10 @@ export function SummaryScreen({ navigation, route }: Props) {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackEverOpened, setFeedbackEverOpened] = useState(false);
   const [saved, setSaved] = useState(route.params.isFavorite ?? false);
-  const { toast, showToast, hideToast } = useActionToast();
+  const { toast, showToast } = useActionToast();
   const [saveBusy, setSaveBusy] = useState(false);
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
   const [removeEverOpened, setRemoveEverOpened] = useState(false);
-
-  if (removeConfirmOpen && !removeEverOpened) {
-    setRemoveEverOpened(true);
-  }
   const [removingFromNotebook, setRemovingFromNotebook] = useState(false);
   const [removeError, setRemoveError] = useState(false);
   const [showSaveCoach, setShowSaveCoach] = useState(false);
@@ -90,6 +86,8 @@ export function SummaryScreen({ navigation, route }: Props) {
   const cardShiftX = useRef(new Animated.Value(0)).current;
   const ribbonSweep = useRef(new Animated.Value(0)).current;
 
+  const mountedRef = useRef(true);
+  const celebrationPlayedRef = useRef(false);
   const coachCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveLocked = useRef(false);
   const removedToastPending = useRef(false);
@@ -229,7 +227,12 @@ export function SummaryScreen({ navigation, route }: Props) {
   }, [motionActive, reducedMotion]);
 
   useEffect(() => {
-    if (!celebrationReady || !motionActive) return;
+    celebrationPlayedRef.current = false;
+  }, [route.params.lessonId]);
+
+  useEffect(() => {
+    if (!celebrationReady || !motionActive || celebrationPlayedRef.current) return;
+    celebrationPlayedRef.current = true;
     Haptics.notification(isPositive
       ? Haptics.NotificationFeedbackType.Success
       : Haptics.NotificationFeedbackType.Warning);
@@ -286,6 +289,7 @@ export function SummaryScreen({ navigation, route }: Props) {
   }, [celebrationReady, coachReveal, reducedMotion, saved]);
 
   useEffect(() => () => {
+    mountedRef.current = false;
     if (coachCloseTimer.current) clearTimeout(coachCloseTimer.current);
     heroPop.stopAnimation();
     saveStamp.stopAnimation();
@@ -346,6 +350,10 @@ export function SummaryScreen({ navigation, route }: Props) {
     }).catch(() => undefined);
   };
 
+  useEffect(() => {
+    if (removeConfirmOpen) setRemoveEverOpened(true);
+  }, [removeConfirmOpen]);
+
   const toggleSaved = async () => {
     if (saveLocked.current || removingFromNotebook) return;
     if (saved) {
@@ -384,14 +392,24 @@ export function SummaryScreen({ navigation, route }: Props) {
     });
     try {
       await setLessonFavorite(route.params.lessonId, true);
-      Haptics.notification(Haptics.NotificationFeedbackType.Success);
+      if (mountedRef.current) {
+        Haptics.notification(Haptics.NotificationFeedbackType.Success);
+      }
     } catch {
+      if (!mountedRef.current) return;
       setSaved(false);
-      hideToast();
+      showToast({
+        message: 'Nu am putut salva în Caiet',
+        subtitle: 'Verifică conexiunea și încearcă din nou.',
+        tone: 'rose',
+        durationMs: 2600,
+      });
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     } finally {
       saveLocked.current = false;
-      setSaveBusy(false);
+      if (mountedRef.current) {
+        setSaveBusy(false);
+      }
     }
   };
 
@@ -401,12 +419,14 @@ export function SummaryScreen({ navigation, route }: Props) {
     setRemoveError(false);
     try {
       await setLessonFavorite(route.params.lessonId, false);
+      if (!mountedRef.current) return;
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
       setSaved(false);
       removedToastPending.current = true;
       setRemovingFromNotebook(false);
       setRemoveConfirmOpen(false);
     } catch {
+      if (!mountedRef.current) return;
       setRemoveError(true);
       setRemovingFromNotebook(false);
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
@@ -512,19 +532,14 @@ export function SummaryScreen({ navigation, route }: Props) {
                   padX={10}
                   padBottom={16}
                 />
-                <Text numberOfLines={1} style={styles.verdictPillText}>{sticker}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.verdictPillText}>{sticker}</Text>
               </View>
-              <Text numberOfLines={1} style={styles.eyebrow}>{verdictEyebrow}</Text>
+              <Text style={styles.eyebrow}>{verdictEyebrow}</Text>
             </View>
-            <Text
-              adjustsFontSizeToFit
-              minimumFontScale={0.78}
-              numberOfLines={2}
-              style={[styles.title, isNarrow && styles.titleNarrow, isShort && styles.titleShort]}
-            >
+            <Text style={[styles.title, isNarrow && styles.titleNarrow, isShort && styles.titleShort]}>
               {lesson.headline}
             </Text>
-            <Text numberOfLines={1} style={styles.heroMetaSummary}>
+            <Text style={styles.heroMetaSummary}>
               {lesson.topic} · {stepCountLabel}
             </Text>
           </View>
@@ -743,7 +758,7 @@ export function SummaryScreen({ navigation, route }: Props) {
           >
             <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} />
             <Text style={styles.shareGlyph}>↗</Text>
-            <Text numberOfLines={isLargeText ? 2 : 1} style={styles.shareLinkText}>Trimite</Text>
+            <Text numberOfLines={isLargeText ? 2 : 1} adjustsFontSizeToFit={!isLargeText} minimumFontScale={0.8} style={styles.shareLinkText}>Trimite</Text>
           </PressableScale>
 
           <PressableScale

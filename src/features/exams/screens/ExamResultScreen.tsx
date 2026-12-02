@@ -135,12 +135,12 @@ export function ExamResultScreen({ navigation, route }: Props) {
             </IconButton>
 
             <View style={styles.canopyCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 Rezultat <Text style={styles.canopyTitleAccent}>simulare</Text>
               </Text>
               <View style={styles.canopyEyebrowRow}>
                 <View style={styles.canopyEyebrowDot} />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                   {guide.shortTitle} · {getScopeTitle(scope).toUpperCase()}
                 </Text>
               </View>
@@ -180,10 +180,10 @@ export function ExamResultScreen({ navigation, route }: Props) {
                   {grade !== null ? `Nota ${formatRomanianGrade(grade)}` : `${awardedPoints} / ${maxPoints}p`}
                 </Text>
               </View>
-              <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={styles.headline}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.headline}>
                 {headline}
               </Text>
-              <Text numberOfLines={2} style={styles.subSummary}>
+              <Text style={styles.subSummary}>
                 {awardedPoints} din {maxPoints} puncte ({percent}%) · Timp: {formatElapsed(elapsedSeconds)}
               </Text>
               <View style={styles.conditionPill}>
@@ -323,8 +323,8 @@ export function ExamResultScreen({ navigation, route }: Props) {
                         </Text>
                       </View>
                       <View style={styles.itemCopy}>
-                        <Text numberOfLines={1} style={styles.itemLabel}>{entry.numberLabel}</Text>
-                        <Text numberOfLines={1} style={styles.itemTitle}>{entry.title}</Text>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.itemLabel}>{entry.numberLabel}</Text>
+                        <Text style={styles.itemTitle}>{entry.title}</Text>
                       </View>
                       <View style={styles.itemArrow}>
                         <CachedSurface borderRadius={15} backgroundColor={colors.violetSoft} shadow={LIQUID_SHADOWS.orbSurface} padTop={4} padX={6} padBottom={8} />
@@ -400,7 +400,7 @@ export function ExamResultScreen({ navigation, route }: Props) {
           <View style={styles.sheetHeader}>
             <View style={styles.sheetHeaderCopy}>
               <Text style={styles.sectionKicker}>{inspectItem.numberLabel} · BAREM MODEL ({inspectItem.maxPoints}p)</Text>
-              <Text numberOfLines={2} style={styles.sheetTitle}>{inspectItem.title}</Text>
+              <Text style={styles.sheetTitle}>{inspectItem.title}</Text>
             </View>
             <Pressable
               accessibilityRole="button"

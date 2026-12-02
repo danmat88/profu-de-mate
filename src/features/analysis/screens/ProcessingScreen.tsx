@@ -93,6 +93,8 @@ export function ProcessingScreen({ navigation, route }: Props) {
   const [sceneReady, setSceneReady] = useState(reducedMotion);
   const orbit = useRef(new Animated.Value(0)).current;
   const scanVisibility = useRef(new Animated.Value(1)).current;
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const resumeAfterPaywall = useRef(false);
   const isCheck = route.params.mode === 'check';
   const stageHeight = Math.max(isVeryShort ? 174 : 210, Math.min(276, height * (isVeryShort ? 0.28 : 0.33)));
@@ -224,17 +226,14 @@ export function ProcessingScreen({ navigation, route }: Props) {
   }, [focused, orbit, reducedMotion, sceneReady, screenState.kind]);
 
   useFocusEffect(useCallback(() => {
-    if (resumeAfterPaywall.current) {
+    if (resumeAfterPaywall.current && commercialAccess?.canAnalyze) {
       resumeAfterPaywall.current = false;
-      if (commercialAccess?.canAnalyze) {
-        setRequestKey((value) => value + 1);
-      }
+      setRequestKey((value) => value + 1);
     }
     return () => undefined;
   }, [commercialAccess?.canAnalyze]));
 
   useEffect(() => {
-    if (!sceneReady) return undefined;
     let mounted = true;
     let session: ActiveSession;
     try {
@@ -276,7 +275,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
           orbit.stopAnimation();
           Animated.timing(scanVisibility, {
             toValue: 0,
-            duration: reducedMotion ? 0 : 220,
+            duration: reducedMotionRef.current ? 0 : 220,
             easing: SILKY_EASE_OUT,
             useNativeDriver: true,
           }).start();
@@ -293,7 +292,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
         const finish = async () => {
           if (!isActive()) return;
           if (result.status === 'ready' && lessonId && lessonParams && lessonPresentation) {
-            const celebrationBeat = reducedMotion
+            const celebrationBeat = reducedMotionRef.current
               ? Promise.resolve()
               : new Promise<void>((resolve) => { setTimeout(resolve, 520); });
             await lessonPresentation;
@@ -334,7 +333,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
       clearTimeout(slowStage);
       scanVisibility.stopAnimation();
     };
-  }, [navigation, orbit, reducedMotion, requestKey, route.params.image, route.params.mode, route.params.origin, route.params.requestId, route.params.userId, scanVisibility, sceneReady]);
+  }, [navigation, orbit, requestKey, route.params.image, route.params.mode, route.params.origin, route.params.requestId, route.params.userId, scanVisibility]);
 
   if (screenState.kind !== 'analyzing') {
     const rejected = screenState.kind === 'rejected';
@@ -582,7 +581,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
               </View>
               <View style={styles.tutorCopy}>
                 <View style={[styles.guideBubble, isCheck && styles.guideBubbleCheck, preparingLesson && styles.guideBubbleReady]}>
-                  <Text numberOfLines={1} style={styles.guideText}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.guideText}>
                     {preparingLesson ? 'Gata! O așez…' : isCheck ? 'Verific atent…' : 'Citesc atent…'}
                   </Text>
                 </View>
@@ -594,7 +593,13 @@ export function ProcessingScreen({ navigation, route }: Props) {
                 >
                   {preparingLesson ? 'Lecția ta e gata!' : isCheck ? 'Verific fiecare pas.' : 'Pregătesc rezolvarea.'}
                 </Text>
-                <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.subtitle}>
+                <Text
+                  accessibilityLiveRegion="polite"
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  style={styles.subtitle}
+                >
                   {preparingLesson
                     ? 'Așez pașii și formulele frumos în pagină.'
                     : takingLong

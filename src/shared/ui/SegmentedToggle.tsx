@@ -121,6 +121,8 @@ function SegmentItem<T extends string>({
             <Text
               maxFontSizeMultiplier={1.1}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.76}
               style={[
                 styles.subtitle,
                 active ? styles.subtitleActive : styles.subtitleInactive,

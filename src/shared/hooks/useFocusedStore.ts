@@ -1,6 +1,7 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 const NOOP_SUBSCRIBE = () => () => undefined;
+const UNSET = Symbol('UNSET');
 
 /**
  * Focus-aware external store subscription: while `enabled` is false (e.g. a
@@ -13,8 +14,8 @@ export function useFocusedStore<T>(
   getSnapshot: () => T,
   enabled = true,
 ): T {
-  const snapshotRef = useRef<T | null>(null);
-  if (enabled || snapshotRef.current === null) {
+  const snapshotRef = useRef<T | typeof UNSET>(UNSET);
+  if (enabled || snapshotRef.current === UNSET) {
     snapshotRef.current = getSnapshot();
   }
   const activeSubscribe = useCallback(
@@ -22,10 +23,10 @@ export function useFocusedStore<T>(
     [enabled, subscribe],
   );
   const activeSnapshot = useCallback(() => {
-    if (enabled || snapshotRef.current === null) {
+    if (enabled || snapshotRef.current === UNSET) {
       snapshotRef.current = getSnapshot();
     }
-    return snapshotRef.current;
+    return snapshotRef.current as T;
   }, [enabled, getSnapshot]);
 
   return useSyncExternalStore(activeSubscribe, activeSnapshot, getSnapshot);

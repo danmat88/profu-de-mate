@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseAnalysisStatusRequest, parseAnalyzeRequest } from './validation.js';
 
+const sampleJpegBytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 0x11)]);
+const samplePngBytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 0x22)]);
+const sampleJpegBase64 = sampleJpegBytes.toString('base64');
+const samplePngBase64 = samplePngBytes.toString('base64');
+
 const validRequest = {
   mode: 'solve',
-  imageBase64: 'AQ==',
+  imageBase64: sampleJpegBase64,
   mimeType: 'image/jpeg',
   requestId: 'analysis-mep7xk2a-a1b2c3d4',
   installationToken: 'a'.repeat(64),
@@ -12,6 +17,18 @@ const validRequest = {
 
 test('accepts a well-formed idempotent analysis request', () => {
   assert.deepEqual(parseAnalyzeRequest(validRequest), validRequest);
+  assert.deepEqual(parseAnalyzeRequest({ ...validRequest, imageBase64: samplePngBase64, mimeType: 'image/png' }), {
+    ...validRequest,
+    imageBase64: samplePngBase64,
+    mimeType: 'image/png',
+  });
+});
+
+test('rejects tiny or mismatched image magic bytes before reaching the AI provider', () => {
+  assert.throws(() => parseAnalyzeRequest({ ...validRequest, imageBase64: 'AQ==' }));
+  assert.throws(() => parseAnalyzeRequest({ ...validRequest, imageBase64: 'AAAA' }));
+  assert.throws(() => parseAnalyzeRequest({ ...validRequest, imageBase64: samplePngBase64, mimeType: 'image/jpeg' }));
+  assert.throws(() => parseAnalyzeRequest({ ...validRequest, imageBase64: sampleJpegBase64, mimeType: 'image/png' }));
 });
 
 test('rejects a missing or malformed analysis request id', () => {

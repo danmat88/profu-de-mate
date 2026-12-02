@@ -11,7 +11,7 @@ import { buildExamGradingPrompt, ExamGradingProviderError, gradeExamSolutionWith
 
 const validToken = 'b'.repeat(64);
 const validRequestId = 'analysis-abcd1234-efgh5678';
-const sampleBase64 = Buffer.from('fake-jpeg-bytes').toString('base64');
+const sampleBase64 = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 0x33)]).toString('base64');
 
 test('parseGradeExamSolutionRequest validates exam payload, rubric criteria, and photo limits', () => {
   const parsed = parseGradeExamSolutionRequest({
@@ -39,6 +39,33 @@ test('parseGradeExamSolutionRequest validates exam payload, rubric criteria, and
     maxPoints: 5,
     problemText: 'Enunț valid aici.',
     rubricCriteria: [],
+    imageBase64: sampleBase64,
+    mimeType: 'image/jpeg',
+    requestId: validRequestId,
+    installationToken: validToken,
+  }));
+
+  // Rejects corrupted/non-JPEG bytes and rubrics whose points exceed maxPoints.
+  assert.throws(() => parseGradeExamSolutionRequest({
+    examId: 'en',
+    itemTitle: 'S.III · 1',
+    maxPoints: 5,
+    problemText: 'Enunț valid aici.',
+    rubricCriteria: [{ step: 'Etapa 1', points: 5 }],
+    imageBase64: 'AAAA',
+    mimeType: 'image/jpeg',
+    requestId: validRequestId,
+    installationToken: validToken,
+  }));
+  assert.throws(() => parseGradeExamSolutionRequest({
+    examId: 'en',
+    itemTitle: 'S.III · 1',
+    maxPoints: 5,
+    problemText: 'Enunț valid aici.',
+    rubricCriteria: [
+      { step: 'Etapa 1', points: 4 },
+      { step: 'Etapa 2', points: 4 },
+    ],
     imageBase64: sampleBase64,
     mimeType: 'image/jpeg',
     requestId: validRequestId,

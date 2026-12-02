@@ -76,12 +76,12 @@ export const FormulaCard = memo(function FormulaCard({
           <View style={styles.metaRow}>
             <View style={styles.metaLeft}>
               <View style={[styles.catDot, { backgroundColor: categoryMeta.accent }]} />
-              <Text numberOfLines={1} style={styles.catLabel}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.catLabel}>
                 {categoryMeta.shortLabel}
               </Text>
               {formula.examTag ? (
                 <View collapsable={false} style={styles.examBadge}>
-                  <Text numberOfLines={1} style={styles.examBadgeText}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.examBadgeText}>
                     {formula.examTag}
                   </Text>
                 </View>
@@ -98,7 +98,7 @@ export const FormulaCard = memo(function FormulaCard({
             />
           </View>
 
-          <Text numberOfLines={2} style={[styles.title, compact && styles.titleCompact]}>
+          <Text style={[styles.title, compact && styles.titleCompact]}>
             {formula.title}
           </Text>
 
@@ -110,7 +110,7 @@ export const FormulaCard = memo(function FormulaCard({
                 align="left"
               />
             ) : (
-              <Text numberOfLines={2} style={styles.previewText}>
+              <Text style={styles.previewText}>
                 {formula.preview}
               </Text>
             )}
@@ -118,7 +118,7 @@ export const FormulaCard = memo(function FormulaCard({
 
           {!compact ? (
             <View style={styles.footer}>
-              <Text numberOfLines={1} style={styles.footerHint}>
+              <Text style={styles.footerHint}>
                 {extraCount > 0
                   ? `+${extraCount} ${extraCount === 1 ? 'formulă' : 'formule'} · exemplu pas cu pas`
                   : 'Fișă completă + exemplu pas cu pas'}

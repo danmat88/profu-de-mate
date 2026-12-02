@@ -3,13 +3,19 @@ import { getApp } from '@react-native-firebase/app';
 import { getAuth, onIdTokenChanged, type User } from '@react-native-firebase/auth';
 import { AppState } from 'react-native';
 import type { CommercialAccess, CommercialStatus } from '../../../shared/types';
-import { connectWithGoogle, disconnectGoogleAccount, getCommercialAccess } from '../services/commercial';
+import {
+  connectWithGoogle,
+  disconnectGoogleAccount,
+  getCommercialAccess,
+  prewarmGoogleSignIn,
+} from '../services/commercial';
 import { preparePlayIntegrity } from '../../../shared/services/deviceIntegrity';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import { deleteAllUserData, type DataDeletionResult } from '../../account/services/dataManagement';
 import {
   firebaseUserSessionKey,
   isTerminalSessionRecoveryInFlight,
+  registerTerminalSessionRotated,
   resetFirebaseInitialization,
 } from '../../../shared/services/firebase';
 import { clearFavoriteLessonsCache, prewarmFavoriteLessonsCache } from '../../lessons/services/lessons';
@@ -166,6 +172,10 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
       .catch((error) => {
         if (isCurrentCommercialRefreshGeneration(generation, identityGeneration.current)) {
           recordDiagnosticError('commercial_access', error);
+          const current = getAuth(getApp()).currentUser;
+          if (firebaseUserSessionKey(current) !== observedSessionKey.current && !identityTransitionActive.current) {
+            syncAuthUiState(current);
+          }
           if (!accessRef.current) setStatus('unavailable');
           markStartupReady();
         }
@@ -218,8 +228,6 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
     if (nextSessionKey === observedSessionKey.current) return;
     const previousSessionKey = observedSessionKey.current;
     const previousUserId = observedUserId.current;
-    observedSessionKey.current = nextSessionKey;
-    observedUserId.current = user?.uid;
     clearFavoriteLessonsCache();
     if (previousUserId !== user?.uid) {
       discardPendingAnalysis();
@@ -228,6 +236,8 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
     if (identityTransitionActive.current) {
       // An explicit connect/disconnect/delete transition is in flight and will
       // commit identity, session key and server access atomically once ready.
+      // Keep observedSessionKey unchanged until commit so a failed transition
+      // never leaves React UI state permanently diverged from Auth.
       return;
     }
     if (typeof isTerminalSessionRecoveryInFlight === 'function' && isTerminalSessionRecoveryInFlight()) {
@@ -259,6 +269,28 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
   }), [clearAccessForIdentityChange, refresh, syncAuthUiState]);
 
   useEffect(() => {
+    if (typeof registerTerminalSessionRotated !== 'function') return undefined;
+    registerTerminalSessionRotated((replacementUser) => {
+      if (identityTransitionActive.current) return;
+      stopStudyProgressSync();
+      clearStudyLocalState();
+      clearPracticeLocalState();
+      clearExamLocalState();
+      clearFavoriteLessonsCache();
+      discardPendingAnalysis();
+      clearMathDrafts();
+      identityGeneration.current += 1;
+      refreshInFlight.current = null;
+      setRefreshing(false);
+      void resetPurchasesForSignedOutUser().catch((error) => recordDiagnosticError('purchases_identity', error));
+      clearAccessForIdentityChange();
+      syncAuthUiState(replacementUser);
+      void refresh();
+    });
+    return () => registerTerminalSessionRotated(null);
+  }, [clearAccessForIdentityChange, refresh, syncAuthUiState]);
+
+  useEffect(() => {
     if (initiallyOffline) return;
     // Launch already fetched this snapshot. Do not immediately fetch it again.
     if (!accessRef.current) void refreshIfStale();
@@ -266,6 +298,14 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
       void preparePlayIntegrity().catch((error) => recordDiagnosticError('commercial_initialization', error));
     }
   }, [initiallyOffline, refreshIfStale]);
+
+  useEffect(() => {
+    // Prewarm Google Sign-In SDK and Play Services silently once at root mount
+    // so tapping the Google login button opens the native account chooser immediately.
+    if (typeof prewarmGoogleSignIn === 'function') {
+      void prewarmGoogleSignIn();
+    }
+  }, []);
 
   useEffect(() => {
     // Prewarm notebook cache right as CommercialProvider mounts behind LaunchSplash

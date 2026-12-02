@@ -1,7 +1,7 @@
 import { after, before, describe, test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { doc, deleteDoc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 
 if (!/^(localhost|127\.0\.0\.1):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) throw new Error('Local Firestore emulator required.');
 const projectId = 'demo-profu-de-mate';
@@ -44,7 +44,7 @@ describe('Firestore rules', () => {
     }));
   });
 
-  test('permite utilizatorului să-și creeze propriul profil minimal', async () => {
+  test('permite utilizatorului să-și creeze propriul profil minimal, dar blochează ștergerea directă a rădăcinii', async () => {
     const database = testEnvironment.authenticatedContext('alice').firestore();
     await assertSucceeds(setDoc(doc(database, 'users/alice'), {
       createdAt: serverTimestamp(),
@@ -53,6 +53,7 @@ describe('Firestore rules', () => {
       grade: 8,
       onboardingCompleted: true,
     }));
+    await assertFails(deleteDoc(doc(database, 'users/alice')));
   });
 
   test('refuză citirea profilului altui utilizator', async () => {

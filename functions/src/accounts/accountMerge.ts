@@ -339,20 +339,23 @@ async function mergeStudyProgress(db: Firestore, sourceUserId: string, targetUse
 }
 
 async function reassignFeedback(db: Firestore, sourceUserId: string, targetUserId: string, ticket: string): Promise<void> {
+  const BATCH_SIZE = 25;
   while (true) {
     const count = await db.runTransaction(async (transaction) => {
       await assertUserActive(transaction, db, targetUserId);
       await assertMergeSource(transaction, db, sourceUserId, ticket);
-      const snapshot = await transaction.get(db.collection('feedback').where('userId', '==', sourceUserId).limit(4));
+      const snapshot = await transaction.get(
+        db.collection('feedback').where('userId', '==', sourceUserId).select().limit(BATCH_SIZE),
+      );
       snapshot.docs.forEach((document) => transaction.update(document.ref, { userId: targetUserId }));
       return snapshot.size;
     });
-    if (count < 4) return;
+    if (count < BATCH_SIZE) return;
   }
 }
 async function deleteQueryInBatches(db: Firestore, query: Query): Promise<void> {
   while (true) {
-    const snapshot = await query.limit(400).get();
+    const snapshot = await query.select().limit(400).get();
     if (snapshot.empty) return;
     const batch = db.batch();
     snapshot.docs.forEach((document) => batch.delete(document.ref));
@@ -366,6 +369,7 @@ export async function cleanupMergedSource(db: Firestore, sourceUserId: string): 
     deleteQueryInBatches(db, db.collection('_aiUsage').where('userId', '==', sourceUserId)),
     deleteQueryInBatches(db, db.collection('_analysisRequests').where('userId', '==', sourceUserId)),
     deleteQueryInBatches(db, db.collection('_commercialReservations').where('userId', '==', sourceUserId)),
+    db.collection('_commercialUsers').doc(`s_${sourceUserId}`).delete(),
     db.collection('_feedbackRateLimits').doc(sourceUserId).delete(),
   ]);
   await getAuth().deleteUser(sourceUserId).catch((error: unknown) => {
@@ -515,7 +519,7 @@ export async function completeAccountMerge(args: {
         ? stringArray(sourceDailyData?.guestRequestIds)
         : stringArray(sourceDailyData?.requestIds);
       const sourceDailyTransferHashes = sharedWithGoogle
-        ? []
+        ? transferHashes(sourceDailyData?.guestTransferHashes)
         : transferHashes(sourceDailyData?.transferHashes);
       const sourceDailyRetainedRequests = sharedWithGoogle
         ? 0
@@ -558,10 +562,11 @@ export async function completeAccountMerge(args: {
       expiresAt: Timestamp.fromMillis(now + COMMERCIAL_PROFILE_RETENTION_MS),
     }, { merge: true });
     transaction.set(sourceProfileRef, {
-      userId: sourceUserId,
+      userId: keepsSameUser ? sourceUserId : FieldValue.delete(),
       principalId: sourcePrincipalId,
       welcomeLocked: FieldValue.delete(),
       linkedAccountPrincipalId: args.targetPrincipalId,
+      linkedAccountUserId: args.targetUserId,
       activeMergeTicket: FieldValue.delete(),
       activeMergeExpiresAt: FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),

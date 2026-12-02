@@ -309,12 +309,22 @@ export function shuffleQuestionChoices(question: PracticeQuestion, seed: number)
   };
 }
 
+const PRACTICE_BY_ID = new Map<string, PracticeQuestion>(
+  PRACTICE_BANK.map((item) => [item.id, item]),
+);
+const PRACTICE_BY_FORMULA = new Map<string, PracticeQuestion[]>();
+for (const item of PRACTICE_BANK) {
+  const list = PRACTICE_BY_FORMULA.get(item.formulaId);
+  if (list) list.push(item);
+  else PRACTICE_BY_FORMULA.set(item.formulaId, [item]);
+}
+
 export function getPracticeQuestionById(id: string): PracticeQuestion | undefined {
-  return PRACTICE_BANK.find((item) => item.id === id);
+  return PRACTICE_BY_ID.get(id);
 }
 
 export function getPracticeQuestionsForFormula(formulaId: string): PracticeQuestion[] {
-  return PRACTICE_BANK.filter((item) => item.formulaId === formulaId);
+  return PRACTICE_BY_FORMULA.get(formulaId) ?? [];
 }
 
 export function selectPracticeQuestions(

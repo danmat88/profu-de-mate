@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { ImageCropEditor } from '../components/ImageCropEditor';
+import { useCommercial } from '../../access/context/CommercialContext';
+import { isCommercialAccessExpired } from '../../access/services/commercialRefreshPolicy';
 import { commercialGateFromError, isTemporaryCommercialLimit, preflightAnalysisAccess } from '../../access/services/commercial';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import { createAnalysisRequestId } from '../../analysis/services/mathAnalysis';
@@ -15,6 +17,7 @@ import type { CapturedImage, FlowMode, RootStackParamList } from '../../../share
 type Props = StackScreenProps<RootStackParamList, 'Review'>;
 
 export function ReviewScreen({ navigation, route }: Props) {
+  const { access: commercialAccess, applyServerAccess } = useCommercial();
   const [currentImage, setCurrentImage] = useState(route.params.image);
   const [activeMode, setActiveMode] = useState<FlowMode>(route.params.mode);
   const [accessError, setAccessError] = useState<string | null>(null);
@@ -70,8 +73,19 @@ export function ReviewScreen({ navigation, route }: Props) {
 
     try {
       const session = captureSession();
-      await preflightAnalysisAccess(requestId);
+      const freshLocalAccess = commercialAccess && !isCommercialAccessExpired(commercialAccess, Date.now())
+        ? commercialAccess
+        : null;
+      if (freshLocalAccess && !freshLocalAccess.deviceRecall.shouldVerify && !freshLocalAccess.canAnalyze) {
+        preflightInFlightRef.current = false;
+        setPreflighting(false);
+        beginAppTransition();
+        navigation.navigate('Paywall', { source: 'quota', access: freshLocalAccess });
+        return false;
+      }
+      const verifiedAccess = await preflightAnalysisAccess(requestId);
       assertSessionActive(session);
+      applyServerAccess(verifiedAccess);
       if (!focusedRef.current) {
         continueLocked.current = false;
         preflightInFlightRef.current = false;
@@ -86,7 +100,8 @@ export function ReviewScreen({ navigation, route }: Props) {
       });
       savePendingAnalysis(activeMode, editedImage, requestId, session.userId);
       preflightInFlightRef.current = false;
-      continueLocked.current = false;
+      // Keep continueLocked held until ReviewScreen loses focus and regains it
+      // via useFocusEffect so rapid double-taps can never emit a second requestId.
       setPreflighting(false);
       beginAppTransition();
       navigation.navigate('Processing', {
@@ -121,7 +136,7 @@ export function ReviewScreen({ navigation, route }: Props) {
       setPreflighting(false);
       return false;
     }
-  }, [activeMode, navigation, route.params.image.uri]);
+  }, [activeMode, applyServerAccess, commercialAccess, navigation, route.params.image.uri]);
 
   const retakeOrClose = useCallback(() => {
     beginAppTransition();

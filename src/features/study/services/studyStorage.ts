@@ -25,6 +25,7 @@ const DEFAULT_STUDY_PROFILE: StudyProfile = {
 const profileFile = new File(Paths.document, 'study-profile-v1.json');
 
 let cachedProfile: StudyProfile | null = null;
+let removedFavoriteIds = new Set<string>();
 const listeners = new Set<() => void>();
 
 function sanitizeIdList(value: unknown, limit: number): readonly string[] {
@@ -44,19 +45,30 @@ function sanitizeIdList(value: unknown, limit: number): readonly string[] {
 
 function readFromDisk(): StudyProfile {
   try {
-    if (!profileFile.exists) return DEFAULT_STUDY_PROFILE;
-    const parsed = JSON.parse(profileFile.textSync()) as Partial<Record<keyof StudyProfile, unknown>>;
+    if (!profileFile.exists) {
+      removedFavoriteIds = new Set();
+      return DEFAULT_STUDY_PROFILE;
+    }
+    const parsed = JSON.parse(profileFile.textSync()) as Partial<Record<keyof StudyProfile, unknown>> & {
+      _removedFavoriteFormulaIds?: unknown;
+    };
     const rawTrack = typeof parsed.track === 'string' && VALID_TRACK_IDS.has(parsed.track)
       ? (parsed.track as StudyTrackId)
       : DEFAULT_STUDY_PROFILE.track;
+    const favoriteFormulaIds = sanitizeIdList(parsed.favoriteFormulaIds, 100);
+    const favoriteSet = new Set(favoriteFormulaIds);
+    removedFavoriteIds = new Set(
+      sanitizeIdList(parsed._removedFavoriteFormulaIds, 100).filter((id) => !favoriteSet.has(id)),
+    );
     return {
       track: rawTrack,
       hasChosenTrack: parsed.hasChosenTrack === true,
-      favoriteFormulaIds: sanitizeIdList(parsed.favoriteFormulaIds, 100),
+      favoriteFormulaIds,
       recentFormulaIds: sanitizeIdList(parsed.recentFormulaIds, MAX_RECENT_FORMULAS),
       exploredFormulaIds: sanitizeIdList(parsed.exploredFormulaIds, MAX_EXPLORED_FORMULAS),
     };
   } catch {
+    removedFavoriteIds = new Set();
     return DEFAULT_STUDY_PROFILE;
   }
 }
@@ -64,7 +76,10 @@ function readFromDisk(): StudyProfile {
 function writeToDisk(profile: StudyProfile): void {
   try {
     if (!profileFile.exists) profileFile.create({ intermediates: true });
-    profileFile.write(JSON.stringify(profile));
+    const serialized = removedFavoriteIds.size > 0
+      ? { ...profile, _removedFavoriteFormulaIds: Array.from(removedFavoriteIds).slice(0, 100) }
+      : profile;
+    profileFile.write(JSON.stringify(serialized));
   } catch {
     // Keep the in-memory profile active even if local storage cannot be written.
   }
@@ -119,6 +134,11 @@ export function toggleFavoriteFormula(formulaId: string): boolean {
   const nextFavorites = exists
     ? current.favoriteFormulaIds.filter((id) => id !== formulaId)
     : [formulaId, ...current.favoriteFormulaIds];
+  if (exists) {
+    removedFavoriteIds.add(formulaId);
+  } else {
+    removedFavoriteIds.delete(formulaId);
+  }
   commit({
     ...current,
     favoriteFormulaIds: nextFavorites,
@@ -158,8 +178,19 @@ export function mergeRemoteStudyProfile(remote: {
   exploredFormulaIds?: readonly string[];
 }): StudyProfile {
   const current = getStudyProfile();
+  const remoteFavorites = sanitizeIdList(remote.favoriteFormulaIds, 100);
+  const remoteFavoriteSet = new Set(remoteFavorites);
+  // Once remote reflects a local unstar, clear its tombstone so a future star on another device merges cleanly.
+  let tombstonesPruned = false;
+  for (const id of removedFavoriteIds) {
+    if (!remoteFavoriteSet.has(id)) {
+      removedFavoriteIds.delete(id);
+      tombstonesPruned = true;
+    }
+  }
+  const filteredRemoteFavorites = remoteFavorites.filter((id) => !removedFavoriteIds.has(id));
   const nextFavorites = sanitizeIdList(
-    [...current.favoriteFormulaIds, ...(remote.favoriteFormulaIds ?? [])],
+    [...current.favoriteFormulaIds, ...filteredRemoteFavorites],
     100,
   );
   const nextExplored = sanitizeIdList(
@@ -177,6 +208,7 @@ export function mergeRemoteStudyProfile(remote: {
     && sameStringList(nextFavorites, current.favoriteFormulaIds)
     && sameStringList(nextExplored, current.exploredFormulaIds)
   ) {
+    if (tombstonesPruned) writeToDisk(current);
     return current;
   }
 
@@ -191,6 +223,7 @@ export function mergeRemoteStudyProfile(remote: {
 
 export function clearStudyLocalState(): void {
   cachedProfile = DEFAULT_STUDY_PROFILE;
+  removedFavoriteIds = new Set();
   try {
     if (profileFile.exists) profileFile.delete();
   } catch {

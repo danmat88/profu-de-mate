@@ -188,15 +188,25 @@ export const StudyInlineText = memo(function StudyInlineText({
         if (isTallMatrixOrCases || rendered.heightEx > 2.85) {
           return (
             <View key={`mb-${index}-${atom.latex}`} style={styles.promotedBlockAtom}>
-              <NativeMathFormula
-                rendered={rendered}
-                size="display"
-                scale={scale * 0.96}
-                color={String(flatStyle?.color ?? color)}
-                maxWidth={maxMathWidth}
-                align="center"
-                fadeColor="#FAF8FF"
-              />
+              <View style={styles.promotedBlockRow}>
+                {atom.prefix ? (
+                  <Text style={[styles.baseText, inlineAtomStyle]}>{atom.prefix}</Text>
+                ) : null}
+                <View style={styles.promotedBlockFormula}>
+                  <NativeMathFormula
+                    rendered={rendered}
+                    size="display"
+                    scale={scale * 0.96}
+                    color={String(flatStyle?.color ?? color)}
+                    maxWidth={maxMathWidth - (atom.prefix || atom.suffix ? 22 : 0)}
+                    align="center"
+                    fadeColor="#FAF8FF"
+                  />
+                </View>
+                {atom.suffix ? (
+                  <Text style={[styles.baseText, inlineAtomStyle]}>{atom.suffix}</Text>
+                ) : null}
+              </View>
             </View>
           );
         }
@@ -263,6 +273,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAF8FF',
     borderWidth: 1,
     borderColor: '#EBE3FA',
+  },
+  promotedBlockRow: {
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  promotedBlockFormula: {
+    flexShrink: 1,
+    alignItems: 'center',
   },
   fallbackMathText: {
     fontFamily: fonts.bodyBold,

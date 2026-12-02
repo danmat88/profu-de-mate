@@ -1598,6 +1598,8 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                           <Text
                             maxFontSizeMultiplier={1.15}
                             numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.78}
                             style={[styles.trackChipText, activeTrack && styles.trackChipTextActive]}
                           >
                             {item.label}

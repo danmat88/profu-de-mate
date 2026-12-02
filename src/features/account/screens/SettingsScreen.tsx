@@ -122,12 +122,12 @@ function SettingsCanopyHeader({
           </IconButton>
 
           <View style={styles.canopyCopy}>
-            <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+            <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
               Setări
             </Text>
             <View style={styles.canopyEyebrowRow}>
               <View style={styles.canopyEyebrowDot} />
-              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                 APLICAȚIA TA
               </Text>
             </View>
@@ -206,7 +206,13 @@ export function SettingsScreen({ navigation }: Props) {
     if (!crashlyticsRef.current) crashlyticsRef.current = getCrashlytics(getApp());
     return crashlyticsRef.current;
   };
-  const [diagnostics, setDiagnostics] = useState(false);
+  const [diagnostics, setDiagnostics] = useState(() => {
+    try {
+      return getCrashlyticsInstance().isCrashlyticsCollectionEnabled;
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     if (!transitionSettled) return;
@@ -220,7 +226,7 @@ export function SettingsScreen({ navigation }: Props) {
   const [deleteModalHadGoogle, setDeleteModalHadGoogle] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteFinishedInSheet, setDeleteFinishedInSheet] = useState(false);
-  const [deleteError, setDeleteError] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteComplete, setDeleteComplete] = useState(false);
   const [externalDeletionPending, setExternalDeletionPending] = useState(false);
   const [connectingGoogle, setConnectingGoogle] = useState(false);
@@ -386,7 +392,7 @@ export function SettingsScreen({ navigation }: Props) {
     if (isInteractionLocked()) return;
     deletionLocked.current = true;
     setDeleting(true);
-    setDeleteError(false);
+    setDeleteError(null);
     try {
       const result = await deleteAccount();
       setDeleteFinishedInSheet(true);
@@ -397,7 +403,14 @@ export function SettingsScreen({ navigation }: Props) {
     } catch (deletionError) {
       if (deletionError instanceof DataDeletionCancelledError) return;
       recordDiagnosticError('data_deletion', deletionError);
-      setDeleteError(true);
+      const code = deletionError && typeof deletionError === 'object'
+        ? (deletionError as { code?: unknown }).code
+        : undefined;
+      setDeleteError(
+        code === 'auth/user-mismatch'
+          ? 'Ai ales alt cont Google decât cel conectat acum. Confirmă același cont Google pentru a șterge datele.'
+          : 'Nu am putut finaliza ștergerea acum. Verifică conexiunea și încearcă din nou.',
+      );
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     } finally {
       deletionLocked.current = false;
@@ -512,7 +525,7 @@ export function SettingsScreen({ navigation }: Props) {
               </PressableScale>
             ) : null}
 
-            {!hasGoogleAccount && identity === 'anonymous' ? (
+            {!hasGoogleAccount ? (
               <GoogleAccountButton
                 busy={googleSignInBusy}
                 disabled={accountBusy && !googleSignInBusy}
@@ -666,7 +679,7 @@ export function SettingsScreen({ navigation }: Props) {
               <Pressable
                 accessibilityRole="button"
                 disabled={accountBusy}
-                onPress={() => { if (isInteractionLocked()) return; Haptics.selection(); setDeleteFinishedInSheet(false); setDeleteError(false); setDeleteModalHadGoogle(hasGoogleAccount); setConfirmDelete(true); }}
+                onPress={() => { if (isInteractionLocked()) return; Haptics.selection(); setDeleteFinishedInSheet(false); setDeleteError(null); setDeleteModalHadGoogle(hasGoogleAccount); setConfirmDelete(true); }}
                 style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
               >
                 <View style={[styles.rowIcon, styles.deleteIcon]}><MiniGlyph name="wrong" size={19} color={colors.paper} /></View>
@@ -838,7 +851,7 @@ export function SettingsScreen({ navigation }: Props) {
               <Chip label="ACȚIUNE DEFINITIVĂ" tone="roseSoft" />
               <Text style={styles.confirmTitle}>{deletionConfirmTitle}</Text>
               <Text style={styles.confirmText}>{deletionConfirmText}</Text>
-              {deleteError ? <Text accessibilityRole="alert" style={styles.confirmError}>Ștergerea nu a reușit. Verifică internetul și încearcă din nou.</Text> : null}
+              {deleteError ? <Text accessibilityRole="alert" style={styles.confirmError}>{deleteError}</Text> : null}
               <PressableScale
                 accessibilityRole="button"
                 disabled={deleteSheetBusy}

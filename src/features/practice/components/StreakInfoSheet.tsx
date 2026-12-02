@@ -51,7 +51,9 @@ export const StreakInfoSheet = memo(function StreakInfoSheet({
       practiceState.lastPracticeDateKey,
       practiceState.streakDays,
     ),
-    [practiceState.activeDateKeys, practiceState.lastPracticeDateKey, practiceState.streakDays],
+    // todayKey ensures the week strip refreshes cleanly when the date rolls over at midnight.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [practiceState.activeDateKeys, practiceState.lastPracticeDateKey, practiceState.streakDays, todayKey],
   );
   const activeThisWeek = useMemo(
     () => weekDays.filter((day) => day.completed).length,
@@ -70,7 +72,7 @@ export const StreakInfoSheet = memo(function StreakInfoSheet({
         </View>
         <View style={styles.headerCopy}>
           <Text style={styles.eyebrow}>SERIA TA ZILNICĂ</Text>
-          <Text numberOfLines={1} style={styles.title}>{headline}</Text>
+          <Text style={styles.title}>{headline}</Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -200,6 +202,8 @@ export const StreakInfoSheet = memo(function StreakInfoSheet({
                 </View>
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.76}
                   style={[
                     styles.milestoneCaption,
                     tier.unlocked && styles.milestoneCaptionUnlocked,

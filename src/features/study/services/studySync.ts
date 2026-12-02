@@ -53,6 +53,9 @@ type StudyProgressPayload = {
 type PullState = 'idle' | 'pulling' | 'ready' | 'failed';
 
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let pushInFlight: Promise<void> | null = null;
+let pushQueuedAgain = false;
+let pullInFlight: Promise<void> | null = null;
 let lastPushedSignature = '';
 let activeSyncUid: string | null = null;
 let pullState: PullState = 'idle';
@@ -146,30 +149,57 @@ function hasMeaningfulProgress(payload: StudyProgressPayload): boolean {
 }
 
 async function pushStudyProgressNow(expectedUid: string, expectedGeneration: number): Promise<void> {
-  try {
-    if (expectedGeneration !== syncGeneration || activeSyncUid !== expectedUid || pullState !== 'ready') return;
-    const user = getAuth(getApp()).currentUser;
-    if (!user || user.uid !== expectedUid) return;
-    const payload = buildPayload();
-    const signature = JSON.stringify(payload);
-    if (signature === lastPushedSignature) return;
-    const ref = doc(getFirestore(getApp()), 'users', user.uid, 'studyProgress', 'summary');
-    await setDoc(ref, {
-      ...payload,
-      updatedAt: serverTimestamp(),
-    });
+  if (pushInFlight) {
     if (expectedGeneration === syncGeneration && activeSyncUid === expectedUid) {
-      lastPushedSignature = signature;
+      pushQueuedAgain = true;
     }
-  } catch {
-    // Offline or rules not yet deployed: local persistence stays authoritative and retries later.
+    return pushInFlight;
   }
+
+  const run = (async () => {
+    while (true) {
+      pushQueuedAgain = false;
+      try {
+        if (expectedGeneration !== syncGeneration || activeSyncUid !== expectedUid || pullState !== 'ready') return;
+        const user = getAuth(getApp()).currentUser;
+        if (!user || user.uid !== expectedUid) return;
+        const payload = buildPayload();
+        const signature = JSON.stringify(payload);
+        if (signature === lastPushedSignature) return;
+        const ref = doc(getFirestore(getApp()), 'users', user.uid, 'studyProgress', 'summary');
+        await setDoc(ref, {
+          ...payload,
+          updatedAt: serverTimestamp(),
+        });
+        if (expectedGeneration === syncGeneration && activeSyncUid === expectedUid) {
+          lastPushedSignature = signature;
+        }
+      } catch {
+        // Offline or rules not yet deployed: local persistence stays authoritative and retries later.
+        return;
+      }
+      if (!pushQueuedAgain || expectedGeneration !== syncGeneration || activeSyncUid !== expectedUid) {
+        return;
+      }
+    }
+  })().finally(() => {
+    if (pushInFlight === run) {
+      pushInFlight = null;
+    }
+  });
+
+  pushInFlight = run;
+  return run;
 }
 
 function schedulePush(expectedUid: string, expectedGeneration: number): void {
   if (expectedGeneration !== syncGeneration || activeSyncUid !== expectedUid) return;
   if (pullState !== 'ready') {
     dirtyWhilePulling = true;
+    return;
+  }
+  const currentSignature = JSON.stringify(buildPayload());
+  if (!pushTimer && !pushInFlight && currentSignature === lastPushedSignature) {
     return;
   }
   if (pushTimer) clearTimeout(pushTimer);
@@ -179,9 +209,14 @@ function schedulePush(expectedUid: string, expectedGeneration: number): void {
   }, 1_800);
 }
 
-function pullAndSync(uid: string, generation: number): void {
+function pullAndSync(uid: string, generation: number): Promise<void> {
+  if (pushTimer) {
+    clearTimeout(pushTimer);
+    pushTimer = null;
+    dirtyWhilePulling = true;
+  }
   pullState = 'pulling';
-  void (async () => {
+  const task = (async () => {
     try {
       const ref = doc(getFirestore(getApp()), 'users', uid, 'studyProgress', 'summary');
       const snapshot = await getDoc(ref);
@@ -202,7 +237,7 @@ function pullAndSync(uid: string, generation: number): void {
       if (generation !== syncGeneration || activeSyncUid !== uid) return;
       if (repullRequested) {
         repullRequested = false;
-        pullAndSync(uid, generation);
+        await pullAndSync(uid, generation);
         return;
       }
       pullState = 'ready';
@@ -226,13 +261,19 @@ function pullAndSync(uid: string, generation: number): void {
       if (generation === syncGeneration && activeSyncUid === uid) {
         if (repullRequested) {
           repullRequested = false;
-          pullAndSync(uid, generation);
+          await pullAndSync(uid, generation);
           return;
         }
         pullState = 'failed';
       }
     }
-  })();
+  })().finally(() => {
+    if (pullInFlight === task) {
+      pullInFlight = null;
+    }
+  });
+  pullInFlight = task;
+  return task;
 }
 
 /**
@@ -244,13 +285,31 @@ function pullAndSync(uid: string, generation: number): void {
 export async function flushStudyProgressSync(timeoutMs = 1_200): Promise<void> {
   const uid = activeSyncUid;
   const generation = syncGeneration;
-  if (!uid || pullState !== 'ready') return;
+  if (!uid) return;
+  const startedAt = Date.now();
+  if (pullState === 'failed' && (dirtyWhilePulling || hasMeaningfulProgress(buildPayload()))) {
+    const pullTask = pullAndSync(uid, generation);
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(finish, timeoutMs);
+      void pullTask.finally(finish);
+    });
+  }
+  if (generation !== syncGeneration || activeSyncUid !== uid || pullState !== 'ready') return;
   const currentSignature = JSON.stringify(buildPayload());
-  if (!pushTimer && currentSignature === lastPushedSignature) return;
+  if (!pushTimer && !pushInFlight && currentSignature === lastPushedSignature) return;
   if (pushTimer) {
     clearTimeout(pushTimer);
     pushTimer = null;
   }
+  const remainingMs = Math.max(0, timeoutMs - (Date.now() - startedAt));
+  if (remainingMs === 0) return;
   await new Promise<void>((resolve) => {
     let settled = false;
     const finish = () => {
@@ -259,7 +318,7 @@ export async function flushStudyProgressSync(timeoutMs = 1_200): Promise<void> {
       clearTimeout(timer);
       resolve();
     };
-    const timer = setTimeout(finish, timeoutMs);
+    const timer = setTimeout(finish, remainingMs);
     void pushStudyProgressNow(uid, generation).finally(finish);
   });
 }
@@ -274,14 +333,14 @@ export function refreshStudyProgressFromCloud(): void {
     repullRequested = true;
     return;
   }
-  pullAndSync(activeSyncUid, syncGeneration);
+  void pullAndSync(activeSyncUid, syncGeneration);
 }
 
 /** Retries the initial cloud pull or pending dirty pushes when returning online/foreground. */
 export function retryStudyProgressSyncIfNeeded(): void {
   if (!activeSyncUid) return;
   if (pullState === 'failed') {
-    pullAndSync(activeSyncUid, syncGeneration);
+    void pullAndSync(activeSyncUid, syncGeneration);
     return;
   }
   if (pullState === 'ready' && !pushTimer) {
@@ -302,6 +361,7 @@ export function stopStudyProgressSync(): void {
   pullState = 'idle';
   dirtyWhilePulling = false;
   repullRequested = false;
+  pushQueuedAgain = false;
   lastPushedSignature = '';
   if (pushTimer) {
     clearTimeout(pushTimer);
@@ -337,7 +397,7 @@ export function startStudyProgressSync(): () => void {
   lastPushedSignature = '';
   dirtyWhilePulling = false;
 
-  pullAndSync(uid, generation);
+  void pullAndSync(uid, generation);
 
   unsubStudy = subscribeStudyProfile(() => {
     if (!applyingRemoteMerge && generation === syncGeneration && activeSyncUid === uid) schedulePush(uid, generation);

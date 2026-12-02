@@ -125,8 +125,20 @@ export function clearLocalPreferences(): void {
   cachedAgeEligibility = null;
   try {
     if (saveCoachMarker.exists) saveCoachMarker.delete();
+  } catch {
+    // Local preference cleanup will be retried on the next deletion request.
+  }
+  try {
     if (homeGuideMarker.exists) homeGuideMarker.delete();
+  } catch {
+    // Local preference cleanup will be retried on the next deletion request.
+  }
+  try {
     if (readingScaleFile.exists) readingScaleFile.delete();
+  } catch {
+    // Local preference cleanup will be retried on the next deletion request.
+  }
+  try {
     if (ageEligibilityFile.exists) ageEligibilityFile.delete();
   } catch {
     // Local preference cleanup will be retried on the next deletion request.

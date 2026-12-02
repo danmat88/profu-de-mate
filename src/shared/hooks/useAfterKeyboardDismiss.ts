@@ -30,15 +30,22 @@ export function useAfterKeyboardDismiss(keyboardVisible: boolean) {
     }
 
     let settled = false;
+    let cancelled = false;
     let frameId: number | null = null;
     let timerId: ReturnType<typeof setTimeout> | null = null;
 
-    const cleanup = () => {
+    const cleanupListeners = () => {
       sub.remove();
       if (timerId !== null) {
         clearTimeout(timerId);
         timerId = null;
       }
+    };
+
+    const cleanupAll = () => {
+      cancelled = true;
+      settled = true;
+      cleanupListeners();
       if (frameId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(frameId);
         frameId = null;
@@ -46,27 +53,33 @@ export function useAfterKeyboardDismiss(keyboardVisible: boolean) {
     };
 
     const finish = () => {
-      if (settled) return;
+      if (settled || cancelled) return;
       settled = true;
-      cleanup();
-      cleanupRef.current = null;
+      cleanupListeners();
       if (typeof requestAnimationFrame === 'function') {
         frameId = requestAnimationFrame(() => {
           frameId = null;
-          action();
+          if (cleanupRef.current === cleanupAll) {
+            cleanupRef.current = null;
+          }
+          if (!cancelled) {
+            action();
+          }
         });
       } else {
-        action();
+        if (cleanupRef.current === cleanupAll) {
+          cleanupRef.current = null;
+        }
+        if (!cancelled) {
+          action();
+        }
       }
     };
 
     const eventName = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const sub = Keyboard.addListener(eventName, finish);
     timerId = setTimeout(finish, fallbackMs);
-    cleanupRef.current = () => {
-      settled = true;
-      cleanup();
-    };
+    cleanupRef.current = cleanupAll;
 
     Keyboard.dismiss();
   }, [cancelPending]);

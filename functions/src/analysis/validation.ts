@@ -3,10 +3,48 @@ import { flowModeSchema, type FlowMode } from './analysisSchema.js';
 import { parseMathInput } from './mathInput.js';
 
 const MAX_BASE64_LENGTH = 7_000_000;
+const MIN_IMAGE_BYTES = 64;
 const MAX_IMAGE_BYTES = 5_000_000;
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 const REQUEST_ID_PATTERN = /^analysis-[a-z0-9]{6,16}-[a-z0-9]{6,16}$/;
 const INSTALLATION_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
+
+function hasMatchingImageMagicBytes(imageBase64: string, mimeType: 'image/jpeg' | 'image/png'): boolean {
+  const header = Buffer.from(imageBase64.slice(0, 16), 'base64');
+  if (mimeType === 'image/jpeg') {
+    return header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  }
+  return header.length >= 8
+    && header[0] === 0x89
+    && header[1] === 0x50
+    && header[2] === 0x4e
+    && header[3] === 0x47
+    && header[4] === 0x0d
+    && header[5] === 0x0a
+    && header[6] === 0x1a
+    && header[7] === 0x0a;
+}
+
+export function assertValidImagePayload(
+  imageBase64: unknown,
+  mimeType: unknown,
+  messages: { unsupportedMime: string; emptyOrTooLarge: string; invalidData: string },
+): { imageBase64: string; mimeType: 'image/jpeg' | 'image/png' } {
+  if (mimeType !== 'image/jpeg' && mimeType !== 'image/png') {
+    throw new HttpsError('invalid-argument', messages.unsupportedMime);
+  }
+  if (typeof imageBase64 !== 'string' || imageBase64.length === 0 || imageBase64.length > MAX_BASE64_LENGTH) {
+    throw new HttpsError('invalid-argument', messages.emptyOrTooLarge);
+  }
+  if (!BASE64_PATTERN.test(imageBase64)) {
+    throw new HttpsError('invalid-argument', messages.invalidData);
+  }
+  const byteLength = Buffer.byteLength(imageBase64, 'base64');
+  if (byteLength < MIN_IMAGE_BYTES || byteLength > MAX_IMAGE_BYTES || !hasMatchingImageMagicBytes(imageBase64, mimeType)) {
+    throw new HttpsError('invalid-argument', messages.invalidData);
+  }
+  return { imageBase64, mimeType };
+}
 
 type AnalyzeRequestIdentity = {
   mode: FlowMode;
@@ -74,22 +112,16 @@ export function parseAnalyzeRequest(value: unknown): AnalyzeRequest {
   if (data.problemLatex !== undefined || data.solutionLatex !== undefined) {
     throw new HttpsError('invalid-argument', 'Trimite fie o fotografie, fie problema scrisă.');
   }
-  if (data.mimeType !== 'image/jpeg' && data.mimeType !== 'image/png') {
-    throw new HttpsError('invalid-argument', 'Formatul imaginii nu este acceptat.');
-  }
-
-  if (typeof data.imageBase64 !== 'string' || data.imageBase64.length === 0 || data.imageBase64.length > MAX_BASE64_LENGTH) {
-    throw new HttpsError('invalid-argument', 'Imaginea este goală sau prea mare.');
-  }
-
-  if (!BASE64_PATTERN.test(data.imageBase64) || Buffer.byteLength(data.imageBase64, 'base64') > MAX_IMAGE_BYTES) {
-    throw new HttpsError('invalid-argument', 'Datele imaginii nu sunt valide.');
-  }
+  const validatedImage = assertValidImagePayload(data.imageBase64, data.mimeType, {
+    unsupportedMime: 'Formatul imaginii nu este acceptat.',
+    emptyOrTooLarge: 'Imaginea este goală sau prea mare.',
+    invalidData: 'Datele imaginii nu sunt valide.',
+  });
 
   return {
     mode: parsedMode.data,
-    imageBase64: data.imageBase64,
-    mimeType: data.mimeType,
+    imageBase64: validatedImage.imageBase64,
+    mimeType: validatedImage.mimeType,
     requestId,
     installationToken: data.installationToken,
   };

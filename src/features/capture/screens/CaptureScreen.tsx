@@ -36,6 +36,7 @@ import {
   WAVE_INPUT_17,
 } from '../../../shared/motion/nativeMotion';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
+import { withDeadline } from '../../../shared/utils/latestTask';
 import { getCachedCameraPermission, setCachedCameraPermission } from '../services/cameraPermissionCache';
 import { deleteTransientCapturedSource } from '../services/temporaryImages';
 import { colors, fonts, radii } from '../../../shared/theme';
@@ -80,6 +81,9 @@ export function CaptureScreen({ navigation, route }: Props) {
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraFailed, setCameraFailed] = useState(false);
   const [cameraSessionKey, setCameraSessionKey] = useState(0);
+  const [pictureSize, setPictureSize] = useState<string | undefined>(undefined);
+  const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
+  const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
   const [working, setWorking] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
   const scan = useRef(new Animated.Value(0)).current;
@@ -90,6 +94,7 @@ export function CaptureScreen({ navigation, route }: Props) {
   const scanOpacity = useRef(new Animated.Value(0)).current;
   const cameraRef = useRef<CameraView | null>(null);
   const teardownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasEnteredOnce = useRef(false);
   const capturing = useRef(false);
   const galleryPickerLocked = useRef(false);
   const focusedRef = useRef(true);
@@ -133,9 +138,15 @@ export function CaptureScreen({ navigation, route }: Props) {
     const unsubscribe = navigation.addListener('transitionEnd', (event) => {
       if (!event.data.closing) settleAfterTransition();
     });
+    // Returning via back-pop from Review does not fire an opening transitionEnd,
+    // so use a snappy 180ms settle on re-entry instead of waiting 620ms.
+    const fallbackMs = hasEnteredOnce.current ? 180 : 620;
     const fallback = setTimeout(() => {
-      if (active) setTransitionSettled(true);
-    }, 620);
+      if (active) {
+        hasEnteredOnce.current = true;
+        setTransitionSettled(true);
+      }
+    }, fallbackMs);
     return () => {
       active = false;
       cancelAnimationFrame(raf1);
@@ -145,6 +156,28 @@ export function CaptureScreen({ navigation, route }: Props) {
       unsubscribe();
     };
   }, [isFocused, navigation, reducedMotion, transitionSettled]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      setAppActive(next === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const cameraMounted = Boolean(
+    permission?.granted && (isFocused || cameraTeardownHeld) && transitionSettled && appActive && !galleryPickerOpen,
+  );
+
+  // Watchdog: if Android CameraX silently fails to emit onCameraReady within
+  // 5 seconds, surface the retry button instead of leaving the shutter stuck.
+  useEffect(() => {
+    if (!cameraMounted || cameraReady || cameraFailed) return undefined;
+    const watchdog = setTimeout(() => {
+      setCameraFailed(true);
+      setCaptureError('Camera nu a pornit la timp. Apasă butonul de mai jos ca să încerci din nou.');
+    }, 5_000);
+    return () => clearTimeout(watchdog);
+  }, [cameraFailed, cameraMounted, cameraReady, cameraSessionKey]);
 
   useFocusEffect(useCallback(() => {
     if (teardownTimer.current) {
@@ -246,9 +279,30 @@ export function CaptureScreen({ navigation, route }: Props) {
   }, [isFocused, reducedMotion, scan, scanOpacity, showPermissionPrompt, transitionSettled]);
 
   const revealCamera = useCallback(() => {
+    hasEnteredOnce.current = true;
     setCameraReady(true);
     setCameraFailed(false);
     setCaptureError(null);
+    if (!pictureSize && cameraRef.current?.getAvailablePictureSizesAsync) {
+      void cameraRef.current.getAvailablePictureSizesAsync()
+        .then((sizes) => {
+          // Pick a crisp 2000-2600px longest-edge capture size when available
+          // so 50MP+ sensors do not allocate massive multi-hundred-MB bitmaps.
+          const parsed = sizes
+            .map((raw) => {
+              const match = raw.match(/^(\d+)x(\d+)$/i);
+              if (!match) return null;
+              const w = Number(match[1]);
+              const h = Number(match[2]);
+              return { raw, max: Math.max(w, h) };
+            })
+            .filter((item): item is { raw: string; max: number } => item !== null && item.max >= 1600)
+            .sort((a, b) => a.max - b.max);
+          const optimal = parsed.find((item) => item.max >= 2000 && item.max <= 2800) ?? parsed[0];
+          if (optimal && focusedRef.current) setPictureSize(optimal.raw);
+        })
+        .catch(() => undefined);
+    }
     if (reducedMotion) {
       cameraPreviewEntrance.setValue(1);
       return;
@@ -259,7 +313,7 @@ export function CaptureScreen({ navigation, route }: Props) {
       easing: SILKY_EASE_OUT,
       useNativeDriver: true,
     }).start();
-  }, [cameraPreviewEntrance, reducedMotion]);
+  }, [cameraPreviewEntrance, pictureSize, reducedMotion]);
 
   const triggerShutterBlink = useCallback(() => {
     if (reducedMotion) return;
@@ -309,7 +363,11 @@ export function CaptureScreen({ navigation, route }: Props) {
       setCaptureError(null);
       Haptics.impact(Haptics.ImpactFeedbackStyle.Medium);
       triggerShutterBlink();
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.86, skipProcessing: false, shutterSound: true });
+      const photo = await withDeadline(
+        cameraRef.current.takePictureAsync({ quality: 0.86, skipProcessing: false, shutterSound: true }),
+        10_000,
+        'Camera nu a răspuns la timp.',
+      );
       if (!focusedRef.current) {
         if (photo?.uri) deleteTransientCapturedSource(photo.uri);
         capturing.current = false;
@@ -339,6 +397,7 @@ export function CaptureScreen({ navigation, route }: Props) {
   const pickFromGallery = useCallback(async () => {
     if (capturing.current || galleryPickerLocked.current || working) return;
     galleryPickerLocked.current = true;
+    setGalleryPickerOpen(true);
     setWorking(true);
     setCaptureError(null);
     try {
@@ -368,6 +427,7 @@ export function CaptureScreen({ navigation, route }: Props) {
       }
     } finally {
       galleryPickerLocked.current = false;
+      setGalleryPickerOpen(false);
       if (!capturing.current) setWorking(false);
     }
   }, [acceptImage, working]);
@@ -508,7 +568,7 @@ export function CaptureScreen({ navigation, route }: Props) {
         style={StyleSheet.absoluteFill}
       />
 
-      {permission?.granted && (isFocused || cameraTeardownHeld) && transitionSettled ? (
+      {permission?.granted && (isFocused || cameraTeardownHeld) && transitionSettled && appActive && !galleryPickerOpen ? (
         <Animated.View style={[styles.cameraLayer, { opacity: cameraPreviewEntrance }]}>
           <CameraView
             key={cameraSessionKey}
@@ -518,6 +578,7 @@ export function CaptureScreen({ navigation, route }: Props) {
             flash="off"
             enableTorch={torch}
             zoom={zoomValue}
+            pictureSize={pictureSize}
             mode="picture"
             animateShutter={false}
             onCameraReady={revealCamera}
@@ -623,7 +684,7 @@ export function CaptureScreen({ navigation, route }: Props) {
               style={[styles.modeTab, !isCheck && styles.modeTabActive]}
             >
               <View style={[styles.modeTabDot, !isCheck ? styles.modeTabDotSolve : styles.modeTabDotIdle]} />
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, !isCheck && styles.modeTabTextActive]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, !isCheck && styles.modeTabTextActive]}>
                 Rezolvă
               </Text>
             </Pressable>
@@ -635,7 +696,7 @@ export function CaptureScreen({ navigation, route }: Props) {
               style={[styles.modeTab, isCheck && styles.modeTabActive]}
             >
               <View style={[styles.modeTabDot, isCheck ? styles.modeTabDotCheck : styles.modeTabDotIdle]} />
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, isCheck && styles.modeTabTextActive]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.15} style={[styles.modeTabText, isCheck && styles.modeTabTextActive]}>
                 Verifică
               </Text>
             </Pressable>
@@ -849,7 +910,7 @@ export function CaptureScreen({ navigation, route }: Props) {
 
           <View style={styles.captureGuideRow}>
             <View style={[styles.captureGuideDot, isCheck && styles.captureGuideDotCheck]} />
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={styles.captureHint}>
+            <Text maxFontSizeMultiplier={1.15} style={styles.captureHint}>
               {isCheck ? 'Prinde enunțul și rezolvarea ta' : 'Încadrează exercițiul în fereastră'}
             </Text>
           </View>

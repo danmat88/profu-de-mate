@@ -135,7 +135,7 @@ export function ComicButton({
           {title}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={compact ? 1 : 2} style={[styles.subtitle, light && styles.lightSoft]}>{subtitle}</Text>
+          <Text style={[styles.subtitle, light && styles.lightSoft]}>{subtitle}</Text>
         ) : null}
       </View>
       {trailingIcon ? (

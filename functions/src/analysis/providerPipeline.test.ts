@@ -261,3 +261,16 @@ test('typed requests stop before provider I/O when the existing attempt budget r
   }), error => error === exhausted);
   assert.equal(calls, 0);
 });
+
+test('does not retry deterministic upstream HTTP 4xx errors', async () => {
+  let calls = 0;
+  const badRequest = Object.assign(new Error('invalid image'), { status: 400 });
+  await assert.rejects(() => runProviderPipeline({
+    mode: 'solve', imageBase64: 'image', mimeType: 'image/jpeg',
+    generate: async () => {
+      calls += 1;
+      throw badRequest;
+    },
+  }), (error) => error === badRequest);
+  assert.equal(calls, 1);
+});

@@ -87,12 +87,11 @@ export const ScreenHeader = memo(function ScreenHeader({
       ) : null}
       <Pressable accessible={false} onPress={Keyboard.dismiss} style={styles.copy}>
         {eyebrow ? (
-          <Text numberOfLines={1} style={[styles.eyebrow, dark && styles.eyebrowDark]}>
+          <Text style={[styles.eyebrow, dark && styles.eyebrowDark]}>
             {eyebrow}
           </Text>
         ) : null}
         <Text
-          numberOfLines={isLargeText ? 2 : 1}
           style={[
             styles.title,
             compact && !isLargeText && styles.titleCompact,

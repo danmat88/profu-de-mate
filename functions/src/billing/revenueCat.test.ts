@@ -59,7 +59,7 @@ test('resolves Max over Pro when both entitlements exist and falls back cleanly 
   assert.equal(proOnly.entitlementId, 'premium');
 });
 
-test('verifies the raw RevenueCat webhook body with timestamp tolerance', () => {
+test('verifies the raw RevenueCat webhook body with timestamp tolerance, ms timestamps, and multi-v1 rotation', () => {
   const secret = 'signing-secret';
   const timestamp = '1787652000';
   const body = Buffer.from('{"event":{"id":"evt_1"}}');
@@ -68,6 +68,15 @@ test('verifies the raw RevenueCat webhook body with timestamp tolerance', () => 
   assert.equal(verifyRevenueCatSignature(body, header, secret, Number(timestamp)), true);
   assert.equal(verifyRevenueCatSignature(Buffer.from('{}'), header, secret, Number(timestamp)), false);
   assert.equal(verifyRevenueCatSignature(body, header, secret, Number(timestamp) + 301), false);
+
+  // Supports secret rotation with multiple v1 entries.
+  const rotatedHeader = `t=${timestamp},v1=${signature},v1=${'0'.repeat(64)}`;
+  assert.equal(verifyRevenueCatSignature(body, rotatedHeader, secret, Number(timestamp)), true);
+
+  // Normalizes 13-digit millisecond timestamps while signing the wire string.
+  const msTimestamp = `${timestamp}000`;
+  const msSignature = createHmac('sha256', secret).update(`${msTimestamp}.${body.toString('utf8')}`).digest('hex');
+  assert.equal(verifyRevenueCatSignature(body, `t=${msTimestamp},v1=${msSignature}`, secret, Number(timestamp)), true);
 });
 
 test('extracts stable commercial ids and rejects RevenueCat anonymous aliases', () => {

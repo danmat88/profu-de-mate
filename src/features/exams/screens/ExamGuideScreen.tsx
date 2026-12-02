@@ -1,4 +1,4 @@
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -71,13 +71,14 @@ const SEGMENT_COLORS = {
 } as const;
 
 export function ExamGuideScreen({ navigation, route }: Props) {
+  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth, isNarrow } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
-  const profile = useStudyProfile();
-  const savedDraft = useExamDraft();
+  const profile = useStudyProfile(isFocused);
+  const savedDraft = useExamDraft(isFocused);
   const defaultExamId = route.params?.examId ?? getStudyTrackMeta(profile.track).examGuideId;
 
   const [examId, setExamId] = useState<ExamGuideId>(defaultExamId);
@@ -289,12 +290,12 @@ export function ExamGuideScreen({ navigation, route }: Props) {
             </IconButton>
 
             <View style={styles.canopyCopy}>
-              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.canopyTitle}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 Cum arată <Text style={styles.canopyTitleAccent}>examenul</Text>
               </Text>
               <View style={styles.canopyEyebrowRow}>
                 <View style={styles.canopyEyebrowDot} />
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.canopyEyebrow}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76} style={styles.canopyEyebrow}>
                   {guide.eyebrow}
                 </Text>
               </View>
@@ -474,7 +475,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
               <View style={styles.ctaIconBadge}>
                 <AppIcon name="simulation" size={22} />
               </View>
-              <Text numberOfLines={2} style={styles.heroSimCtaText}>
+              <Text style={styles.heroSimCtaText}>
                 {primaryDraftMatches ? `Continuă simularea · ${guide.shortTitle}` : `Simulare completă · ${guide.shortTitle}`}
               </Text>
               <View style={styles.heroSimCtaArrow}>
@@ -672,7 +673,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
               <View style={styles.ctaIconBadge}>
                 <AppIcon name="explain" size={22} />
               </View>
-              <Text numberOfLines={2} style={styles.modelCtaText}>
+              <Text style={styles.modelCtaText}>
                 Vezi modelul rezolvat pe barem
               </Text>
               <View style={styles.modelCtaArrow}>
@@ -708,8 +709,8 @@ export function ExamGuideScreen({ navigation, route }: Props) {
                     />
                     <View style={[styles.miniFormulaDot, { backgroundColor: cat.accent }]} />
                     <View style={styles.miniFormulaCopy}>
-                      <Text numberOfLines={1} style={styles.miniFormulaTitle}>{formula.title}</Text>
-                      <Text numberOfLines={1} style={styles.miniFormulaPreview}>{formula.preview}</Text>
+                      <Text style={styles.miniFormulaTitle}>{formula.title}</Text>
+                      <Text style={styles.miniFormulaPreview}>{formula.preview}</Text>
                     </View>
                     <View style={styles.miniFormulaArrow}>
                       <MiniGlyph name="next" size={14} color={colors.violetDeep} />
@@ -735,7 +736,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
           <View style={styles.sheetHeader}>
             <View style={styles.sheetHeaderCopy}>
               <Text style={styles.cardEyebrow}>{guide.shortTitle} · {subject.shortLabel.toUpperCase()}</Text>
-              <Text numberOfLines={2} style={styles.sheetTitle}>{subject.modelTitle}</Text>
+              <Text style={styles.sheetTitle}>{subject.modelTitle}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
