@@ -388,11 +388,14 @@ test('CachedRelief auto-computes full Gaussian shadow bleed and core sheets/serv
 
   assert.deepEqual({ ...computeShadowBleed(LIQUID_SHADOWS.trackRecess) }, { top: 0, x: 0, bottom: 0 });
 
-  const [chipSrc, settingsSrc, paywallSrc, analysisSrc] = await Promise.all([
+  const [chipSrc, settingsSrc, paywallSrc, analysisSrc, nativeMotionSrc, studioSrc, homeScreenSrc] = await Promise.all([
     readFile(new URL('../../src/shared/ui/Chip.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../../src/features/account/screens/SettingsScreen.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../../src/features/access/screens/PaywallScreen.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../../src/features/analysis/services/mathAnalysis.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../../src/shared/motion/nativeMotion.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../../src/app/screens/StudioScreen.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../src/features/home/screens/HomeScreen.tsx', import.meta.url), 'utf8'),
   ]);
 
   assert.doesNotMatch(chipSrc, /alignSelf:\s*'flex-start'/);
@@ -400,4 +403,8 @@ test('CachedRelief auto-computes full Gaussian shadow bleed and core sheets/serv
   assert.match(settingsSrc, /confirmSheetContent:\s*\{[^}]*paddingHorizontal:\s*22[^}]*paddingBottom:\s*22/);
   assert.match(paywallSrc, /const isBusy = activeBusy !== null;[\s\S]*if \(isBusy\) return undefined;/);
   assert.match(analysisSrc, /watchers:\s*Set<\(\) => boolean>/);
+  assert.match(nativeMotionSrc, /isInteraction:\s*false/);
+  assert.doesNotMatch(studioSrc, /InteractionManager\.runAfterInteractions/);
+  assert.match(studioSrc, /const permissionTimer = setTimeout\(\(\) => \{\s*void warmCameraPermissionCache\(\);/s);
+  assert.match(homeScreenSrc, /const warmDelayMs = !coldStartSettled\.current && \(animateSkyDome \|\| splashCurtain\) \? 1_550 : 120;/);
 });

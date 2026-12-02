@@ -3,7 +3,7 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { Animated, AppState, BackHandler, Easing, InteractionManager, Keyboard, StyleSheet, View } from 'react-native';
+import { Animated, AppState, BackHandler, Easing, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCommercial } from '../../features/access/context/CommercialContext';
 import { WelcomeOnboardingScreen } from '../../features/account/screens/WelcomeOnboardingScreen';
@@ -241,32 +241,31 @@ export function StudioScreen() {
     return () => clearTimeout(timer);
   }, [effectiveHomeMotionReady, reducedMotion]);
 
-  // Pre-warm Home quietly underneath WelcomeOnboardingScreen strictly after
-  // onboarding entrance settles and active touches finish so confirming age
-  // unveils Home identically to Splash -> Home with zero cold-mount freeze.
+  // Pre-warm Home quietly underneath WelcomeOnboardingScreen right after
+  // onboarding entrance settles so confirming age unveils an already-mounted
+  // Home identically to Splash -> Home with zero cold-mount freeze.
   useEffect(() => {
     if (ageConsentConfirmed || homePrewarmed || !motionReady) return undefined;
     if (reducedMotion) {
       setHomePrewarmed(true);
       return undefined;
     }
-    let interactionHandle: ReturnType<typeof InteractionManager.runAfterInteractions> | null = null;
-    const delayMs = onboardingFromReset ? 980 : 1_520;
+    const delayMs = onboardingFromReset ? 980 : 1_450;
     const timer = setTimeout(() => {
-      interactionHandle = InteractionManager.runAfterInteractions(() => {
-        setHomePrewarmed(true);
-      });
+      setHomePrewarmed(true);
     }, delayMs);
     return () => {
       clearTimeout(timer);
-      interactionHandle?.cancel();
     };
   }, [ageConsentConfirmed, homePrewarmed, motionReady, onboardingFromReset, reducedMotion]);
 
-  // Pre-warm offscreen Învață and Caiet tabs quietly after onboarding is done and Home entrance settles.
+  // Pre-warm camera permission status and offscreen tabs strictly AFTER Home
+  // reveal settles so zero native bridge IPC or tab mounts contend with the curtain.
   useEffect(() => {
     if (!effectiveHomeMotionReady || !ageConsentConfirmed) return undefined;
-    void warmCameraPermissionCache();
+    const permissionTimer = setTimeout(() => {
+      void warmCameraPermissionCache();
+    }, 1_550);
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void warmCameraPermissionCache();
     });
@@ -278,6 +277,7 @@ export function StudioScreen() {
     }, 2_600);
     return () => {
       appStateSub.remove();
+      clearTimeout(permissionTimer);
       clearTimeout(studyTimer);
       clearTimeout(notebookTimer);
     };
@@ -423,21 +423,10 @@ export function StudioScreen() {
       tone: 'neutral',
     });
   }, [navigation, refreshAccess, selectTab, showToast]);
-  // Persist selection as soon as the user confirms on WelcomeOnboardingScreen so
-  // pre-warmed Home already reflects the chosen study track before its curtain lifts.
-  const handleBeginAgeEligibilityConfirm = useCallback((group: AgeEligibilityGroup, track: StudyTrackId | null) => {
-    saveAgeEligibilityConfirmation(group);
-    if (track) {
-      setStudyTrack(track);
-    }
-    initialAgeConfirmedRef.current = true;
-    coldLaunchHandoffCompleted = true;
-    setOpenedFromOnboarding(true);
-  }, []);
-
   // Once WelcomeOnboardingScreen has unfolded its own canopy to solid full-screen
   // Royal-Violet (bit-for-bit identical to HomeSurface splash curtain at y = 0),
-  // unmount Onboarding directly onto HomeSurface and trigger the exact Splash -> Home lift.
+  // persist selection, unmount Onboarding behind calm solid purple so Fabric
+  // teardown & GPU texture release complete cleanly, then lift Home identically to Splash.
   const handleConfirmAgeEligibility = useCallback((group: AgeEligibilityGroup, track: StudyTrackId | null) => {
     saveAgeEligibilityConfirmation(group);
     if (track) {
@@ -483,14 +472,14 @@ export function StudioScreen() {
       }
 
       // Direct zero-flash pixel handoff onto HomeSurface full-screen purple curtain.
+      // Give Android a calm 160ms motionless breath on solid Royal-Violet so Onboarding
+      // view teardown, GPU texture release, and track label commit finish completely
+      // BEFORE Home lifts its curtain and cascades elements in.
       setAgeConsentConfirmed(true);
-      const frameA = requestAnimationFrame(() => {
-        const frameB = requestAnimationFrame(() => {
-          setPostOnboardingReveal(true);
-        });
-        curtainFramesRef.current.push(frameB);
-      });
-      curtainFramesRef.current.push(frameA);
+      const revealTimer = setTimeout(() => {
+        setPostOnboardingReveal(true);
+      }, 160);
+      curtainTimersRef.current.push(revealTimer);
     };
 
     if (homePrewarmedRef.current) {
@@ -499,9 +488,10 @@ export function StudioScreen() {
     }
 
     // User confirmed before idle pre-warm fired: mount Home quietly behind
-    // Onboarding solid full-screen purple cover, then swap and lift cleanly.
+    // Onboarding solid full-screen purple cover and let native view inflation
+    // settle completely before swapping and lifting the curtain.
     setHomePrewarmed(true);
-    const mountTimer = setTimeout(completeSwap, 80);
+    const mountTimer = setTimeout(completeSwap, 340);
     curtainTimersRef.current.push(mountTimer);
   }, [clearCurtainHandoff, curtainDissolve, reducedMotion]);
   const handleOpenLegalFromConsent = useCallback(() => {
@@ -670,7 +660,6 @@ export function StudioScreen() {
           ready={motionReady}
           animateCanopy={onboardingFromReset}
           splashCurtain={!onboardingFromReset}
-          onBeginConfirm={handleBeginAgeEligibilityConfirm}
           onConfirm={handleConfirmAgeEligibility}
           onOpenLegal={handleOpenLegalFromConsent}
         />

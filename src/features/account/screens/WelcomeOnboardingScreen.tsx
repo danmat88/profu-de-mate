@@ -36,8 +36,6 @@ type Props = {
   animateCanopy?: boolean;
   /** When true (cold launch from LaunchSplash), owns the single counter-translated full-screen curtain behind live canopy elements. */
   splashCurtain?: boolean;
-  /** Fired immediately when the user taps the CTA so StudioScreen persists selection before the curtain completes. */
-  onBeginConfirm?: (group: AgeEligibilityGroup, track: StudyTrackId | null) => void;
   /** Fired once the full-screen Royal-Violet curtain has seamlessly covered Onboarding (or immediately under reduced motion). */
   onConfirm: (group: AgeEligibilityGroup, track: StudyTrackId | null) => void;
   onOpenLegal: () => void;
@@ -411,7 +409,6 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   ready = true,
   animateCanopy = false,
   splashCurtain = false,
-  onBeginConfirm,
   onConfirm,
   onOpenLegal,
 }: Props) {
@@ -815,7 +812,6 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
     const group = selectedGroup;
     const track = selectedTrack;
-    onBeginConfirm?.(group, track);
 
     if (reducedMotion) {
       onConfirm(group, track);

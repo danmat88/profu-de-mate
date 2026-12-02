@@ -167,7 +167,7 @@ export function HomeScreen(props?: HomeScreenProps) {
       return undefined;
     }
     let alive = true;
-    const warmDelayMs = !coldStartSettled.current && (animateSkyDome || splashCurtain) ? 880 : 120;
+    const warmDelayMs = !coldStartSettled.current && (animateSkyDome || splashCurtain) ? 1_550 : 120;
     cancelPendingWarmup();
     warmTimerRef.current = setTimeout(() => {
       warmTimerRef.current = null;

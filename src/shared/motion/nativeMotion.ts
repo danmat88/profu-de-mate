@@ -55,6 +55,7 @@ export function createNativeLoop(
       toValue: 1,
       duration,
       easing: Easing.linear,
+      isInteraction: false,
       useNativeDriver: true,
     }),
   );
