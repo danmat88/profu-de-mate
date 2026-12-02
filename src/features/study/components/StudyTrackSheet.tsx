@@ -193,6 +193,7 @@ export const StudyTrackSheet = memo(function StudyTrackSheet({
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        style={styles.listScroll}
         contentContainerStyle={styles.list}
       >
         <Text style={styles.groupHeading}>EXAMENE NAȚIONALE</Text>
@@ -256,8 +257,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18.5,
   },
+  listScroll: {
+    marginHorizontal: -20,
+  },
   list: {
-    paddingBottom: 12,
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 22,
   },
   groupHeading: {
     fontFamily: fonts.bodyBold,

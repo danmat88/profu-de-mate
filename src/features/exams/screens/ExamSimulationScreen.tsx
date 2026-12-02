@@ -397,10 +397,14 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     confirmModeRef.current = confirmMode;
   }, [confirmMode]);
 
+  const [appBackgrounded, setAppBackgrounded] = useState(false);
+  const appBackgroundedRef = useRef(false);
+
   const resumeTimerIfUnlocked = useCallback(() => {
     if (
       pausedAtRef.current !== null
       && startedAtRef.current !== null
+      && !appBackgroundedRef.current
       && !latestDraftRef.current.examPaused
       && !latestDraftRef.current.gradingBusy
       && confirmModeRef.current === null
@@ -415,8 +419,11 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   // or while another screen (e.g. Paywall) covers the exam.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
+      const backgrounded = nextState !== 'active';
+      appBackgroundedRef.current = backgrounded;
+      setAppBackgrounded(backgrounded);
       if (!focusedRef.current) return;
-      if (nextState !== 'active') {
+      if (backgrounded) {
         if (pausedAtRef.current === null) {
           pausedAtRef.current = Date.now();
         }
@@ -459,8 +466,8 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     return () => task.cancel();
   }, [currentIndex, items]);
 
-  // Pause the exam countdown fairly while unfocused (e.g. Paywall), AI grading, manually paused, or confirming exit/submit.
-  const timerPaused = !isFocused || gradingBusy || examPaused || confirmMode !== null;
+  // Pause the exam countdown fairly while unfocused (e.g. Paywall), backgrounded, AI grading, manually paused, or confirming exit/submit.
+  const timerPaused = !isFocused || appBackgrounded || gradingBusy || examPaused || confirmMode !== null;
   useEffect(() => {
     if (timerPaused) {
       if (pausedAtRef.current === null) pausedAtRef.current = Date.now();
@@ -1001,7 +1008,14 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
       </Pressable>
 
       {examPaused ? (
-        <View style={[styles.pauseStageWrap, { paddingHorizontal: gutter }]}>
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.pauseStageWrap,
+            { paddingHorizontal: gutter, paddingBottom: Math.max(insets.bottom, 20) + 12 },
+          ]}
+        >
           <View style={[styles.cardWrap, styles.fullWidth, { maxWidth: contentWidth }]}>
             <CachedOutsetShadow borderRadius={28} shadow={LIQUID_SHADOWS.cardOutset} />
             <View style={styles.pauseCard}>
@@ -1036,9 +1050,9 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                   <CachedOutsetShadow
                     borderRadius={radii.pill}
                     shadow={LIQUID_SHADOWS.limeOutset}
-                    padTop={4}
-                    padX={8}
-                    padBottom={12}
+                    padTop={10}
+                    padX={16}
+                    padBottom={20}
                   />
                 }
                 contentStyle={styles.pauseResumeBtn}
@@ -1065,7 +1079,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               </Pressable>
             </View>
           </View>
-        </View>
+        </ScrollView>
       ) : (
       <>
       <View style={styles.navStripWrap}>
@@ -1692,7 +1706,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               disabled={gradingBusy}
               pressedScale={0.97}
               haptic="medium"
-              onPress={() => setConfirmMode('submit')}
+              onPress={() => openConfirmModal('submit')}
               style={styles.mainNavWrap}
               backdrop={
                 <CachedOutsetShadow
@@ -1846,7 +1860,12 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
         onClose={() => setConfirmMode(null)}
         maxHeight="76%"
       >
-        <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          style={{ marginHorizontal: -20 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 14 }}
+        >
           <Text style={styles.confirmTitle}>
             {confirmMode === 'submit'
               ? timeExpired
@@ -2163,7 +2182,7 @@ const styles = StyleSheet.create({
   },
 
   pauseStageWrap: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 20,
@@ -2261,7 +2280,7 @@ const styles = StyleSheet.create({
 
   scrollBody: {
     flexGrow: 1,
-    paddingTop: 4,
+    paddingTop: 10,
     alignItems: 'center',
   },
   stageWrap: {
@@ -2517,7 +2536,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.1,
     borderColor: 'rgba(255, 255, 255, 0.92)',
     backgroundColor: '#FFFFFF',
-    padding: 15,
+    padding: 16,
+    paddingBottom: 20,
     gap: 11,
     overflow: 'hidden',
     position: 'relative',
@@ -2769,7 +2789,7 @@ const styles = StyleSheet.create({
 
   rubricSheetContainer: {
     height: '88%',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
   },
   sheetHeader: {
     flexDirection: 'row',

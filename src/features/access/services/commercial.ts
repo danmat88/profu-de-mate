@@ -734,11 +734,13 @@ export async function disconnectGoogleAccount(): Promise<User | null> {
   discardPendingAnalysis();
   clearMathDrafts();
   resetFirebaseInitialization();
-  void clearCachedCommercialAccess();
-  // Firebase sign-out is the authoritative local boundary. It must not depend
-  // on a callable, because users must be able to leave an account while the
-  // backend is slow or unavailable.
-  await signOut(getAuth(app));
+  // Firebase sign-out is the authoritative local boundary. Clear cached access
+  // cleanly before returning so a late SecureStore delete never wipes the next
+  // guest session snapshot.
+  await Promise.all([
+    signOut(getAuth(app)),
+    clearCachedCommercialAccess().catch(() => undefined),
+  ]);
   // Native provider cleanup may wait for a network-dependent SDK operation;
   // it must never delay completion of local Firebase sign-out. Track the
   // Google sign-out promise so an immediate re-login waits briefly instead of

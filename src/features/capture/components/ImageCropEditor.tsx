@@ -438,17 +438,30 @@ export function ImageCropEditor({
         }
       });
 
+    const handleIdFor = (kind: GestureKind): number => {
+      'worklet';
+      if (kind === 'topLeft') return 1;
+      if (kind === 'topRight') return 2;
+      if (kind === 'bottomLeft') return 3;
+      if (kind === 'bottomRight') return 4;
+      if (kind === 'top') return 5;
+      if (kind === 'bottom') return 6;
+      if (kind === 'left') return 7;
+      return 8;
+    };
+
     const createHandle = (kind: GestureKind) => Gesture.Pan()
       .enabled(!busy)
       .maxPointers(1)
       .minDistance(0)
       .onBegin(() => {
+        const handleId = handleIdFor(kind);
         if (handleActive.get() > 0) return;
-        handleActive.set(1);
+        handleActive.set(handleId);
         beginHandleGesture();
       })
       .onUpdate((event) => {
-        if (handleActive.get() <= 0) return;
+        if (handleActive.get() !== handleIdFor(kind)) return;
         let left = startX.get();
         let top = startY.get();
         let right = startX.get() + startWidth.get();
@@ -475,7 +488,7 @@ export function ImageCropEditor({
         cropHeight.set(bottom - top);
       })
       .onFinalize(() => {
-        if (handleActive.get() > 0) {
+        if (handleActive.get() === handleIdFor(kind)) {
           handleActive.set(0);
           finishGesture();
         }
@@ -954,19 +967,21 @@ export function ImageCropEditor({
           ) : null}
 
           {visibleError ? (
-            <View pointerEvents="none" accessibilityRole="alert" style={styles.workspaceErrorWrap}>
-              <CachedOutsetShadow borderRadius={16} shadow={LIQUID_SHADOWS.roseSoftOutset} padTop={4} padX={8} padBottom={10} />
-              <View style={styles.workspaceError}>
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['#FF6C84', '#E13458']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <CachedInsetRelief borderRadius={16} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
-                <View style={styles.workspaceHintDotError} />
-                <Text maxFontSizeMultiplier={1.2} style={styles.workspaceErrorText}>{visibleError}</Text>
+            <View pointerEvents="none" style={styles.workspaceErrorHost}>
+              <View accessibilityRole="alert" style={styles.workspaceErrorWrap}>
+                <CachedOutsetShadow borderRadius={16} shadow={LIQUID_SHADOWS.roseSoftOutset} padTop={10} padX={14} padBottom={18} />
+                <View style={styles.workspaceError}>
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={['#FF6C84', '#E13458']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <CachedInsetRelief borderRadius={16} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
+                  <View style={styles.workspaceHintDotError} />
+                  <Text maxFontSizeMultiplier={1.2} style={styles.workspaceErrorText}>{visibleError}</Text>
+                </View>
               </View>
             </View>
           ) : null}
@@ -1314,14 +1329,18 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: colors.ink,
   },
-  workspaceErrorWrap: {
+  workspaceErrorHost: {
     position: 'absolute',
     zIndex: 20,
     left: 16,
     right: 16,
     bottom: 12,
+    alignItems: 'center',
+  },
+  workspaceErrorWrap: {
+    width: '100%',
     maxWidth: 400,
-    alignSelf: 'center',
+    position: 'relative',
   },
   workspaceError: {
     minHeight: 38,

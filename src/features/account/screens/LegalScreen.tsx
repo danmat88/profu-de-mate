@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { legalDocument } from '../../../shared/config/legal';
+import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
@@ -111,18 +112,20 @@ export function LegalScreen({ navigation }: Props) {
           <View style={styles.canopyRow}>
             <IconButton
               label="Înapoi"
-              onPress={() => navigation.goBack()}
+              onPress={() => {
+                beginAppTransition();
+                navigation.goBack();
+              }}
               size={42}
               backdrop={
                 <CachedOutsetShadow
                   borderRadius={21}
                   shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                  padTop={4}
-                  padX={6}
-                  padBottom={10}
+                  padTop={10}
+                  padX={14}
+                  padBottom={18}
                 />
               }
-              style={styles.canopyActionBtn}
             >
               <MiniGlyph name="back" size={18} color={colors.violetDeep} />
             </IconButton>
@@ -484,7 +487,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   tabStage: { flex: 1, minHeight: 0 },
-  content: { paddingTop: 4, alignItems: 'center' },
+  content: { paddingTop: 12, alignItems: 'center' },
   tabBody: { width: '100%', gap: 12 },
 
   heroCard: {

@@ -878,7 +878,8 @@ export const StudyHubScreen = memo(function StudyHubScreen({
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.categoriesRow, { paddingRight: gutter }]}
+              style={{ marginHorizontal: -gutter }}
+              contentContainerStyle={[styles.categoriesRow, { paddingHorizontal: gutter }]}
             >
               {trackCategories.map((category) => (
                 <Pressable
@@ -1333,7 +1334,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.4,
     borderColor: '#FFFFFF',
     backgroundColor: '#FFFFFF',
-    padding: 15,
+    padding: 16,
+    paddingBottom: 20,
     gap: 11,
     overflow: 'hidden',
     position: 'relative',
@@ -1665,9 +1667,8 @@ const styles = StyleSheet.create({
   },
   categoriesRow: {
     gap: 8,
-    paddingTop: 6,
-    paddingBottom: 10,
-    paddingLeft: 8,
+    paddingTop: 8,
+    paddingBottom: 14,
   },
   categoryPill: {
     minHeight: 38,

@@ -128,13 +128,14 @@ export const ScreenHeader = memo(function ScreenHeader({
           style={[
             styles.rightBadge,
             { width: buttonSize, height: buttonSize, borderRadius: badgeRadius },
-            dark && styles.rightBadgeDark,
           ]}
         >
           <CachedSurface
             borderRadius={badgeRadius}
             backgroundColor={dark ? 'rgba(255, 255, 255, 0.16)' : '#FFFFFF'}
-            shadow={dark ? LIQUID_SHADOWS.canopyGlassInset : LIQUID_SHADOWS.orbSurface}
+            borderWidth={dark ? 1 : 0}
+            borderColor="rgba(255, 255, 255, 0.24)"
+            shadow={dark ? LIQUID_SHADOWS.mascotStageSurface : LIQUID_SHADOWS.orbSurface}
             padTop={8}
             padX={10}
             padBottom={14}
@@ -143,9 +144,7 @@ export const ScreenHeader = memo(function ScreenHeader({
             <AppIcon name={rightIcon} size={compact && !isLargeText ? 26 : 30} />
           </View>
         </View>
-      ) : (
-        <View style={{ width: buttonSize }} />
-      )}
+      ) : null}
     </View>
   );
 });

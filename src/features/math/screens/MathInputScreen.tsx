@@ -478,12 +478,11 @@ export function MathInputScreen({ navigation, route }: Props) {
               <CachedOutsetShadow
                 borderRadius={compact ? 19 : 21}
                 shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                padTop={4}
-                padX={8}
-                padBottom={12}
+                padTop={10}
+                padX={14}
+                padBottom={18}
               />
             }
-            style={[styles.canopyActionBtn, compact && styles.canopyActionBtnCompact]}
           >
             <MiniGlyph name="back" size={compact ? 18 : 19} color={colors.violetDeep} />
           </IconButton>
@@ -618,7 +617,7 @@ export function MathInputScreen({ navigation, route }: Props) {
           </Pressable>
         ) : null}
 
-        <View testID="math-submit-dock" style={[styles.submitDock, { paddingBottom: Math.max(insets.bottom, 7) }]}>
+        <View testID="math-submit-dock" style={[styles.submitDock, { paddingBottom: Math.max(insets.bottom, 14) }]}>
           <PressableScale
             testID="math-submit-button"
             accessibilityRole="button"
@@ -698,7 +697,7 @@ const styles = StyleSheet.create({
   canopyCompact: {
     borderBottomLeftRadius: 18,
     borderBottomRightRadius: 18,
-    paddingBottom: 4,
+    paddingBottom: 8,
   },
   header: { flexShrink: 0, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   headerCompact: { minHeight: 44, paddingVertical: 2 },
@@ -750,7 +749,7 @@ const styles = StyleSheet.create({
   modeSwitchDotCheck: { backgroundColor: colors.peach },
   modeSwitchText: { fontFamily: fonts.bodyBold, color: colors.violetDeep, fontSize: 11.5 },
   pillPressed: { transform: [{ scale: 0.96 }] },
-  workspace: { flex: 1, minHeight: 0, overflow: 'hidden', maxWidth: 560, width: '100%', alignSelf: 'center', paddingTop: 7 },
+  workspace: { flex: 1, minHeight: 0, maxWidth: 560, width: '100%', alignSelf: 'center', paddingTop: 7 },
 
   tabs: {
     flexShrink: 0,

@@ -112,6 +112,7 @@ export function LessonRoadmapModal({
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        style={styles.listScroll}
         contentContainerStyle={styles.listContent}
       >
         {lesson.steps.map((item, index) => {
@@ -338,7 +339,8 @@ const styles = StyleSheet.create({
   },
   bannerTitle: { fontFamily: fonts.displaySemi, color: colors.ink, fontSize: 17, lineHeight: 21 },
 
-  listContent: { gap: 10, paddingBottom: 12, paddingTop: 2 },
+  listScroll: { marginHorizontal: -16 },
+  listContent: { gap: 10, paddingHorizontal: 16, paddingBottom: 20, paddingTop: 8 },
   stepCardWrap: { position: 'relative' },
   stepCard: {
     flexDirection: 'row',

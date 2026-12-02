@@ -124,7 +124,8 @@ function ToastPillVisual({
   }, [barWidth, drain, interactive, item.actionLabel, item.durationMs, item.id, reducedMotion]);
 
   const handlePillLayout = (event: LayoutChangeEvent) => {
-    const nextW = Math.round(event.nativeEvent.layout.width);
+    // Subtract outer border (2.5px) + progressTrack horizontal inset (32px) so countdown reaches 0% on exact dismiss.
+    const nextW = Math.max(1, Math.round(event.nativeEvent.layout.width - 35));
     if (nextW > 0 && Math.abs(nextW - barWidth) > 1) {
       setBarWidth(nextW);
     }
@@ -428,15 +429,17 @@ export const ActionToast = memo(function ActionToast({ toast, bottomOffset = 20 
     if (toast?.id === previous?.id && Boolean(toast) === Boolean(previous)) {
       return;
     }
-    if (previous) {
+    if (previous && !reducedMotion) {
       setExiting({
         item: previous,
         direction: toast ? 'up' : 'down',
       });
+    } else if (reducedMotion) {
+      setExiting(null);
     }
     activeRef.current = toast;
     setActiveToast(toast);
-  }, [toast]);
+  }, [reducedMotion, toast]);
 
   const handleExitFinished = useMemo(
     () => (finishedId: number) => {

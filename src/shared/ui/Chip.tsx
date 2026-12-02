@@ -46,9 +46,9 @@ export function Chip({
         shadow={palette.shadow}
         borderWidth={outlined ? 1.1 : 0}
         borderColor={palette.border}
-        padTop={6}
-        padX={9}
-        padBottom={11}
+        padTop={8}
+        padX={11}
+        padBottom={14}
       />
       {leading ? <View style={styles.frontLayer}>{leading}</View> : null}
       <Text
@@ -66,7 +66,6 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: 5,
     paddingHorizontal: 11,
     paddingVertical: 5,

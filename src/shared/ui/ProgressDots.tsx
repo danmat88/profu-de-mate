@@ -124,18 +124,20 @@ export function ProgressDots({ total, current, active = true, pulseSignal = 0, o
         padBottom={20}
       />
       <View collapsable={false} onLayout={handleLayout} style={styles.track}>
-        <LinearGradient
-          pointerEvents="none"
-          colors={['#EFE7FF', '#F7F3FF', '#FFFFFF']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <CachedInsetRelief
-          borderRadius={radii.pill}
-          shadow={LIQUID_SHADOWS.trackRecess}
-          zIndex={0}
-        />
+        <View pointerEvents="none" style={styles.trackClip}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['#EFE7FF', '#F7F3FF', '#FFFFFF']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <CachedInsetRelief
+            borderRadius={radii.pill}
+            shadow={LIQUID_SHADOWS.trackRecess}
+            zIndex={0}
+          />
+        </View>
         {slotWidth > 0 ? (
           <Animated.View
             pointerEvents="none"
@@ -242,8 +244,16 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
     backgroundColor: '#F6F1FF',
     position: 'relative',
-    overflow: 'hidden',
     zIndex: 1,
+  },
+  trackClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: radii.pill,
+    overflow: 'hidden',
   },
   pillWrap: {
     position: 'absolute',

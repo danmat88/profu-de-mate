@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { colors, fonts, radii } from '../../../shared/theme';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import {
@@ -49,128 +49,143 @@ export function RemoveFromNotebookModal({
       onAfterClose={onAfterClose}
       sheetStyle={styles.sheet}
     >
-      <View style={styles.mascotStage}>
-        <View style={styles.mascotHalo} />
-        <Mascot pose="oops" size={92} active={visible} />
-        <View pointerEvents="none" style={styles.cornerBadge}>
-          <MiniGlyph name="wrong" size={13} color={colors.paper} />
-        </View>
-      </View>
-
-      <Chip label="GESTIONEAZĂ CAIETUL" tone="roseSoft" tilt={-2} />
-      <Text style={styles.title}>Scoți problema din Caiet?</Text>
-
-      {lessonTitle ? (
-        <View style={styles.lessonPreviewWrap}>
-          <CachedOutsetShadow
-            borderRadius={20}
-            shadow={LIQUID_SHADOWS.cardOutsetSoft}
-            padTop={6}
-            padX={10}
-            padBottom={14}
-          />
-          <View style={styles.lessonPreview}>
-            <LinearGradient
-              pointerEvents="none"
-              colors={['#FFFFFF', '#FBF8FF']}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={styles.fill}
-            />
-            <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
-            <View style={styles.lessonPreviewIcon}>
-              <AppIcon name="notebook" size={24} />
-            </View>
-            <Text style={styles.lessonTitle}>
-              {lessonTitle}
-            </Text>
+      <ScrollView
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        style={styles.sheetScroll}
+        contentContainerStyle={styles.sheetScrollContent}
+      >
+        <View style={styles.mascotStage}>
+          <View style={styles.mascotHalo} />
+          <Mascot pose="oops" size={92} active={visible} />
+          <View pointerEvents="none" style={styles.cornerBadge}>
+            <MiniGlyph name="wrong" size={13} color={colors.paper} />
           </View>
         </View>
-      ) : null}
 
-      <Text style={styles.description}>{description}</Text>
+        <Chip label="GESTIONEAZĂ CAIETUL" tone="roseSoft" tilt={-2} />
+        <Text style={styles.title}>Scoți problema din Caiet?</Text>
 
-      {error ? (
-        <View accessibilityRole="alert" style={styles.errorBox}>
-          <MiniGlyph name="wrong" size={14} color={colors.berryDeep} />
-          <Text style={styles.errorText}>
-            Nu am putut actualiza Caietul. Verifică internetul și încearcă din nou.
+        {lessonTitle ? (
+          <View style={styles.lessonPreviewWrap}>
+            <CachedOutsetShadow
+              borderRadius={20}
+              shadow={LIQUID_SHADOWS.cardOutsetSoft}
+              padTop={8}
+              padX={12}
+              padBottom={16}
+            />
+            <View style={styles.lessonPreview}>
+              <LinearGradient
+                pointerEvents="none"
+                colors={['#FFFFFF', '#FBF8FF']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.fill}
+              />
+              <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+              <View style={styles.lessonPreviewIcon}>
+                <AppIcon name="notebook" size={24} />
+              </View>
+              <Text style={styles.lessonTitle}>
+                {lessonTitle}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        <Text style={styles.description}>{description}</Text>
+
+        {error ? (
+          <View accessibilityRole="alert" style={styles.errorBox}>
+            <MiniGlyph name="wrong" size={14} color={colors.berryDeep} />
+            <Text style={styles.errorText}>
+              Nu am putut actualiza Caietul. Verifică internetul și încearcă din nou.
+            </Text>
+          </View>
+        ) : null}
+
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityState={{ disabled: removing, busy: removing }}
+          disabled={removing}
+          dimWhenDisabled={false}
+          pressedScale={0.97}
+          haptic="medium"
+          onPress={onConfirm}
+          style={styles.confirmWrap}
+          backdrop={
+            <CachedOutsetShadow
+              borderRadius={radii.pill}
+              shadow={LIQUID_SHADOWS.peachOutset}
+              padTop={10}
+              padX={16}
+              padBottom={20}
+            />
+          }
+          contentStyle={styles.confirmButton}
+        >
+          <LinearGradient
+            colors={['#FF7488', '#FF4D66', '#E02D48']}
+            start={{ x: 0.08, y: 0 }}
+            end={{ x: 0.92, y: 1 }}
+            style={styles.fill}
+          />
+          <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.peachInset} zIndex={1} />
+          <View style={styles.frontLayer}>
+            {removing ? <PlayfulLoader micro inverse /> : <MiniGlyph name="wrong" size={17} color={colors.paper} />}
+          </View>
+          <Text style={styles.confirmText}>
+            {removing ? 'Actualizez Caietul…' : 'Da, scoate problema'}
           </Text>
-        </View>
-      ) : null}
+        </PressableScale>
 
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityState={{ disabled: removing, busy: removing }}
-        disabled={removing}
-        dimWhenDisabled={false}
-        pressedScale={0.97}
-        haptic="medium"
-        onPress={onConfirm}
-        style={styles.confirmWrap}
-        backdrop={
-          <CachedOutsetShadow
-            borderRadius={radii.pill}
-            shadow={LIQUID_SHADOWS.peachOutset}
-            padTop={4}
-            padX={8}
-            padBottom={12}
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityState={{ disabled: removing }}
+          disabled={removing}
+          dimWhenDisabled={false}
+          pressedScale={0.97}
+          haptic="selection"
+          onPress={onCancel}
+          style={styles.keepWrap}
+          backdrop={
+            <CachedOutsetShadow
+              borderRadius={radii.pill}
+              shadow={LIQUID_SHADOWS.cardOutsetSoft}
+              padTop={8}
+              padX={12}
+              padBottom={16}
+            />
+          }
+          contentStyle={styles.keepButton}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['#FFFFFF', '#FBF8FF']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.fill}
           />
-        }
-        contentStyle={styles.confirmButton}
-      >
-        <LinearGradient
-          colors={['#FF7488', '#FF4D66', '#E02D48']}
-          start={{ x: 0.08, y: 0 }}
-          end={{ x: 0.92, y: 1 }}
-          style={styles.fill}
-        />
-        <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.peachInset} zIndex={1} />
-        <View style={styles.frontLayer}>
-          {removing ? <PlayfulLoader micro inverse /> : <MiniGlyph name="wrong" size={17} color={colors.paper} />}
-        </View>
-        <Text style={styles.confirmText}>
-          {removing ? 'Actualizez Caietul…' : 'Da, scoate problema'}
-        </Text>
-      </PressableScale>
-
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityState={{ disabled: removing }}
-        disabled={removing}
-        dimWhenDisabled={false}
-        pressedScale={0.97}
-        haptic="selection"
-        onPress={onCancel}
-        style={styles.keepWrap}
-        backdrop={
-          <CachedOutsetShadow
-            borderRadius={radii.pill}
-            shadow={LIQUID_SHADOWS.cardOutsetSoft}
-            padTop={3}
-            padX={6}
-            padBottom={10}
-          />
-        }
-        contentStyle={styles.keepButton}
-      >
-        <LinearGradient
-          pointerEvents="none"
-          colors={['#FFFFFF', '#FBF8FF']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={styles.fill}
-        />
-        <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
-        <Text style={styles.keepText}>Păstreaz-o în Caiet</Text>
-      </PressableScale>
+          <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+          <Text style={styles.keepText}>Păstreaz-o în Caiet</Text>
+        </PressableScale>
+      </ScrollView>
     </ComicBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
   sheet: {
+    paddingHorizontal: 0,
+  },
+  sheetScroll: {
+    width: '100%',
+  },
+  sheetScrollContent: {
     paddingHorizontal: 22,
+    paddingTop: 6,
+    paddingBottom: 18,
     alignItems: 'center',
   },
   frontLayer: {

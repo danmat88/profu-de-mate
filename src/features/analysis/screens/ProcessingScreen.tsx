@@ -667,7 +667,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas, overflow: 'hidden' },
   sceneContent: { flex: 1 },
-  frontLayer: { zIndex: 2 },
+  frontLayer: { zIndex: 2, alignItems: 'flex-start' },
   canopyOuter: { position: 'relative', zIndex: 1 },
   compactCanopy: {
     borderBottomLeftRadius: 28,

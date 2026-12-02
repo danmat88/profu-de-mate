@@ -12,7 +12,7 @@ type Props = {
 const TRACK_WIDTH = 52;
 const TRACK_HEIGHT = 30;
 const KNOB_SIZE = 24;
-const TRAVEL = TRACK_WIDTH - 6 - KNOB_SIZE;
+const TRAVEL = TRACK_WIDTH - 2 - 6 - KNOB_SIZE;
 
 const TRACK_RECESS_OFF = 'inset 0 2px 5px rgba(66, 22, 178, 0.18), inset 0 -1.5px 3px rgba(255, 255, 255, 0.9)';
 const TRACK_RECESS_ON = 'inset 0 2px 5px rgba(22, 4, 72, 0.34), inset 0 -1.5px 3px rgba(255, 255, 255, 0.28)';
@@ -65,28 +65,30 @@ export function ComicSwitch({ value }: Props) {
 
   return (
     <View style={[styles.track, value && styles.trackActive]}>
-      {value ? (
-        <LinearGradient
-          pointerEvents="none"
-          colors={['#8F50FF', '#6722EE', '#4B12BF']}
-          start={{ x: 0.1, y: 0 }}
-          end={{ x: 0.9, y: 1 }}
-          style={StyleSheet.absoluteFill}
+      <View pointerEvents="none" style={styles.trackClip}>
+        {value ? (
+          <LinearGradient
+            pointerEvents="none"
+            colors={['#8F50FF', '#6722EE', '#4B12BF']}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+        <CachedInsetRelief
+          borderRadius={TRACK_HEIGHT / 2}
+          shadow={value ? TRACK_RECESS_ON : TRACK_RECESS_OFF}
+          zIndex={0}
         />
-      ) : null}
-      <CachedInsetRelief
-        borderRadius={TRACK_HEIGHT / 2}
-        shadow={value ? TRACK_RECESS_ON : TRACK_RECESS_OFF}
-        zIndex={0}
-      />
+      </View>
       <Animated.View style={[styles.knob, knobAnimatedStyle]}>
         <CachedSurface
           borderRadius={KNOB_SIZE / 2}
           backgroundColor={colors.paper}
           shadow={KNOB_SURFACE}
-          padTop={4}
-          padX={6}
-          padBottom={8}
+          padTop={6}
+          padX={8}
+          padBottom={10}
         />
         <View style={[styles.knobDot, value && styles.knobDotActive]} />
       </Animated.View>
@@ -104,8 +106,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#EAE3F8',
     paddingHorizontal: 3,
     justifyContent: 'center',
-    overflow: 'hidden',
     position: 'relative',
+  },
+  trackClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: TRACK_HEIGHT / 2,
+    overflow: 'hidden',
   },
   trackActive: {
     borderColor: 'rgba(255, 255, 255, 0.34)',

@@ -111,12 +111,11 @@ function SettingsCanopyHeader({
               <CachedOutsetShadow
                 borderRadius={21}
                 shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                padTop={4}
-                padX={6}
-                padBottom={10}
+                padTop={10}
+                padX={14}
+                padBottom={18}
               />
             }
-            style={styles.canopyActionBtn}
           >
             <MiniGlyph name="back" size={18} color={colors.violetDeep} />
           </IconButton>
@@ -206,6 +205,7 @@ export function SettingsScreen({ navigation }: Props) {
     if (!crashlyticsRef.current) crashlyticsRef.current = getCrashlytics(getApp());
     return crashlyticsRef.current;
   };
+  const diagnosticsLocked = useRef(false);
   const [diagnostics, setDiagnostics] = useState(() => {
     try {
       return getCrashlyticsInstance().isCrashlyticsCollectionEnabled;
@@ -215,8 +215,12 @@ export function SettingsScreen({ navigation }: Props) {
   });
 
   useEffect(() => {
-    if (!transitionSettled) return;
-    setDiagnostics(getCrashlyticsInstance().isCrashlyticsCollectionEnabled);
+    if (!transitionSettled || diagnosticsLocked.current) return;
+    try {
+      setDiagnostics(getCrashlyticsInstance().isCrashlyticsCollectionEnabled);
+    } catch {
+      // Ignore transient native Crashlytics read failure.
+    }
   }, [transitionSettled]);
   const studyProfile = useStudyProfile();
   const trackMeta = getStudyTrackMeta(studyProfile.track);
@@ -313,7 +317,6 @@ export function SettingsScreen({ navigation }: Props) {
   const deletionConfirmText = deleteModalHadGoogle
     ? 'Contul Profu’ de mate, Caietul, lecțiile, progresul de studiu, istoricul simulărilor și raportările vor fi șterse definitiv. Aplicația va crea apoi un spațiu temporar nou, ca să poți continua fără conectare. Ștergerea nu reînnoiește acțiunile AI disponibile. Păstrăm doar contoarele tehnice minime necesare prevenirii abuzului, conform Politicii de confidențialitate. Abonamentul se oprește separat în Google Play.'
     : 'Profilul temporar, Caietul, lecțiile, progresul de studiu, istoricul simulărilor și raportările vor fi șterse definitiv. Aplicația va crea apoi un spațiu temporar nou. Ștergerea nu reînnoiește acțiunile AI disponibile; păstrăm doar contoarele tehnice minime necesare prevenirii abuzului, conform Politicii de confidențialitate.';
-  const diagnosticsLocked = useRef(false);
   const connectLocked = useRef(false);
   const deletionLocked = useRef(false);
   const logoutLocked = useRef(false);
@@ -448,7 +451,11 @@ export function SettingsScreen({ navigation }: Props) {
         canopyTopStyle={{ paddingTop: insets.top ?? 0 }}
         contentWidth={contentWidth}
         backDisabled={accountBusy}
-        onBack={() => { if (!isInteractionLocked()) navigation.goBack(); }}
+        onBack={() => {
+          if (isInteractionLocked()) return;
+          beginAppTransition();
+          navigation.goBack();
+        }}
       />
       <ScrollView
         scrollEnabled={!accountBusy}
@@ -1054,6 +1061,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    maxWidth: '100%',
     minHeight: 46,
     paddingHorizontal: 18,
     paddingVertical: 10,
@@ -1062,11 +1070,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(216, 255, 62, 0.35)',
     backgroundColor: colors.ink,
   },
-  busyPillText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 13.5, lineHeight: 18 },
+  busyPillText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 13.5, lineHeight: 18 },
   noticePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
+    maxWidth: '100%',
     minHeight: 44,
     paddingHorizontal: 16,
     paddingVertical: 9,
@@ -1084,7 +1093,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  noticePillText: { fontFamily: fonts.bodyBold, color: colors.ink, fontSize: 13, lineHeight: 17 },
+  noticePillText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.ink, fontSize: 13, lineHeight: 17 },
   identityCard: {
     minHeight: 152,
     borderRadius: 28,
@@ -1114,7 +1123,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
-  identityCopy: { flex: 1, minWidth: 0 },
+  identityCopy: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   identityTitle: { fontFamily: fonts.displaySemi, color: colors.ink, fontSize: 18, lineHeight: 22, marginTop: 6 },
   identityText: { fontFamily: fonts.body, color: colors.inkSoft, fontSize: 13, lineHeight: 18.5, marginTop: 3 },
   accountError: {
@@ -1193,9 +1202,9 @@ const styles = StyleSheet.create({
   versionRow: { alignItems: 'center', paddingVertical: 12 },
   version: { fontFamily: fonts.bodyBold, color: colors.inkMuted, fontSize: 12.5 },
 
-  confirmSheet: { paddingHorizontal: 22 },
+  confirmSheet: { paddingHorizontal: 0 },
   confirmScroll: { width: '100%' },
-  confirmSheetContent: { alignItems: 'center', paddingTop: 4 },
+  confirmSheetContent: { alignItems: 'center', paddingHorizontal: 22, paddingTop: 14, paddingBottom: 22 },
   sheetMascotStage: { width: 106, height: 100, alignItems: 'center', justifyContent: 'center', marginBottom: 6, position: 'relative' },
   confirmTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 25, lineHeight: 29, textAlign: 'center', marginTop: 10 },
   confirmText: { maxWidth: 340, fontFamily: fonts.body, color: colors.inkSoft, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6 },

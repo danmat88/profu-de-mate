@@ -491,7 +491,7 @@ button,a{display:none}
 .takeaway .math-inline{background:rgba(255,255,255,.88)}
 .takeaway .derivation{margin:6px 0 0;padding:7px 9px;border-radius:12px;background:rgba(255,255,255,.84);box-shadow:none}
 .takeaway .derivation:after{display:none}
-.structured-visual{width:100%;min-width:0;max-width:100%;margin:11px 0;padding:0;overflow:hidden}
+.structured-visual{width:100%;min-width:0;max-width:100%;margin:11px 0;padding:0}
 .structured-visual figcaption{display:flex;align-items:center;gap:7px;margin-bottom:6px}
 .structured-visual figcaption span{padding:2.5px 8px;border-radius:999px;border:1px solid rgba(124,60,255,.14);background:var(--violet-soft);color:var(--violet-deep);font-size:.61rem;font-weight:600;letter-spacing:.075em}
 .structured-visual figcaption strong{font-family:var(--display);font-size:.86rem;color:var(--ink)}

@@ -119,7 +119,7 @@ export function Enter({
   return (
     <Animated.View
       renderToHardwareTextureAndroid={hardwareLayer}
-      style={[animatedStyle, style]}
+      style={[style, animatedStyle]}
     >
       {children}
     </Animated.View>

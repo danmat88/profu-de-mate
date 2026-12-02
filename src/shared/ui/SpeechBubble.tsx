@@ -1,10 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { SILKY_EASE_OUT } from '../motion/nativeMotion';
 import { colors, fonts, radii } from '../theme';
 import { CachedInsetRelief, CachedOutsetShadow, LIQUID_SHADOWS } from './CachedRelief';
+import { PressableScale } from './PressableScale';
 import { Text } from './Typography';
 
 export type SpeechBubbleTone = 'paper' | 'limeSoft' | 'peachSoft' | 'roseSoft' | 'violetSoft';
@@ -179,33 +180,38 @@ export function SpeechBubble({
     </>
   );
 
+  const shadowBackdrop = (
+    <CachedOutsetShadow
+      borderRadius={cardMode ? cardRadius : skyGlassRadius}
+      shadow={cardMode ? outset : LIQUID_SHADOWS.canopyGlassOutset}
+      padTop={8}
+      padX={14}
+      padBottom={18}
+    />
+  );
+
   return (
-    <Animated.View style={[styles.outer, animatedStyle, style]}>
-      <CachedOutsetShadow
-        borderRadius={cardMode ? cardRadius : skyGlassRadius}
-        shadow={cardMode ? outset : LIQUID_SHADOWS.canopyGlassOutset}
-        padTop={8}
-        padX={12}
-        padBottom={16}
-      />
+    <Animated.View style={[styles.outer, style, animatedStyle]}>
       {onPress ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel ?? (body ? `${title}. ${body}` : title)}
+          pressedScale={0.982}
           onPress={onPress}
-          style={({ pressed }) => [
-            ...shellStyle,
-            pressed && styles.cardPressed,
-          ]}
+          backdrop={shadowBackdrop}
+          contentStyle={shellStyle}
         >
           {cardSurface}
           {cardInner}
-        </Pressable>
+        </PressableScale>
       ) : (
-        <View style={shellStyle}>
-          {cardSurface}
-          {cardInner}
-        </View>
+        <>
+          {shadowBackdrop}
+          <View style={shellStyle}>
+            {cardSurface}
+            {cardInner}
+          </View>
+        </>
       )}
     </Animated.View>
   );

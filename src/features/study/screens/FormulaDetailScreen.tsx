@@ -822,8 +822,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   scrollContent: {
-    paddingTop: 2,
-    paddingBottom: 20,
+    paddingTop: 10,
+    paddingBottom: 26,
     alignItems: 'center',
   },
   sheetCardWrap: {

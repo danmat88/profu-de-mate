@@ -59,7 +59,11 @@ export function createStartupLoader(dependencies: Dependencies, timeoutMs = 15_0
       if (dependencies.currentSession()?.key !== owner.key) throw Error('Identity changed during access verification.');
       return { access, owner, verifiedAt: now() };
     }));
-    const analysis = session.then(dependencies.loadPendingAnalysis);
+    const analysis = session.then(() =>
+      Promise.resolve()
+        .then(dependencies.loadPendingAnalysis)
+        .catch(() => null),
+    );
     const work = Promise.all([visuals, account, analysis]).then(([, verified, pendingAnalysis]) => {
       const current = dependencies.currentSession();
       if (current?.key !== verified.owner.key) throw new StartupError('session', Error('Identity changed during launch.'));

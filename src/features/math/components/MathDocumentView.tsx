@@ -229,11 +229,16 @@ export function MathDocumentView({
     [fontsReady],
   );
 
+  const latestReadingScale = useRef(readingScale);
+  latestReadingScale.current = readingScale;
+  const initialReadingScale = useRef(readingScale);
+
   const source = useMemo(() => {
     if (!fontsReady) return undefined;
     if (initialMarkup.current === undefined) initialMarkup.current = markup;
+    initialReadingScale.current = latestReadingScale.current;
     return {
-      html: buildMathDocumentHtml(definition, fontsReady, initialMarkup.current, readingScale),
+      html: buildMathDocumentHtml(definition, fontsReady, initialMarkup.current, latestReadingScale.current),
       baseUrl: documentBaseUrl,
     };
   // The first document becomes the immutable WebView shell. Later definitions
@@ -360,6 +365,12 @@ export function MathDocumentView({
             loaded.current = true;
             if (lastInjectedMarkup.current === undefined) {
               lastInjectedMarkup.current = initialMarkup.current;
+            }
+            if (latestReadingScale.current !== initialReadingScale.current) {
+              initialReadingScale.current = latestReadingScale.current;
+              webViewRef.current?.injectJavaScript(
+                buildMathDocumentScaleScript(latestReadingScale.current),
+              );
             }
             const currentMarkup = buildMathDocumentMarkup(latestDefinition.current);
             if (lastInjectedMarkup.current !== currentMarkup) {

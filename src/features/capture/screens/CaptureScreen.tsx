@@ -168,6 +168,15 @@ export function CaptureScreen({ navigation, route }: Props) {
     permission?.granted && (isFocused || cameraTeardownHeld) && transitionSettled && appActive && !galleryPickerOpen,
   );
 
+  // Reset cameraReady whenever CameraView unmounts (including gallery picker or
+  // app backgrounding) so returning remounts cleanly with the startup watchdog armed.
+  useEffect(() => {
+    if (cameraMounted) return;
+    setCameraReady(false);
+    cameraPreviewEntrance.stopAnimation();
+    cameraPreviewEntrance.setValue(0);
+  }, [cameraMounted, cameraPreviewEntrance]);
+
   // Watchdog: if Android CameraX silently fails to emit onCameraReady within
   // 5 seconds, surface the retry button instead of leaving the shutter stuck.
   useEffect(() => {
@@ -568,7 +577,7 @@ export function CaptureScreen({ navigation, route }: Props) {
         style={StyleSheet.absoluteFill}
       />
 
-      {permission?.granted && (isFocused || cameraTeardownHeld) && transitionSettled && appActive && !galleryPickerOpen ? (
+      {cameraMounted ? (
         <Animated.View style={[styles.cameraLayer, { opacity: cameraPreviewEntrance }]}>
           <CameraView
             key={cameraSessionKey}

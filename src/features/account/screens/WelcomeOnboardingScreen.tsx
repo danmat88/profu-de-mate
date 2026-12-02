@@ -473,6 +473,21 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     }
 
     if (entrancePlayed.current) {
+      for (const val of [
+        canopyEnter,
+        brandMarkEnter,
+        mascotEnter,
+        heroCopyEnter,
+        sectionOneTitleEnter,
+        cardEnter0,
+        cardEnter1,
+        cardEnter2,
+        tracksEnter,
+        footerEnter,
+      ]) {
+        val.stopAnimation();
+        val.setValue(1);
+      }
       setEntranceSettled(true);
       setStatusBarReady(true);
       return undefined;
@@ -1881,11 +1896,11 @@ const styles = StyleSheet.create({
 
   scrollContent: {
     paddingTop: 18,
-    paddingBottom: 14,
+    paddingBottom: 20,
   },
   scrollContentCompact: {
     paddingTop: 13,
-    paddingBottom: 10,
+    paddingBottom: 18,
   },
   page: {
     width: '100%',

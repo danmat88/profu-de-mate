@@ -11,7 +11,13 @@ import { Text } from './Typography';
  */
 export const ComicBackdrop = memo(function ComicBackdrop({ dark = false }: { dark?: boolean }) {
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+    >
       {dark ? (
         <>
           <LinearGradient
@@ -50,9 +56,9 @@ export const ComicBackdrop = memo(function ComicBackdrop({ dark = false }: { dar
         </>
       )}
 
-      <Text style={[styles.symbol, styles.symbolTopLeft, dark && styles.symbolDark]}>+</Text>
-      <Text style={[styles.symbol, styles.symbolMidRight, dark && styles.symbolDark]}>×</Text>
-      <Text style={[styles.symbol, styles.symbolBottomRight, dark && styles.symbolDark]}>√</Text>
+      <Text maxFontSizeMultiplier={1} style={[styles.symbol, styles.symbolTopLeft, dark && styles.symbolDark]}>+</Text>
+      <Text maxFontSizeMultiplier={1} style={[styles.symbol, styles.symbolMidRight, dark && styles.symbolDark]}>×</Text>
+      <Text maxFontSizeMultiplier={1} style={[styles.symbol, styles.symbolBottomRight, dark && styles.symbolDark]}>√</Text>
     </View>
   );
 });

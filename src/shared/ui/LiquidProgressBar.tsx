@@ -125,19 +125,20 @@ export const LiquidProgressBar = memo(function LiquidProgressBar({
         style,
       ]}
     >
-      <Animated.View style={[styles.fillWrap, fillStyle]}>
-        <LinearGradient
-          colors={GRADIENT_STOPS[tone]}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.fillGradient}
-        />
-        <View style={styles.topGloss} />
-        {clamped > 0.04 ? <View style={styles.tipGlint} /> : null}
-      </Animated.View>
-
-      {shimmer && clamped > 0.04 ? (
-        <Animated.View pointerEvents="none" style={[styles.sheen, sheenStyle]} />
+      {trackWidth > 0 ? (
+        <Animated.View style={[styles.fillWrap, fillStyle]}>
+          <LinearGradient
+            colors={GRADIENT_STOPS[tone]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.fillGradient}
+          />
+          <View style={styles.topGloss} />
+          {clamped > 0.04 ? <View style={styles.tipGlint} /> : null}
+          {shimmer && clamped > 0.04 ? (
+            <Animated.View pointerEvents="none" style={[styles.sheen, sheenStyle]} />
+          ) : null}
+        </Animated.View>
       ) : null}
     </View>
   );

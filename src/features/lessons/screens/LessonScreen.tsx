@@ -532,7 +532,7 @@ function LessonProblemModal({
               <View style={styles.sheetCopy}>
                 <View style={styles.sheetTagRow}>
                   <View collapsable={false} style={[styles.sheetModePill, isCheck && styles.sheetModePillCheck]}>
-                    <Text style={styles.sheetModePillText}>{isCheck ? 'VERIFICARE' : 'ENUNȚ COMPLET'}</Text>
+                    <Text style={[styles.sheetModePillText, isCheck && styles.sheetModePillTextCheck]}>{isCheck ? 'VERIFICARE' : 'ENUNȚ COMPLET'}</Text>
                   </View>
                   <View collapsable={false} style={styles.sheetTopicPill}>
                     <Text style={styles.sheetTopicPillText}>{topic} · {stepCount} {stepCount === 1 ? 'pas' : 'pași'}</Text>
@@ -1032,19 +1032,21 @@ export function LessonScreen({ navigation, route }: Props) {
           padBottom={32}
         />
         <View style={[styles.canopy, { paddingTop: insets.top ?? 0 }]}>
-          <LinearGradient
-            colors={isCheck
-              ? ['#C83B67', '#7F23A8', '#44138F']
-              : ['#7A38FF', '#581EE0', '#380E9F']}
-            start={{ x: 0.06, y: 0 }}
-            end={{ x: 0.94, y: 1 }}
-            style={styles.fill}
-          />
-          <RoyalHeroCanopyBackdrop
-            rimRadius={24}
-            showGradient={false}
-            bottomRightAccent={isCheck ? '#FFD447' : '#D8FF3E'}
-          />
+          <View pointerEvents="none" style={styles.canopyClip}>
+            <LinearGradient
+              colors={isCheck
+                ? ['#C83B67', '#7F23A8', '#44138F']
+                : ['#7A38FF', '#581EE0', '#380E9F']}
+              start={{ x: 0.06, y: 0 }}
+              end={{ x: 0.94, y: 1 }}
+              style={styles.fill}
+            />
+            <RoyalHeroCanopyBackdrop
+              rimRadius={24}
+              showGradient={false}
+              bottomRightAccent={isCheck ? '#FFD447' : '#D8FF3E'}
+            />
+          </View>
 
           <View style={[styles.canopyInner, { paddingHorizontal: gutter }]}>
             <View style={styles.canopyRow}>
@@ -1056,12 +1058,11 @@ export function LessonScreen({ navigation, route }: Props) {
                   <CachedOutsetShadow
                     borderRadius={20}
                     shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                    padTop={4}
-                    padX={8}
-                    padBottom={12}
+                    padTop={10}
+                    padX={14}
+                    padBottom={18}
                   />
                 }
-                style={styles.canopyActionBtn}
               >
                 <MiniGlyph name="back" size={18} color={colors.violetDeep} />
               </IconButton>
@@ -1165,8 +1166,8 @@ export function LessonScreen({ navigation, route }: Props) {
                       style={styles.fill}
                     />
                     <CachedInsetRelief borderRadius={999} shadow={LIQUID_SHADOWS.violetInset} zIndex={1} />
-                    <Text style={styles.problemActionGlyph}>{isCheck ? '✓' : 'ƒ'}</Text>
-                    <Text style={styles.problemAction}>Enunț</Text>
+                    <Text maxFontSizeMultiplier={1.15} style={styles.problemActionGlyph}>{isCheck ? '✓' : 'ƒ'}</Text>
+                    <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.problemAction}>Enunț</Text>
                   </PressableScale>
 
                   <PressableScale
@@ -1191,8 +1192,8 @@ export function LessonScreen({ navigation, route }: Props) {
                     />
                     <View collapsable={false} style={styles.stepStampInner}>
                       <View style={[styles.stepStampDot, { backgroundColor: ribbonColors[tone] }]} />
-                      <Text style={styles.stepStampText}>{stepStamp}</Text>
-                      <Text style={styles.stepStampCaret}>▾</Text>
+                      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={styles.stepStampText}>{stepStamp}</Text>
+                      <Text maxFontSizeMultiplier={1.15} style={styles.stepStampCaret}>▾</Text>
                     </View>
                   </PressableScale>
                 </View>
@@ -1218,7 +1219,7 @@ export function LessonScreen({ navigation, route }: Props) {
                       padBottom={9}
                     />
                     <View collapsable={false} style={styles.pillInner}>
-                      <Text style={[styles.scalePillText, readingScale > 1 && styles.scalePillTextActive]}>
+                      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.scalePillText, readingScale > 1 && styles.scalePillTextActive]}>
                         {mathReadingScaleBadge(readingScale)}
                       </Text>
                     </View>
@@ -1245,8 +1246,8 @@ export function LessonScreen({ navigation, route }: Props) {
                         padBottom={10}
                       />
                       <View collapsable={false} style={styles.pillRow}>
-                        <Text style={styles.quickResultStar}>★</Text>
-                        <Text style={styles.quickResultText}>Rezultat</Text>
+                        <Text maxFontSizeMultiplier={1.15} style={styles.quickResultStar}>★</Text>
+                        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.quickResultText}>Rezultat</Text>
                       </View>
                     </PressableScale>
                   ) : (
@@ -1262,8 +1263,8 @@ export function LessonScreen({ navigation, route }: Props) {
                         padBottom={10}
                       />
                       <View collapsable={false} style={styles.pillRowCompact}>
-                        <Text style={styles.quickResultStar}>★</Text>
-                        <Text style={[styles.cardCueText, styles.cardCueTextFinal]}>Final</Text>
+                        <Text maxFontSizeMultiplier={1.15} style={styles.quickResultStar}>★</Text>
+                        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.cardCueText, styles.cardCueTextFinal]}>Final</Text>
                       </View>
                     </View>
                   )}
@@ -1470,16 +1471,25 @@ const styles = StyleSheet.create({
   canopyWrap: {
     width: '100%',
     position: 'relative',
-    zIndex: 1,
+    zIndex: 5,
   },
   canopy: {
     width: '100%',
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
-    overflow: 'hidden',
     paddingBottom: 10,
     position: 'relative',
     zIndex: 1,
+  },
+  canopyClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    overflow: 'hidden',
   },
   canopyInner: {
     width: '100%',
@@ -1957,6 +1967,9 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     color: colors.cyanDeep,
     includeFontPadding: false,
+  },
+  sheetModePillTextCheck: {
+    color: colors.peachDeep,
   },
   sheetTopicPill: {
     flexShrink: 1,

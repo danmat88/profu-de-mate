@@ -32,7 +32,13 @@ const ANALYSIS_CLIENT_TIMEOUT_MS = 135_000;
 const ANALYSIS_POLL_DELAYS_MS = [1_500, 2_200, 3_200, 4_500, 5_000] as const;
 const MAX_TRANSIENT_POLL_ERRORS = 3;
 
-const inFlightAnalyses = new Map<string, { sessionKey: string; promise: Promise<AnalyzeMathResponse> }>();
+type InFlightAnalysisEntry = {
+  sessionKey: string;
+  promise: Promise<AnalyzeMathResponse>;
+  watchers: Set<() => boolean>;
+};
+
+const inFlightAnalyses = new Map<string, InFlightAnalysisEntry>();
 
 function validAnalyzeMathResponse(value: unknown, mode: FlowMode): value is AnalyzeMathResponse {
   if (!value || typeof value !== 'object') return false;
@@ -197,33 +203,40 @@ async function analyzeOrResume(
   const key = `${userId}:${requestId}`;
   const activeInFlight = inFlightAnalyses.get(key);
   if (activeInFlight && activeInFlight.sessionKey === session.sessionKey) {
-    return activeInFlight.promise;
+    activeInFlight.watchers.add(shouldStop);
+    return activeInFlight.promise.finally(() => {
+      activeInFlight.watchers.delete(shouldStop);
+    });
   }
+
+  const watchers = new Set<() => boolean>([shouldStop]);
+  const allStopped = () => watchers.size > 0 && Array.from(watchers).every((fn) => fn());
 
   const execute = (async () => {
     if (resumeExisting) {
-      const existing = await waitForExistingAnalysis(requestId, mode, shouldStop, session);
+      const existing = await waitForExistingAnalysis(requestId, mode, allStopped, session);
       if (existing) return existing;
     }
 
-    if (shouldStop()) throw new Error('Analiza a fost lăsată să continue în fundal.');
+    if (allStopped()) throw new Error('Analiza a fost lăsată să continue în fundal.');
     try {
       return await send(session);
     } catch (error) {
       assertSessionActive(session);
       if (!isRecoverableAnalysisTransportError(error)) throw error;
       const isAborted = callableCode(error).endsWith('/aborted');
-      const existing = await waitForExistingAnalysis(requestId, mode, shouldStop, session).catch(() => null);
+      const existing = await waitForExistingAnalysis(requestId, mode, allStopped, session).catch(() => null);
       if (existing) return existing;
-      if (!isAborted || shouldStop()) throw error;
+      if (!isAborted || allStopped()) throw error;
       // An expired server lease is retryable with the same idempotency key.
       return send(session);
     }
   })().finally(() => {
+    watchers.delete(shouldStop);
     if (inFlightAnalyses.get(key)?.promise === execute) {
       inFlightAnalyses.delete(key);
     }
   });
-  inFlightAnalyses.set(key, { sessionKey: session.sessionKey, promise: execute });
+  inFlightAnalyses.set(key, { sessionKey: session.sessionKey, promise: execute, watchers });
   return execute;
 }

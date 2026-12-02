@@ -291,6 +291,8 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
                           return;
                         }
                         if (item.formulaId) {
+                          if (navLockRef.current) return;
+                          navLockRef.current = true;
                           Haptics.selection();
                           beginAppTransition();
                           navigation.navigate('FormulaDetail', { formulaId: item.formulaId });
@@ -491,7 +493,7 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
                   end={{ x: 0.92, y: 1 }}
                   style={styles.fill}
                 />
-                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
+                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={0} />
                 <AppIcon name="retake" size={20} />
                 <Text style={styles.sheetRetryText}>Reia acest exercițiu acum</Text>
               </PressableScale>
@@ -878,7 +880,7 @@ const styles = StyleSheet.create({
 
   sheetContainer: {
     height: '82%',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
   },
   sheetHeader: {
     flexDirection: 'row',

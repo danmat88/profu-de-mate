@@ -552,6 +552,7 @@ const styles = StyleSheet.create({
   },
   heroHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -823,6 +824,7 @@ const styles = StyleSheet.create({
   },
   compactKicker: {
     ...typography.kicker,
+    flexShrink: 1,
     fontSize: 9.5,
     lineHeight: 12,
     color: colors.violetDeep,
@@ -918,6 +920,7 @@ const styles = StyleSheet.create({
   },
   canopyStripKicker: {
     ...typography.kicker,
+    flexShrink: 1,
     fontSize: 9,
     lineHeight: 11.5,
     color: 'rgba(236, 228, 255, 0.86)',

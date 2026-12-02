@@ -66,7 +66,11 @@ export const FavoriteStarButton = memo(function FavoriteStarButton({
   useEffect(() => {
     const wasActive = prevActiveRef.current;
     prevActiveRef.current = active;
-    if (wasActive === active || reducedMotion) return undefined;
+    if (reducedMotion) {
+      setBursting(false);
+      return undefined;
+    }
+    if (wasActive === active) return undefined;
 
     scaleAnim.stopAnimation();
     tiltAnim.stopAnimation();
@@ -177,6 +181,45 @@ export const FavoriteStarButton = memo(function FavoriteStarButton({
   const isCanopy = variant === 'canopy';
   const boxSize = isCanopy ? 42 : 34;
 
+  const sparkleStyles = useMemo(
+    () => SPARKLE_SPECS.map((spark) => {
+      const rad = (spark.angle * Math.PI) / 180;
+      const dx = Math.cos(rad) * (isCanopy ? spark.dist + 5 : spark.dist);
+      const dy = Math.sin(rad) * (isCanopy ? spark.dist + 5 : spark.dist);
+      return {
+        width: spark.size,
+        height: spark.size,
+        borderRadius: spark.size / 2,
+        backgroundColor: spark.color,
+        opacity: burstAnim.interpolate({
+          inputRange: [0, 0.18, 0.72, 1],
+          outputRange: [0, 1, 0.85, 0],
+        }),
+        transform: [
+          {
+            translateX: burstAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, dx],
+            }),
+          },
+          {
+            translateY: burstAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, dy],
+            }),
+          },
+          {
+            scale: burstAnim.interpolate({
+              inputRange: [0, 0.35, 1],
+              outputRange: [0.3, 1.15, 0.2],
+            }),
+          },
+        ],
+      };
+    }),
+    [burstAnim, isCanopy],
+  );
+
   return (
     <View style={[styles.anchor, { width: boxSize, height: boxSize }, style]}>
       {bursting ? (
@@ -188,49 +231,12 @@ export const FavoriteStarButton = memo(function FavoriteStarButton({
               ringStyle,
             ]}
           />
-          {SPARKLE_SPECS.map((spark, index) => {
-            const rad = (spark.angle * Math.PI) / 180;
-            const dx = Math.cos(rad) * (isCanopy ? spark.dist + 5 : spark.dist);
-            const dy = Math.sin(rad) * (isCanopy ? spark.dist + 5 : spark.dist);
-            return (
-              <Animated.View
-                key={index}
-                style={[
-                  styles.sparkleDot,
-                  {
-                    width: spark.size,
-                    height: spark.size,
-                    borderRadius: spark.size / 2,
-                    backgroundColor: spark.color,
-                    opacity: burstAnim.interpolate({
-                      inputRange: [0, 0.18, 0.72, 1],
-                      outputRange: [0, 1, 0.85, 0],
-                    }),
-                    transform: [
-                      {
-                        translateX: burstAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0, dx],
-                        }),
-                      },
-                      {
-                        translateY: burstAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0, dy],
-                        }),
-                      },
-                      {
-                        scale: burstAnim.interpolate({
-                          inputRange: [0, 0.35, 1],
-                          outputRange: [0.3, 1.15, 0.2],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
-              />
-            );
-          })}
+          {SPARKLE_SPECS.map((_, index) => (
+            <Animated.View
+              key={index}
+              style={[styles.sparkleDot, sparkleStyles[index]]}
+            />
+          ))}
         </View>
       ) : null}
 

@@ -137,16 +137,18 @@ export function PaywallScreen({ navigation, route }: Props) {
     'Google Play nu este disponibil momentan. Verifică internetul și încearcă din nou.',
   ), [googleLinked, purchaseUserId]);
 
+  const isBusy = activeBusy !== null;
+
   useEffect(() => {
+    if (isBusy) return undefined;
     const cached = getCachedPremiumOffer();
     setOfferState(cached ? { status: 'ready', value: cached } : null);
     if (!ambientActive) return undefined;
-    if (busyRef.current !== null) return undefined;
     if (!maxActive && isPurchasesConfigured() && (!googleLinked || Boolean(access?.purchaseUserId))) {
       void offerTask.run();
     }
     return () => offerTask.cancel();
-  }, [ambientActive, googleLinked, maxActive, access?.purchaseUserId, offerTask]);
+  }, [ambientActive, googleLinked, isBusy, maxActive, access?.purchaseUserId, offerTask]);
 
   // Seamless 1-tap purchase: if user is anonymous, connect Google first, then immediately launch Play billing.
   const buy = async () => {
@@ -291,11 +293,12 @@ export function PaywallScreen({ navigation, route }: Props) {
       const url = isPurchasesConfigured()
         ? (await getSubscriptionManagementUrl({ purchaseUserId }).catch(() => null)) || playSubscriptionsUrl
         : playSubscriptionsUrl;
+      if (!mountedRef.current) return;
       await Linking.openURL(url);
     } catch (manageError) {
-      setError(friendlyPurchaseError(manageError));
+      if (mountedRef.current) setError(friendlyPurchaseError(manageError));
     } finally {
-      setBusy(null);
+      if (mountedRef.current) setBusy(null);
     }
   };
 

@@ -870,6 +870,7 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
     backgroundColor: '#FFFFFF',
     padding: 16,
+    paddingBottom: 20,
     gap: 10,
     overflow: 'hidden',
     position: 'relative',

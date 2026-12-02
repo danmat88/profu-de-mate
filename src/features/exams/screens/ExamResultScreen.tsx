@@ -253,7 +253,7 @@ export function ExamResultScreen({ navigation, route }: Props) {
                   end={{ x: 0.5, y: 1 }}
                   style={styles.fill}
                 />
-                <CachedInsetRelief borderRadius={25} shadow={LIQUID_SHADOWS.cardInset} zIndex={1} />
+                <CachedInsetRelief borderRadius={25} shadow={LIQUID_SHADOWS.cardInset} zIndex={0} />
                 <Text style={styles.sectionKicker}>DISTRIBUȚIA PUNCTAJULUI</Text>
 
                 <View style={styles.breakdownBox}>
@@ -394,6 +394,10 @@ export function ExamResultScreen({ navigation, route }: Props) {
         <ComicBottomSheet
           visible={sheetOpen}
           onClose={() => setSheetOpen(false)}
+          onAfterClose={() => {
+            setInspectItem(null);
+            setInspectEntry(null);
+          }}
           maxHeight="88%"
           sheetStyle={styles.sheetContainer}
         >

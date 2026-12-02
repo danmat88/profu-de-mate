@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
@@ -365,4 +366,38 @@ test('document font preload self-heals from a single transient cache miss', asyn
   const resolved = await fonts.preloadDocumentFonts();
   assert.equal(attempts.get(2), 2);
   assert.equal(resolved.bodyRegular, 'file:///font-2.ttf');
+});
+
+test('CachedRelief auto-computes full Gaussian shadow bleed and core sheets/services keep shadow and lifecycle invariants', async () => {
+  const load = serviceLoader({
+    react: { memo: (fn: unknown) => fn, useMemo: (fn: () => unknown) => fn() },
+    'react/jsx-runtime': { jsx: () => null, jsxs: () => null, Fragment: 'Fragment' },
+    'react-native': { StyleSheet: { absoluteFill: {}, create: (s: unknown) => s }, View: 'View' },
+  });
+  const { computeShadowBleed, LIQUID_SHADOWS } = load('src/shared/ui/CachedRelief.tsx');
+
+  const limeBleed = computeShadowBleed(LIQUID_SHADOWS.limeOutset);
+  assert.ok(limeBleed.bottom >= 22, `limeOutset bottom bleed must cover blur+offset, got ${limeBleed.bottom}`);
+  assert.ok(limeBleed.x >= 18, `limeOutset horizontal bleed must cover blur, got ${limeBleed.x}`);
+
+  const cardBleed = computeShadowBleed(LIQUID_SHADOWS.cardOutset);
+  assert.ok(cardBleed.bottom >= 26 && cardBleed.x >= 20);
+
+  const orbBleed = computeShadowBleed(LIQUID_SHADOWS.orbSurface);
+  assert.ok(orbBleed.bottom >= 14 && orbBleed.x >= 10);
+
+  assert.deepEqual({ ...computeShadowBleed(LIQUID_SHADOWS.trackRecess) }, { top: 0, x: 0, bottom: 0 });
+
+  const [chipSrc, settingsSrc, paywallSrc, analysisSrc] = await Promise.all([
+    readFile(new URL('../../src/shared/ui/Chip.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../src/features/account/screens/SettingsScreen.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../src/features/access/screens/PaywallScreen.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../src/features/analysis/services/mathAnalysis.ts', import.meta.url), 'utf8'),
+  ]);
+
+  assert.doesNotMatch(chipSrc, /alignSelf:\s*'flex-start'/);
+  assert.match(settingsSrc, /confirmSheet:\s*\{\s*paddingHorizontal:\s*0\s*\}/);
+  assert.match(settingsSrc, /confirmSheetContent:\s*\{[^}]*paddingHorizontal:\s*22[^}]*paddingBottom:\s*22/);
+  assert.match(paywallSrc, /const isBusy = activeBusy !== null;[\s\S]*if \(isBusy\) return undefined;/);
+  assert.match(analysisSrc, /watchers:\s*Set<\(\) => boolean>/);
 });

@@ -503,7 +503,6 @@ export function SummaryScreen({ navigation, route }: Props) {
 
           <View style={[styles.heroRow, { paddingHorizontal: gutter }, isShort && styles.heroRowShort]}>
           <Animated.View style={[styles.celebration, isShort && styles.celebrationShort, { transform: [{ scale: heroPop }] }]}>
-            {isPositive && celebrationReady && motionActive ? <ConfettiBurst /> : null}
             <SpotlightAura size={isShort ? 74 : 86} tone="onViolet" active={motionActive} />
             <View pointerEvents="none" style={[styles.mascotGlassDisc, isShort && styles.mascotGlassDiscShort]}>
               <CachedSurface
@@ -553,17 +552,30 @@ export function SummaryScreen({ navigation, route }: Props) {
               <CachedOutsetShadow
                 borderRadius={20}
                 shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                padTop={4}
-                padX={8}
-                padBottom={12}
+                padTop={10}
+                padX={14}
+                padBottom={18}
               />
             }
-            style={styles.canopyActionBtn}
           >
             <MiniGlyph name="close" size={18} color={colors.violetDeep} />
           </IconButton>
         </View>
         </View>
+        {isPositive && celebrationReady && motionActive ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.confettiOverlay,
+              {
+                left: gutter + (isShort ? 37 : 42),
+                top: (insets.top ?? 0) + (isShort ? 42 : 50),
+              },
+            ]}
+          >
+            <ConfettiBurst />
+          </View>
+        ) : null}
       </View>
 
       {hasTakeaways ? (
@@ -874,7 +886,15 @@ const styles = StyleSheet.create({
   canopyWrap: {
     width: '100%',
     position: 'relative',
-    zIndex: 1,
+    zIndex: 5,
+  },
+  confettiOverlay: {
+    position: 'absolute',
+    width: 0,
+    height: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 20,
   },
   canopy: {
     width: '100%',

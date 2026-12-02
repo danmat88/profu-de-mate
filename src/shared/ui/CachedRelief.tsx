@@ -89,36 +89,94 @@ type SurfaceProps = {
   zIndex?: number;
 };
 
+type ShadowBleed = { top: number; x: number; bottom: number };
+
+const shadowBleedCache = new Map<string, ShadowBleed>();
+
+/**
+ * Computes minimum HWUI texture expansion for all non-inset CSS boxShadow
+ * layers so Android Skia Gaussian BlurMaskFilter always fades cleanly to
+ * alpha 0 without hard-clipping at the renderToHardwareTextureAndroid bounds.
+ */
+export function computeShadowBleed(shadow: string): ShadowBleed {
+  const cached = shadowBleedCache.get(shadow);
+  if (cached) return cached;
+
+  let top = 0;
+  let x = 0;
+  let bottom = 0;
+
+  const layers: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < shadow.length; i += 1) {
+    const ch = shadow[i];
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (ch === ',' && depth === 0) {
+      layers.push(shadow.slice(start, i));
+      start = i + 1;
+    }
+  }
+  layers.push(shadow.slice(start));
+
+  for (const rawLayer of layers) {
+    const layer = rawLayer.trim();
+    if (!layer || /\binset\b/i.test(layer)) continue;
+    const withoutFuncs = layer.replace(/[a-z]+\([^)]*\)/gi, ' ');
+    const matches = withoutFuncs.match(/-?\d+(?:\.\d+)?(?:px)?/g);
+    if (!matches || matches.length < 2) continue;
+    const offsetX = Number.parseFloat(matches[0]) || 0;
+    const offsetY = Number.parseFloat(matches[1]) || 0;
+    const blur = matches.length >= 3 ? Math.max(0, Number.parseFloat(matches[2]) || 0) : 0;
+    const spread = matches.length >= 4 ? Number.parseFloat(matches[3]) || 0 : 0;
+
+    // Skia 3-sigma Gaussian tail reaches ~0 alpha at 1.6x blur + positive spread + 2px AA safety.
+    const extent = Math.ceil(blur * 1.6) + Math.max(0, Math.ceil(spread)) + 2;
+    top = Math.max(top, Math.max(0, extent - Math.floor(offsetY)));
+    bottom = Math.max(bottom, Math.max(0, extent + Math.ceil(offsetY)));
+    x = Math.max(x, Math.max(0, extent + Math.ceil(Math.abs(offsetX))));
+  }
+
+  const result = { top, x, bottom };
+  shadowBleedCache.set(shadow, result);
+  return result;
+}
+
 /**
  * Static, zero-child GPU-cached outset boxShadow layer.
  *
  * On Android HWUI, OutsetBoxShadowDrawable runs a Gaussian BlurMaskFilter on
  * every composite frame unless rasterized into a hardware texture layer. Because
- * this leaf expands outside the target bounds by padTop/padX/padBottom and holds
- * zero animated children, Android bakes the soft blur ONCE on mount and draws a
- * single 0.01ms textured quad at 60/120fps thereafter — obeying parent opacity
- * cleanly with zero elevation X-ray artifacts.
+ * this leaf expands outside the target bounds by at least the full Gaussian blur
+ * bleed and holds zero animated children, Android bakes the soft blur ONCE on
+ * mount and draws a single 0.01ms textured quad at 60/120fps thereafter.
  */
 export const CachedOutsetShadow = memo(function CachedOutsetShadow({
   borderRadius,
   shadow,
   topFlat = false,
-  padTop = 10,
-  padX = 14,
-  padBottom = 20,
+  padTop = 12,
+  padX = 16,
+  padBottom = 22,
   zIndex = 0,
 }: OutsetProps) {
+  const bleed = computeShadowBleed(shadow);
+  const safeTop = topFlat ? padTop : Math.max(padTop, bleed.top);
+  const safeX = topFlat && padX === 0 ? 0 : Math.max(padX, bleed.x);
+  const safeBottom = Math.max(padBottom, bleed.bottom);
+
   const outerStyle = useMemo<ViewStyle>(() => ({
     position: 'absolute',
-    top: -padTop,
-    left: -padX,
-    right: -padX,
-    bottom: -padBottom,
-    paddingTop: padTop,
-    paddingHorizontal: padX,
-    paddingBottom: padBottom,
+    top: -safeTop,
+    left: -safeX,
+    right: -safeX,
+    bottom: -safeBottom,
+    paddingTop: safeTop,
+    paddingHorizontal: safeX,
+    paddingBottom: safeBottom,
     zIndex,
-  }), [padBottom, padTop, padX, zIndex]);
+  }), [safeBottom, safeTop, safeX, zIndex]);
 
   const innerStyle = useMemo<ViewStyle>(() => ({
     flex: 1,
@@ -154,7 +212,7 @@ export const CachedInsetRelief = memo(function CachedInsetRelief({
   shadow,
   topFlat = false,
   bottomFlat = false,
-  zIndex = 1,
+  zIndex = 0,
 }: InsetProps) {
   const style = useMemo<ViewStyle>(() => ({
     ...(topFlat
@@ -195,24 +253,29 @@ export const CachedSurface = memo(function CachedSurface({
   borderRadius,
   backgroundColor,
   shadow,
-  padTop = 6,
-  padX = 8,
-  padBottom = 12,
+  padTop = 8,
+  padX = 10,
+  padBottom = 14,
   borderWidth,
   borderColor,
   zIndex = 0,
 }: SurfaceProps) {
+  const bleed = computeShadowBleed(shadow);
+  const safeTop = Math.max(padTop, bleed.top);
+  const safeX = Math.max(padX, bleed.x);
+  const safeBottom = Math.max(padBottom, bleed.bottom);
+
   const outerStyle = useMemo<ViewStyle>(() => ({
     position: 'absolute',
-    top: -padTop,
-    left: -padX,
-    right: -padX,
-    bottom: -padBottom,
-    paddingTop: padTop,
-    paddingHorizontal: padX,
-    paddingBottom: padBottom,
+    top: -safeTop,
+    left: -safeX,
+    right: -safeX,
+    bottom: -safeBottom,
+    paddingTop: safeTop,
+    paddingHorizontal: safeX,
+    paddingBottom: safeBottom,
     zIndex,
-  }), [padBottom, padTop, padX, zIndex]);
+  }), [safeBottom, safeTop, safeX, zIndex]);
 
   const innerStyle = useMemo<ViewStyle>(() => ({
     flex: 1,

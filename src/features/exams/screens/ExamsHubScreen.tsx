@@ -879,7 +879,12 @@ export function ExamsHubScreen({ navigation, route }: Props) {
         onClose={() => setPendingStart(null)}
         maxHeight="72%"
       >
-        <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          style={{ marginHorizontal: -20 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 14 }}
+        >
           <Text style={styles.sheetTitle}>Ai o simulare în pauză</Text>
           <Text style={styles.sheetBody}>
             {draftSummary
@@ -939,7 +944,12 @@ export function ExamsHubScreen({ navigation, route }: Props) {
         onClose={() => setDiscardSheetOpen(false)}
         maxHeight="62%"
       >
-        <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          style={{ marginHorizontal: -20 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 14 }}
+        >
           <Text style={styles.sheetTitle}>Ștergi simularea salvată?</Text>
           <Text style={styles.sheetBody}>
             {draftSummary
@@ -1193,7 +1203,7 @@ const styles = StyleSheet.create({
   },
   examPillTextActive: { color: colors.paper },
 
-  scrollContent: { flexGrow: 1, paddingTop: 2 },
+  scrollContent: { flexGrow: 1, paddingTop: 10 },
   page: { width: '100%', alignSelf: 'center', gap: 13 },
 
   simStudioCard: {
@@ -1202,6 +1212,7 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
     backgroundColor: '#FFFFFF',
     padding: 16,
+    paddingBottom: 20,
     gap: 10,
     overflow: 'hidden',
     position: 'relative',
@@ -1590,9 +1601,10 @@ const styles = StyleSheet.create({
     borderWidth: 1.3,
     borderColor: '#FFFFFF',
     backgroundColor: '#FFF9DC',
-    paddingVertical: 15,
+    paddingTop: 15,
+    paddingBottom: 20,
     paddingLeft: 18,
-    paddingRight: 15,
+    paddingRight: 16,
     gap: 8,
     overflow: 'hidden',
     position: 'relative',

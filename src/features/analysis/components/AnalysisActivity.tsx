@@ -231,7 +231,7 @@ export function AnalysisActivity({
                 </Text>
               </View>
             </View>
-            <Text style={styles.note}>
+            <Text maxFontSizeMultiplier={1.25} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82} style={styles.note}>
               {preparing
                 ? 'Rezultatul este gata. Îl așez acum frumos în pagină.'
                 : 'Poți reveni acasă. Analiza poate fi reluată de acolo.'}

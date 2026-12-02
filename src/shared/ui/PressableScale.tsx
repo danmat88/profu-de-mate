@@ -65,9 +65,15 @@ export function PressableScale({
   const pressed = useRef(new Animated.Value(0)).current;
   const isPressedRef = useRef(false);
   const deferTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onPressRef = useRef(onPress);
+  onPressRef.current = onPress;
   const targetScale = pressedScale ?? (depth > 0 ? 0.972 : 0.96);
 
   useEffect(() => {
+    if (disabled && deferTimer.current) {
+      clearTimeout(deferTimer.current);
+      deferTimer.current = null;
+    }
     if (reducedMotion || disabled) {
       isPressedRef.current = false;
       pressed.stopAnimation();
@@ -125,7 +131,7 @@ export function PressableScale({
     if (deferPressMs > 0 && !reducedMotion) {
       deferTimer.current = setTimeout(() => {
         deferTimer.current = null;
-        onPress(event);
+        onPressRef.current?.(event);
       }, deferPressMs);
       return;
     }
@@ -136,9 +142,9 @@ export function PressableScale({
     <Animated.View
       style={[
         styles.wrap,
+        style,
         disabled && dimWhenDisabled && styles.disabled,
         animatedStyle,
-        style,
       ]}
     >
       {backdrop}

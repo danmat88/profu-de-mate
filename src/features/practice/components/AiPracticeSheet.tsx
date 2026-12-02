@@ -351,7 +351,11 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
               : 'Profu’ AI compune pe loc un exercițiu original cu 4 variante, indiciu și rezolvare pas cu pas. Folosește 1 acțiune AI din limita zilnică.'}
           </Text>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            style={styles.bodyScroll}
+            contentContainerStyle={styles.body}
+          >
             {!formulaTitle ? (
               <>
                 <Text style={styles.sectionLabel}>1. Alege capitolul</Text>
@@ -532,9 +536,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18.5,
   },
+  bodyScroll: {
+    marginHorizontal: -20,
+  },
   body: {
     gap: 12,
-    paddingBottom: 10,
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 20,
   },
   sectionLabel: {
     fontFamily: fonts.bodyBold,

@@ -664,28 +664,27 @@ function NotebookLoading({ active }: { active: boolean }) {
 type FullStateProps = {
   kind: 'empty' | 'error';
   active: boolean;
+  bottomPadding: number;
   onPrimary: () => void;
   onSecondary?: () => void;
 };
 
-function FullNotebookState({ kind, active, onPrimary, onSecondary }: FullStateProps) {
+function FullNotebookState({ kind, active, bottomPadding, onPrimary, onSecondary }: FullStateProps) {
   const error = kind === 'error';
   return (
     <ScrollView
       alwaysBounceVertical={false}
-      contentContainerStyle={styles.fullState}
+      contentContainerStyle={[styles.fullState, { paddingBottom: bottomPadding }]}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.emptyMascotStage}>
         <SpotlightAura size={156} tone={error ? 'peach' : 'violet'} active={active} />
         <Mascot pose={error ? 'oops' : 'wave'} size={140} active={active} interactive />
       </View>
-      <View>
-        <Chip
-          label={error ? 'CONEXIUNE ÎNTRERUPTĂ' : 'PRIMA PAGINĂ E LIBERĂ'}
-          tone={error ? 'peach' : 'lime'}
-        />
-      </View>
+      <Chip
+        label={error ? 'CONEXIUNE ÎNTRERUPTĂ' : 'PRIMA PAGINĂ E LIBERĂ'}
+        tone={error ? 'peach' : 'lime'}
+      />
       <View style={styles.emptyCopyWrap}>
         <Text style={styles.fullStateTitle}>
           {error ? 'Caietul e încă pe raft' : 'Prima lecție merită un loc bun'}
@@ -1628,8 +1627,14 @@ export function NotebookScreen({
       {loading && notes.length === 0 ? (
         <NotebookLoading active={motionActive} />
       ) : notes.length === 0 ? (
-        <View style={[styles.flex, embedded && { paddingBottom: bottomClearance }]}>
-          <FullNotebookState kind={loadError ? 'error' : 'empty'} active={motionActive} onPrimary={loadError ? retrySubscription : () => startMode('solve')} onSecondary={() => startMode('check')} />
+        <View style={styles.flex}>
+          <FullNotebookState
+            kind={loadError ? 'error' : 'empty'}
+            active={motionActive}
+            bottomPadding={listBottomPadding}
+            onPrimary={loadError ? retrySubscription : () => startMode('solve')}
+            onSecondary={() => startMode('check')}
+          />
         </View>
       ) : (
       <View style={[styles.flex, keyboardVisible && { paddingBottom: keyboardInset }]}>

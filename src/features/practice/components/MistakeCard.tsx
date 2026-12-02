@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
 
   sheet: {
     height: '86%',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
   },
   sheetHeader: {
     flexDirection: 'row',

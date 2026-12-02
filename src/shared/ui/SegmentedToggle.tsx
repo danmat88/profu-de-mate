@@ -125,7 +125,7 @@ function SegmentItem<T extends string>({
               minimumFontScale={0.76}
               style={[
                 styles.subtitle,
-                active ? styles.subtitleActive : styles.subtitleInactive,
+                active ? { color: option.activeText, opacity: 0.84 } : styles.subtitleInactive,
               ]}
             >
               {option.subtitle}
@@ -221,18 +221,20 @@ export function SegmentedToggle<T extends string>({
         onLayout={handleLayout}
         style={[styles.track, hasSubtitle && styles.trackRich]}
       >
-        <LinearGradient
-          pointerEvents="none"
-          colors={['#EFE7FF', '#F7F3FF', '#FFFFFF']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <CachedInsetRelief
-          borderRadius={hasSubtitle ? 23 : 24}
-          shadow={TRACK_RECESS_SHADOW}
-          zIndex={0}
-        />
+        <View pointerEvents="none" style={[styles.trackClip, hasSubtitle && styles.trackRich]}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['#EFE7FF', '#F7F3FF', '#FFFFFF']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <CachedInsetRelief
+            borderRadius={hasSubtitle ? 23 : 24}
+            shadow={TRACK_RECESS_SHADOW}
+            zIndex={0}
+          />
+        </View>
 
         {pillWidth > 0 ? (
           <Animated.View
@@ -319,6 +321,14 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
     backgroundColor: '#F6F1FF',
     position: 'relative',
+  },
+  trackClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 25,
     overflow: 'hidden',
   },
   trackRich: {

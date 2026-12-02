@@ -94,47 +94,49 @@ export function ReadinessScreen({
           </View>
         </Enter>
 
-        <Enter delay={150} distance={12} style={styles.actions}>
-          {onRetry ? (
-            <ComicButton
-              title="Reîncearcă"
-              trailingIcon="retry"
-              tone="lime"
-              compact
-              disabled={busy}
-              onPress={onRetry}
-            />
-          ) : null}
-          {onNotebook ? (
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel="Citește Caietul offline"
-              haptic="selection"
-              onPress={onNotebook}
-              backdrop={(
-                <CachedOutsetShadow
-                  borderRadius={radii.pill}
-                  shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                  padTop={10}
-                  padX={14}
-                  padBottom={18}
-                />
-              )}
-              style={styles.secondaryWrap}
-              contentStyle={styles.secondary}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['#FFFFFF', '#F6F0FF']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={StyleSheet.absoluteFill}
+        {onRetry || onNotebook ? (
+          <Enter delay={150} distance={12} style={styles.actions}>
+            {onRetry ? (
+              <ComicButton
+                title="Reîncearcă"
+                trailingIcon="retry"
+                tone="lime"
+                compact
+                disabled={busy}
+                onPress={onRetry}
               />
-              <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
-              <Text style={styles.secondaryText}>Citește Caietul offline →</Text>
-            </PressableScale>
-          ) : null}
-        </Enter>
+            ) : null}
+            {onNotebook ? (
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel="Citește Caietul offline"
+                haptic="selection"
+                onPress={onNotebook}
+                backdrop={(
+                  <CachedOutsetShadow
+                    borderRadius={radii.pill}
+                    shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                    padTop={10}
+                    padX={14}
+                    padBottom={18}
+                  />
+                )}
+                style={styles.secondaryWrap}
+                contentStyle={styles.secondary}
+              >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['#FFFFFF', '#F6F0FF']}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+                <Text style={styles.secondaryText}>Citește Caietul offline →</Text>
+              </PressableScale>
+            ) : null}
+          </Enter>
+        ) : null}
       </ScrollView>
     </View>
   );

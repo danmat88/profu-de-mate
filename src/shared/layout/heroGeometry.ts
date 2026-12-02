@@ -68,8 +68,9 @@ export function computeHeroGeometry({
 
   const onboardingMascotSize = compact ? 74 : 92;
   const onboardingSpotlightSize = compact ? 72 : 90;
+  const onboardingFontSlack = fontScale >= 1.15 ? 16 : 0;
   const onboardingCanopyHeight = Math.round(
-    topInset + headerTopPad + headerHeight + (compact ? 4 : 8) + (onboardingMascotSize + 6) + (compact ? 14 : 18),
+    topInset + headerTopPad + headerHeight + (compact ? 4 : 8) + (onboardingMascotSize + 6) + (compact ? 14 : 18) + onboardingFontSlack,
   );
 
   const splashOwlSize = height < 720 ? 182 : Math.min(224, Math.round(width * 0.55));

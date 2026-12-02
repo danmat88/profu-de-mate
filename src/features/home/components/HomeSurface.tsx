@@ -272,7 +272,7 @@ export const HomeSurface = memo(function HomeSurface({
   onAllowance,
 }: Props) {
   const frame = useSafeAreaFrame();
-  const { contentWidth, fontScale, isVeryNarrow } = useResponsiveLayout(frame);
+  const { contentWidth, fontScale, isNarrow, isVeryNarrow } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const hero = computeHeroGeometry({
     width: frame.width,
@@ -720,6 +720,7 @@ export const HomeSurface = memo(function HomeSurface({
     ],
   }), [arrowNudge]);
 
+  const ctaSheenEndX = Math.round(contentWidth + 60);
   const ctaSheenStyle = useMemo(() => ({
     opacity: ctaSheen.interpolate({
       inputRange: [0, 0.1, 0.14, 0.3, 0.34, 1],
@@ -730,12 +731,12 @@ export const HomeSurface = memo(function HomeSurface({
       {
         translateX: ctaSheen.interpolate({
           inputRange: [0, 0.1, 0.34, 1],
-          outputRange: [-90, -90, 340, 340],
+          outputRange: [-90, -90, ctaSheenEndX, ctaSheenEndX],
         }),
       },
       { skewX: '-22deg' },
     ],
-  }), [ctaSheen]);
+  }), [ctaSheen, ctaSheenEndX]);
 
   const { sparkTopStyle, sparkRightStyle, sparkLeftStyle } = useMemo(() => {
     const arcOpacity = tapSpark.interpolate({
@@ -872,8 +873,11 @@ export const HomeSurface = memo(function HomeSurface({
           style={[
             styles.page,
             compact && styles.pageCompact,
-            { width: contentWidth, paddingTop: insets.top + (compact ? 2 : 4) },
-            embedded && { paddingBottom: bottomClearance },
+            {
+              width: contentWidth,
+              paddingTop: insets.top + (compact ? 2 : 4),
+              paddingBottom: embedded ? bottomClearance : 22,
+            },
           ]}
         >
           <View style={[styles.header, compact && styles.headerCompact]}>
@@ -950,7 +954,7 @@ export const HomeSurface = memo(function HomeSurface({
                   contentStyle={[
                     styles.trackPill,
                     !studyTrackChosen && styles.trackPillSetup,
-                    (compact || isVeryNarrow) && styles.trackPillCompact,
+                    (compact || isNarrow) && styles.trackPillCompact,
                   ]}
                 >
                   <LinearGradient
@@ -1132,10 +1136,10 @@ export const HomeSurface = memo(function HomeSurface({
               <IconButton
                 label="Deschide setările"
                 onPress={onSettings}
-                size={compact ? 38 : 42}
+                size={compact || isVeryNarrow ? 38 : 42}
                 backdrop={(
                   <CachedOutsetShadow
-                    borderRadius={compact ? 19 : 21}
+                    borderRadius={compact || isVeryNarrow ? 19 : 21}
                     shadow={SHADOWS.headerOutset}
                     padTop={12}
                     padX={16}
@@ -1143,7 +1147,7 @@ export const HomeSurface = memo(function HomeSurface({
                   />
                 )}
               >
-                <AppIcon name="settings" size={compact ? 25 : 28} />
+                <AppIcon name="settings" size={compact || isVeryNarrow ? 25 : 28} />
               </IconButton>
             </Enter>
           </View>
@@ -1263,12 +1267,14 @@ export const HomeSurface = memo(function HomeSurface({
                 padBottom={28}
               />
               <View style={[styles.cameraStage, isCheckTheme && styles.cameraStageCheck, compact && styles.cameraStageCompact]}>
-                <StudioCardBackdrop checkTheme={isCheckTheme} />
-                <CachedInsetRelief
-                  borderRadius={29}
-                  shadow={isCheckTheme ? SHADOWS.stageInsetCheck : SHADOWS.stageInsetSolve}
-                  zIndex={1}
-                />
+                <View pointerEvents="none" style={styles.cameraStageClip}>
+                  <StudioCardBackdrop checkTheme={isCheckTheme} />
+                  <CachedInsetRelief
+                    borderRadius={29}
+                    shadow={isCheckTheme ? SHADOWS.stageInsetCheck : SHADOWS.stageInsetSolve}
+                    zIndex={1}
+                  />
+                </View>
 
                 {/* Top precision studio chips: mode indicator + matched framing pill */}
                 <View style={styles.stageHudBar}>
@@ -1833,20 +1839,22 @@ export const HomeSurface = memo(function HomeSurface({
                     compact && styles.questCardCompact,
                   ]}
                 >
-                  <MissionCardBackdrop tone={questTone} />
-                  <CachedInsetRelief
-                    borderRadius={compact ? 18 : 25}
-                    shadow={
-                      questTone === 'exam'
-                        ? SHADOWS.questInsetExam
-                        : questTone === 'setup'
-                          ? SHADOWS.questInsetSetup
-                          : questTone === 'mistakes'
-                            ? SHADOWS.questInsetMistakes
-                            : SHADOWS.questInsetQuiz
-                    }
-                    zIndex={1}
-                  />
+                  <View pointerEvents="none" style={[styles.questCardClip, compact && styles.questCardClipCompact]}>
+                    <MissionCardBackdrop tone={questTone} />
+                    <CachedInsetRelief
+                      borderRadius={compact ? 18 : 25}
+                      shadow={
+                        questTone === 'exam'
+                          ? SHADOWS.questInsetExam
+                          : questTone === 'setup'
+                            ? SHADOWS.questInsetSetup
+                            : questTone === 'mistakes'
+                              ? SHADOWS.questInsetMistakes
+                              : SHADOWS.questInsetQuiz
+                      }
+                      zIndex={1}
+                    />
+                  </View>
 
                   {!compact ? (
                     <View style={styles.questMetaRow}>
@@ -2118,8 +2126,10 @@ export const HomeSurface = memo(function HomeSurface({
                   style={styles.questShadow}
                   contentStyle={[styles.questCard, compact && styles.questCardCompact]}
                 >
-                  <MissionCardBackdrop tone="quiz" />
-                  <CachedInsetRelief borderRadius={compact ? 18 : 25} shadow={SHADOWS.questInsetQuiz} zIndex={1} />
+                  <View pointerEvents="none" style={[styles.questCardClip, compact && styles.questCardClipCompact]}>
+                    <MissionCardBackdrop tone="quiz" />
+                    <CachedInsetRelief borderRadius={compact ? 18 : 25} shadow={SHADOWS.questInsetQuiz} zIndex={1} />
+                  </View>
                   <View style={styles.questMainRow}>
                     <View style={[styles.questIconOrb, compact && styles.questIconOrbCompact]}>
                       <CachedSurface
@@ -2584,7 +2594,6 @@ const styles = StyleSheet.create({
   cameraStage: {
     flex: 1,
     minHeight: 0,
-    overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.94)',
     borderRadius: 30,
@@ -2593,6 +2602,15 @@ const styles = StyleSheet.create({
     padding: 15,
     position: 'relative',
     zIndex: 1,
+  },
+  cameraStageClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 29,
+    overflow: 'hidden',
   },
   cameraStageCheck: {
     borderColor: 'rgba(255, 245, 248, 0.96)',
@@ -2932,9 +2950,20 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     justifyContent: 'space-between',
     gap: 9,
-    overflow: 'hidden',
     position: 'relative',
     zIndex: 1,
+  },
+  questCardClip: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 25,
+    overflow: 'hidden',
+  },
+  questCardClipCompact: {
+    borderRadius: 18,
   },
   questCardSetup: {
     borderColor: 'rgba(255, 252, 240, 0.95)',

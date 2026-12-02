@@ -21,7 +21,7 @@ import {
 } from '../../lessons/services/lessons';
 import { prewarmNotebookPresentations } from '../../lessons/utils/notebookPresentation';
 import { warmMathDrafts } from '../../math/services/mathDraft';
-import { assertSessionActive, captureSession } from '../../../shared/services/sessionGuard';
+import { assertSessionActive, captureSession, SessionChangedError } from '../../../shared/services/sessionGuard';
 import { hasSeenHomeGuide, markHomeGuideSeen } from '../../../shared/storage/localPreferences';
 import type { FlowMode, RootStackParamList } from '../../../shared/types';
 import { allowancePresentation } from '../../access/utils/commercialPresentation';
@@ -264,6 +264,7 @@ export function HomeScreen(props?: HomeScreenProps) {
     galleryLocked.current = true;
     setGalleryError(null);
     setGalleryBusy(true);
+    let pickedUri: string | null = null;
     try {
       const session = captureSession();
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -273,20 +274,21 @@ export function HomeScreen(props?: HomeScreenProps) {
         quality: 1,
         exif: false,
       });
-      assertSessionActive(session);
       const asset = result.assets?.[0];
+      pickedUri = asset?.uri ?? null;
+      assertSessionActive(session);
       if (!focused.current || result.canceled) {
-        if (asset?.uri) {
+        if (pickedUri) {
           void import('../../capture/services/temporaryImages')
-            .then(({ deleteTransientCapturedSource }) => deleteTransientCapturedSource(asset.uri))
+            .then(({ deleteTransientCapturedSource }) => deleteTransientCapturedSource(pickedUri!))
             .catch(() => undefined);
         }
         return;
       }
       if (!asset?.uri || asset.width <= 0 || asset.height <= 0) {
-        if (asset?.uri) {
+        if (pickedUri) {
           void import('../../capture/services/temporaryImages')
-            .then(({ deleteTransientCapturedSource }) => deleteTransientCapturedSource(asset.uri))
+            .then(({ deleteTransientCapturedSource }) => deleteTransientCapturedSource(pickedUri!))
             .catch(() => undefined);
         }
         throw new Error('invalid-image');
@@ -296,9 +298,19 @@ export function HomeScreen(props?: HomeScreenProps) {
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
       beginAppTransition();
       navigation.navigate('Review', { mode, image });
-    } catch {
-      if (mounted.current && focused.current) setGalleryError('Fotografia nu s-a deschis. Încearcă alta.');
-      Haptics.notification(Haptics.NotificationFeedbackType.Error);
+    } catch (error) {
+      if (error instanceof SessionChangedError) {
+        if (pickedUri) {
+          void import('../../capture/services/temporaryImages')
+            .then(({ deleteTransientCapturedSource }) => deleteTransientCapturedSource(pickedUri!))
+            .catch(() => undefined);
+        }
+        return;
+      }
+      if (mounted.current && focused.current) {
+        setGalleryError('Fotografia nu s-a deschis. Încearcă alta.');
+        Haptics.notification(Haptics.NotificationFeedbackType.Error);
+      }
     } finally {
       galleryLocked.current = false;
       if (mounted.current) setGalleryBusy(false);

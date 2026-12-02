@@ -142,7 +142,7 @@ export function StudioScreen() {
   const stageWidth = Math.max(1, Math.round(frame.width));
   const fullCurtainHeight = Math.round(hero.height + hero.canopyRadius + 6);
   const curtainStartY = -Math.max(100, fullCurtainHeight - hero.onboardingCanopyHeight);
-  const dockClearance = 78 + Math.max(insets.bottom, 10);
+  const dockClearance = 86 + Math.max(insets.bottom, 16);
   const reducedMotion = useReducedMotion();
   const motionReady = useContext(HomeMotionReadyContext);
   const { authSessionKey, access, refresh: refreshAccess } = useCommercial();
@@ -472,13 +472,14 @@ export function StudioScreen() {
       });
       curtainAnimsRef.current.push(dissolveAnim);
       dissolveAnim.start();
+
+      const finishTimer = setTimeout(() => {
+        setCurtainPhase('idle');
+      }, dissolveDuration + 30);
+      curtainTimersRef.current.push(finishTimer);
     }, 550);
 
-    const finishTimer = setTimeout(() => {
-      setCurtainPhase('idle');
-    }, hasAccessRef.current ? 650 : 800);
-
-    curtainTimersRef.current.push(coverTimer, swapTimer, revealTimer, finishTimer);
+    curtainTimersRef.current.push(coverTimer, swapTimer, revealTimer);
   }, [clearCurtainHandoff, curtainCover, curtainDissolve, reducedMotion]);
   const handleOpenLegalFromConsent = useCallback(() => {
     navigation.navigate('Legal');
@@ -666,7 +667,7 @@ export function StudioScreen() {
                 />
               ) : null}
 
-              <ActionToast toast={toast} bottomOffset={96} />
+              <ActionToast toast={toast} bottomOffset={dockClearance + 14} />
             </View>
           </HomeMotionReadyContext.Provider>
         </View>

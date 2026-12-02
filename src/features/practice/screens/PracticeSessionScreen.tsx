@@ -1185,10 +1185,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                         padBottom={12}
                       />
                     }
-                    contentStyle={[
-                      styles.verifyBtn,
-                      !shortInput.trim() && styles.verifyBtnDisabled,
-                    ]}
+                    contentStyle={styles.verifyBtn}
                   >
                     <LinearGradient
                       colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
@@ -1538,10 +1535,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                   padBottom={10}
                 />
               }
-              contentStyle={[
-                styles.dockVerifyBtn,
-                !shortInput.trim() && styles.verifyBtnDisabled,
-              ]}
+              contentStyle={styles.dockVerifyBtn}
             >
               <LinearGradient
                 colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}

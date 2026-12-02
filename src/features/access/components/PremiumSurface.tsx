@@ -431,12 +431,11 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
               <CachedOutsetShadow
                 borderRadius={18}
                 shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                padTop={3}
-                padX={5}
-                padBottom={8}
+                padTop={10}
+                padX={14}
+                padBottom={18}
               />
             }
-            style={styles.closeBtn}
           >
             <MiniGlyph name="close" size={15} color={colors.violetDeep} />
           </IconButton>
@@ -854,7 +853,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
               icon="trophy"
               tone="lime"
               disabled={Boolean(busy)}
-              onPress={() => props.onSelectTab('pro')}
+              onPress={() => handleSelectPlanTab('pro')}
               compact
             />
           ) : (
@@ -960,6 +959,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    maxWidth: '100%',
     minHeight: 46,
     paddingHorizontal: 18,
     paddingVertical: 10,
@@ -968,7 +968,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(216, 255, 62, 0.35)',
     backgroundColor: colors.ink,
   },
-  busyPillText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 13.5, lineHeight: 18 },
+  busyPillText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 13.5, lineHeight: 18 },
 
   // Locked-height top canopy
   canopy: {
@@ -1036,7 +1036,7 @@ const styles = StyleSheet.create({
     color: 'rgba(236, 228, 255, 0.85)',
   },
 
-  content: { paddingTop: 10, paddingBottom: 10 },
+  content: { paddingTop: 12, paddingBottom: 22 },
   bodyStack: { gap: 10 },
 
   // 3-tier segmented selector (Start | Pro | Max)
@@ -1094,7 +1094,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1.5,
     borderRadius: radii.pill,
     backgroundColor: '#FFFFFF',
-    flexShrink: 0,
+    flexShrink: 1,
   },
   tierTagStart: { backgroundColor: '#D6F7FF' },
   tierTagPro: { backgroundColor: colors.lime },
@@ -1136,9 +1136,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    height: 22,
+    minHeight: 22,
   },
   benefitsHeading: {
+    flexShrink: 1,
     fontFamily: fonts.display,
     fontSize: 16,
     lineHeight: 20,

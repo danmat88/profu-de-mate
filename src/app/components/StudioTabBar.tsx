@@ -204,7 +204,7 @@ const MorphTabButton = memo(function MorphTabButton({
           </Animated.View>
         ) : null}
 
-        <View style={[styles.tabInner, active && styles.tabInnerActive]}>
+        <View style={[styles.tabInner, active && styles.tabInnerActive, active && isVeryNarrow && styles.tabInnerActiveNarrow]}>
           <Animated.View
             style={[
               styles.iconWrap,
@@ -287,7 +287,7 @@ export const StudioTabBar = memo(function StudioTabBar({
 
   const isHomeActive = activeTab === 'solve';
   const dockWidth = Math.round(Math.min(contentWidth, 430));
-  const bottomPad = Math.max(insets.bottom, 10) + 4;
+  const bottomPad = Math.max(insets.bottom, 16) + 6;
 
   const dockPlayed = useRef(reducedMotion || ready);
   const orbInitialWakeDone = useRef(false);
@@ -586,21 +586,21 @@ export const StudioTabBar = memo(function StudioTabBar({
                   <AppIcon name="camera" size={39} />
                 </View>
               </View>
+              <View pointerEvents="none" style={styles.cameraSparkBadge}>
+                <CachedSurface
+                  borderRadius={10}
+                  backgroundColor={colors.violet}
+                  borderWidth={2}
+                  borderColor="#FFFFFF"
+                  shadow={SPARK_BADGE_SHADOW}
+                  padTop={7}
+                  padX={8}
+                  padBottom={11}
+                />
+                <Text accessible={false} style={styles.cameraSparkGlyph}>✦</Text>
+              </View>
             </Animated.View>
           </Pressable>
-          <View pointerEvents="none" style={styles.cameraSparkBadge}>
-            <CachedSurface
-              borderRadius={10}
-              backgroundColor={colors.violet}
-              borderWidth={2}
-              borderColor="#FFFFFF"
-              shadow={SPARK_BADGE_SHADOW}
-              padTop={7}
-              padX={8}
-              padBottom={11}
-            />
-            <Text accessible={false} style={styles.cameraSparkGlyph}>✦</Text>
-          </View>
         </View>
       </Animated.View>
     </View>
@@ -691,6 +691,10 @@ const styles = StyleSheet.create({
   tabInnerActive: {
     gap: 7,
     paddingHorizontal: 11,
+  },
+  tabInnerActiveNarrow: {
+    gap: 4,
+    paddingHorizontal: 7,
   },
   iconWrap: {
     width: 34,

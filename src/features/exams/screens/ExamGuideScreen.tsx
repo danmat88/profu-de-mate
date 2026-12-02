@@ -273,12 +273,11 @@ export function ExamGuideScreen({ navigation, route }: Props) {
                 <CachedOutsetShadow
                   borderRadius={21}
                   shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                  padTop={4}
-                  padX={6}
-                  padBottom={10}
+                  padTop={10}
+                  padX={14}
+                  padBottom={18}
                 />
               }
-              style={styles.canopyActionBtn}
             >
               <MiniGlyph name="back" size={18} color={colors.violetDeep} />
             </IconButton>
@@ -809,7 +808,12 @@ export function ExamGuideScreen({ navigation, route }: Props) {
         onClose={() => setPendingSimId(null)}
         maxHeight="70%"
       >
-        <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          style={{ marginHorizontal: -20 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 14 }}
+        >
           <Text style={styles.draftSheetTitle}>Ai o simulare în pauză</Text>
           <Text style={styles.draftSheetBody}>
             {draftSummary
@@ -990,7 +994,7 @@ const styles = StyleSheet.create({
     color: colors.paper,
   },
   content: {
-    paddingTop: 2,
+    paddingTop: 10,
     alignItems: 'center',
   },
 
@@ -1341,6 +1345,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.92)',
     backgroundColor: '#F7F2FF',
     padding: 16,
+    paddingBottom: 20,
     gap: 10,
     overflow: 'hidden',
     position: 'relative',
