@@ -57,7 +57,7 @@ export function SpeechBubble({
   style,
 }: Props) {
   const reducedMotion = useReducedMotion();
-  const scale = useRef(new Animated.Value(1)).current;
+  const copyOpacity = useRef(new Animated.Value(1)).current;
   const previousKey = useRef(messageKey);
   const { gradient, border, outset, inset, accent } = palettes[tone];
   const isSky = variant === 'sky';
@@ -68,23 +68,26 @@ export function SpeechBubble({
   useEffect(() => {
     if (!messageKey || previousKey.current === messageKey) return undefined;
     previousKey.current = messageKey;
-    if (reducedMotion) return undefined;
-    scale.stopAnimation();
-    scale.setValue(0.97);
-    const anim = Animated.timing(scale, {
+    if (reducedMotion) {
+      copyOpacity.setValue(1);
+      return undefined;
+    }
+    copyOpacity.stopAnimation();
+    copyOpacity.setValue(0.72);
+    const anim = Animated.timing(copyOpacity, {
       toValue: 1,
-      duration: 210,
+      duration: 170,
       easing: SILKY_EASE_OUT,
       useNativeDriver: true,
     });
     anim.start();
     return () => {
       anim.stop();
-      scale.stopAnimation();
+      copyOpacity.stopAnimation();
     };
-  }, [messageKey, reducedMotion, scale]);
+  }, [copyOpacity, messageKey, reducedMotion]);
 
-  const animatedStyle = useMemo(() => ({ transform: [{ scale }] }), [scale]);
+  const copyAnimatedStyle = useMemo(() => ({ opacity: copyOpacity }), [copyOpacity]);
 
   const skyDotColor = tone === 'peachSoft'
     ? '#FFD447'
@@ -191,7 +194,7 @@ export function SpeechBubble({
   );
 
   return (
-    <Animated.View style={[styles.outer, style, animatedStyle]}>
+    <View style={[styles.outer, style]}>
       {onPress ? (
         <PressableScale
           accessibilityRole="button"
@@ -202,23 +205,28 @@ export function SpeechBubble({
           contentStyle={shellStyle}
         >
           {cardSurface}
-          {cardInner}
+          <Animated.View style={[styles.copyFade, copyAnimatedStyle]}>
+            {cardInner}
+          </Animated.View>
         </PressableScale>
       ) : (
         <>
           {shadowBackdrop}
           <View style={shellStyle}>
             {cardSurface}
-            {cardInner}
+            <Animated.View style={[styles.copyFade, copyAnimatedStyle]}>
+              {cardInner}
+            </Animated.View>
           </View>
         </>
       )}
-    </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   outer: { width: '100%', minWidth: 0, position: 'relative' },
+  copyFade: { width: '100%', minWidth: 0, zIndex: 2 },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   card: {
     borderRadius: 20,

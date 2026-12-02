@@ -139,7 +139,6 @@ export function HomeScreen(props?: HomeScreenProps) {
   }, [authSessionKey]);
 
   useFocusEffect(useCallback(() => {
-    let active = true;
     focused.current = true;
     navigationLocked.current = false;
     galleryLocked.current = false;
@@ -154,25 +153,38 @@ export function HomeScreen(props?: HomeScreenProps) {
       const next = getPreparedPendingAnalysis() ?? null;
       return previous?.requestId === next?.requestId && previous?.mode === next?.mode ? previous : next;
     });
+    return () => {
+      focused.current = false;
+      cancelPendingWarmup();
+    };
+  }, [cancelPendingWarmup]));
+
+  // Keep background warmups paused while Home is pre-warmed behind WelcomeOnboardingScreen
+  // so age selection never contends with disk/cache work on the JS thread.
+  useEffect(() => {
+    if (!homeFocused) {
+      cancelPendingWarmup();
+      return undefined;
+    }
+    let alive = true;
     const warmDelayMs = !coldStartSettled.current && (animateSkyDome || splashCurtain) ? 880 : 120;
     cancelPendingWarmup();
     warmTimerRef.current = setTimeout(() => {
       warmTimerRef.current = null;
       coldStartSettled.current = true;
-      if (!active || galleryLocked.current || navigationLocked.current) return;
+      if (!alive || !focused.current || galleryLocked.current || navigationLocked.current) return;
       try { warmMathDrafts(captureSession()); } catch { /* Ignore when session is not yet ready. */ }
       try { prewarmNotebookPresentations(getCachedFavoriteLessons()); } catch { /* Ignore cache prewarm errors. */ }
       void preparePendingAnalysisOnStartup().then((pending) => {
-        if (active && !galleryLocked.current) setPendingAnalysis(pending);
+        if (alive && focused.current && !galleryLocked.current) setPendingAnalysis(pending);
       });
       void refreshCommercialAccessIfStale();
     }, warmDelayMs);
     return () => {
-      active = false;
-      focused.current = false;
+      alive = false;
       cancelPendingWarmup();
     };
-  }, [animateSkyDome, cancelPendingWarmup, refreshCommercialAccessIfStale, splashCurtain]));
+  }, [animateSkyDome, cancelPendingWarmup, homeFocused, refreshCommercialAccessIfStale, splashCurtain]);
 
   const activeMode = pendingAnalysis?.mode ?? mode;
 

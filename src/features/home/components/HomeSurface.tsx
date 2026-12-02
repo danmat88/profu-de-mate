@@ -408,7 +408,7 @@ export const HomeSurface = memo(function HomeSurface({
     }
     splashCurtainPlayed.current = true;
 
-    const curtainDelay = fromOnboardingCurtain ? 75 : 160;
+    const curtainDelay = fromOnboardingCurtain ? 40 : 160;
     let anim: Animated.CompositeAnimation | undefined;
     const frameId = requestAnimationFrame(() => {
       anim = Animated.timing(splashCurtainProgress, {
@@ -443,7 +443,7 @@ export const HomeSurface = memo(function HomeSurface({
     }
     const wakeDelay = initialRevealSettled.current
       ? 180
-      : (isPostOnboarding ? 760 : (fromOnboardingCurtain ? 1_455 : 1_540));
+      : (isPostOnboarding ? 760 : (fromOnboardingCurtain ? 1_420 : 1_540));
     const wakeTimer = setTimeout(() => {
       initialRevealSettled.current = true;
       setAmbientReady(true);
@@ -863,7 +863,7 @@ export const HomeSurface = memo(function HomeSurface({
     ? 'Alege clasa'
     : (studyTrackLabel || 'Clasa ta');
   const handleTrackPillPress = onChooseStudyTrack ?? onStudy ?? triggerTutorFromHeader;
-  const curtainShift = fromOnboardingCurtain ? 85 : 0;
+  const curtainShift = fromOnboardingCurtain ? 120 : 0;
 
   return (
     <View style={[styles.safe, embedded && styles.safeEmbedded]}>
@@ -884,7 +884,7 @@ export const HomeSurface = memo(function HomeSurface({
             <View style={[styles.brandRow, isVeryNarrow && styles.brandRowNarrow]}>
               <Enter
                 ready={motionReady}
-                delay={fromOnboardingCurtain ? 205 : isPostOnboarding ? 30 : 980}
+                delay={fromOnboardingCurtain ? 180 : isPostOnboarding ? 30 : 980}
                 duration={fromOnboardingCurtain ? 460 : isPostOnboarding ? 340 : 100}
                 distance={fromOnboardingCurtain ? -14 : isPostOnboarding ? -10 : 0}
                 scaleFrom={fromOnboardingCurtain ? 0.86 : isPostOnboarding ? 0.88 : 1}

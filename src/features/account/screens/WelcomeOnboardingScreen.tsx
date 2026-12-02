@@ -36,6 +36,9 @@ type Props = {
   animateCanopy?: boolean;
   /** When true (cold launch from LaunchSplash), owns the single counter-translated full-screen curtain behind live canopy elements. */
   splashCurtain?: boolean;
+  /** Fired immediately when the user taps the CTA so StudioScreen persists selection before the curtain completes. */
+  onBeginConfirm?: (group: AgeEligibilityGroup, track: StudyTrackId | null) => void;
+  /** Fired once the full-screen Royal-Violet curtain has seamlessly covered Onboarding (or immediately under reduced motion). */
   onConfirm: (group: AgeEligibilityGroup, track: StudyTrackId | null) => void;
   onOpenLegal: () => void;
 };
@@ -127,7 +130,7 @@ const AgeOptionCard = memo(function AgeOptionCard({
   compact,
   reducedMotion,
   enterProgress,
-  onPress,
+  onSelect,
 }: {
   option: AgeOptionConfig;
   selected: boolean;
@@ -135,32 +138,33 @@ const AgeOptionCard = memo(function AgeOptionCard({
   compact: boolean;
   reducedMotion: boolean;
   enterProgress: Animated.Value;
-  onPress: () => void;
+  onSelect: (group: AgeEligibilityGroup) => void;
 }) {
   const pressScale = useRef(new Animated.Value(1)).current;
-  const selectPop = useRef(new Animated.Value(1)).current;
-  const previousSelected = useRef(selected);
+  const selectAnim = useRef(new Animated.Value(selected ? 1 : 0)).current;
 
   useEffect(() => {
-    if (selected && !previousSelected.current && !reducedMotion) {
-      selectPop.stopAnimation();
-      selectPop.setValue(0.94);
-      Animated.spring(selectPop, {
-        toValue: 1,
-        tension: 300,
-        friction: 15,
-        useNativeDriver: true,
-      }).start();
+    selectAnim.stopAnimation();
+    if (reducedMotion) {
+      selectAnim.setValue(selected ? 1 : 0);
+      return undefined;
     }
-    previousSelected.current = selected;
-  }, [reducedMotion, selectPop, selected]);
+    const anim = Animated.timing(selectAnim, {
+      toValue: selected ? 1 : 0,
+      duration: 180,
+      easing: SILKY_EASE_OUT,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [reducedMotion, selectAnim, selected]);
 
   const handlePressIn = () => {
     if (disabled || reducedMotion) return;
     pressScale.stopAnimation();
     Animated.timing(pressScale, {
-      toValue: 0.955,
-      duration: 75,
+      toValue: 0.962,
+      duration: 70,
       useNativeDriver: true,
     }).start();
   };
@@ -171,9 +175,13 @@ const AgeOptionCard = memo(function AgeOptionCard({
     Animated.spring(pressScale, {
       toValue: 1,
       tension: 340,
-      friction: 18,
+      friction: 20,
       useNativeDriver: true,
     }).start();
+  };
+
+  const handlePress = () => {
+    onSelect(option.id);
   };
 
   const enterStyle = useMemo(() => ({
@@ -201,8 +209,33 @@ const AgeOptionCard = memo(function AgeOptionCard({
   }), [enterProgress]);
 
   const interactiveScale = useMemo(() => ({
-    transform: [{ scale: Animated.multiply(pressScale, selectPop) }],
-  }), [pressScale, selectPop]);
+    transform: [{ scale: pressScale }],
+  }), [pressScale]);
+
+  const selectedOpacityStyle = useMemo(() => ({
+    opacity: selectAnim,
+  }), [selectAnim]);
+
+  const unselectedOpacityStyle = useMemo(() => ({
+    opacity: selectAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [1, 0],
+      extrapolate: 'clamp',
+    }),
+  }), [selectAnim]);
+
+  const selectedCheckStyle = useMemo(() => ({
+    opacity: selectAnim,
+    transform: [
+      {
+        scale: selectAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.72, 1],
+          extrapolate: 'clamp',
+        }),
+      },
+    ],
+  }), [selectAnim]);
 
   const cardRadius = compact ? 19 : 22;
 
@@ -211,11 +244,20 @@ const AgeOptionCard = memo(function AgeOptionCard({
       <Animated.View style={[styles.ageCardScaleWrap, interactiveScale]}>
         <CachedOutsetShadow
           borderRadius={cardRadius}
-          shadow={selected ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.cardOutset}
+          shadow={LIQUID_SHADOWS.cardOutset}
           padTop={12}
           padX={16}
           padBottom={22}
         />
+        <Animated.View pointerEvents="none" style={[styles.fill, selectedOpacityStyle]}>
+          <CachedOutsetShadow
+            borderRadius={cardRadius}
+            shadow={LIQUID_SHADOWS.violetOutset}
+            padTop={12}
+            padX={16}
+            padBottom={22}
+          />
+        </Animated.View>
         <Pressable
           accessibilityRole="radio"
           accessibilityLabel={`${option.title}, ${option.subtitle}`}
@@ -223,26 +265,40 @@ const AgeOptionCard = memo(function AgeOptionCard({
           disabled={disabled}
           onPressIn={handlePressIn}
           onPressOut={handlePressOut}
-          onPress={onPress}
+          onPress={handlePress}
           style={[
             styles.ageCard,
             compact && styles.ageCardCompact,
-            selected && styles.ageCardSelected,
           ]}
         >
           <LinearGradient
             pointerEvents="none"
-            colors={selected ? ['#9456FF', '#6D28F4', '#4B14C9'] : ['#FFFFFF', '#FBF8FF']}
+            colors={['#FFFFFF', '#FBF8FF']}
             start={{ x: 0.08, y: 0 }}
             end={{ x: 0.92, y: 1 }}
             style={styles.fill}
           />
-          {selected ? <View pointerEvents="none" style={styles.ageCardGlowLime} /> : null}
           <CachedInsetRelief
             borderRadius={cardRadius - 1}
-            shadow={selected ? LIQUID_SHADOWS.violetInset : LIQUID_SHADOWS.cardInset}
+            shadow={LIQUID_SHADOWS.cardInset}
             zIndex={1}
           />
+
+          <Animated.View pointerEvents="none" style={[styles.fill, styles.selectedOverlayLayer, selectedOpacityStyle]}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#9456FF', '#6D28F4', '#4B14C9']}
+              start={{ x: 0.08, y: 0 }}
+              end={{ x: 0.92, y: 1 }}
+              style={styles.fill}
+            />
+            <View pointerEvents="none" style={styles.ageCardGlowLime} />
+            <CachedInsetRelief
+              borderRadius={cardRadius - 1}
+              shadow={LIQUID_SHADOWS.violetInset}
+              zIndex={1}
+            />
+          </Animated.View>
 
           <View style={styles.ageCardTop}>
             <View
@@ -253,47 +309,86 @@ const AgeOptionCard = memo(function AgeOptionCard({
             >
               <CachedSurface
                 borderRadius={compact ? 12 : 14}
-                backgroundColor={selected ? '#FFFFFF' : option.badgeBg}
+                backgroundColor="#FFFFFF"
                 borderWidth={1}
-                borderColor={selected ? 'rgba(216, 255, 62, 0.9)' : '#FFFFFF'}
+                borderColor="#FFFFFF"
                 shadow={LIQUID_SHADOWS.orbSurface}
                 padTop={7}
                 padX={9}
                 padBottom={12}
+              />
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.ageIconTint,
+                  { borderRadius: compact ? 11 : 13, backgroundColor: option.badgeBg },
+                  unselectedOpacityStyle,
+                ]}
+              />
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.ageIconSelectedRing,
+                  { borderRadius: compact ? 12 : 14 },
+                  selectedOpacityStyle,
+                ]}
               />
               <View style={styles.frontLayer}>
                 <AppIcon name={option.icon} size={compact ? 24 : 28} />
               </View>
             </View>
 
-            {selected ? (
-              <View style={styles.ageCheck}>
+            <View style={styles.ageRadioSlot}>
+              <Animated.View style={[styles.ageRadioEmpty, unselectedOpacityStyle]} />
+              <Animated.View pointerEvents="none" style={[styles.ageCheck, styles.ageCheckOverlay, selectedCheckStyle]}>
                 <MiniGlyph name="check" size={11} color={colors.ink} />
-              </View>
-            ) : (
-              <View style={styles.ageRadioEmpty} />
-            )}
+              </Animated.View>
+            </View>
           </View>
 
           <View style={styles.ageCopy}>
-            <Text
-              maxFontSizeMultiplier={1.15}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.78}
-              style={[styles.ageTitle, compact && styles.ageTitleCompact, selected && styles.ageTitleSelected]}
-            >
-              {option.title}
-            </Text>
-            <Text
-              maxFontSizeMultiplier={1.1}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              style={[styles.ageSubtitle, selected && styles.ageSubtitleSelected]}
-            >
-              {option.subtitle}
-            </Text>
+            <Animated.View style={[styles.ageCopyLayer, unselectedOpacityStyle]}>
+              <Text
+                maxFontSizeMultiplier={1.15}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                style={[styles.ageTitle, compact && styles.ageTitleCompact]}
+              >
+                {option.title}
+              </Text>
+              <Text
+                maxFontSizeMultiplier={1.1}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={styles.ageSubtitle}
+              >
+                {option.subtitle}
+              </Text>
+            </Animated.View>
+            <Animated.View pointerEvents="none" style={[styles.ageCopyLayer, styles.ageCopySelectedOverlay, selectedOpacityStyle]}>
+              <Text
+                accessible={false}
+                maxFontSizeMultiplier={1.15}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                style={[styles.ageTitle, compact && styles.ageTitleCompact, styles.ageTitleSelected]}
+              >
+                {option.title}
+              </Text>
+              <Text
+                accessible={false}
+                maxFontSizeMultiplier={1.1}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[styles.ageSubtitle, styles.ageSubtitleSelected]}
+              >
+                {option.subtitle}
+              </Text>
+            </Animated.View>
           </View>
         </Pressable>
       </Animated.View>
@@ -316,6 +411,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   ready = true,
   animateCanopy = false,
   splashCurtain = false,
+  onBeginConfirm,
   onConfirm,
   onOpenLegal,
 }: Props) {
@@ -338,6 +434,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   const [mascotNudge, setMascotNudge] = useState(0);
   const [tapChatIndex, setTapChatIndex] = useState<number | null>(null);
   const [curtainSettled, setCurtainSettled] = useState(!useFullSplashCurtain);
+  const [exitCurtainActive, setExitCurtainActive] = useState(false);
   const [entranceSettled, setEntranceSettled] = useState(reducedMotion);
   const [statusBarReady, setStatusBarReady] = useState(reducedMotion);
   const [exiting, setExiting] = useState(false);
@@ -346,8 +443,10 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   const splashCurtainPlayed = useRef(!useFullSplashCurtain);
   const entrancePlayed = useRef(reducedMotion);
   const exitLock = useRef(false);
-  const previousCanProceed = useRef(false);
   const tapChatTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exitFrameRef = useRef<number | null>(null);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exitAnimsRef = useRef<Animated.CompositeAnimation[]>([]);
 
   // Pure native-driver Animated values (100% Android RenderThread).
   const canopyEnter = useRef(new Animated.Value(reducedMotion || !animateCanopy ? 1 : 0)).current;
@@ -363,8 +462,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   const footerEnter = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
   const parentalReveal = useRef(new Animated.Value(0)).current;
-  const badgePop = useRef(new Animated.Value(1)).current;
-  const ctaPop = useRef(new Animated.Value(1)).current;
+  const ctaReady = useRef(new Animated.Value(0)).current;
   const ctaSheen = useRef(new Animated.Value(0)).current;
   const celebrateBurst = useRef(new Animated.Value(0)).current;
 
@@ -377,14 +475,19 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     [cardEnter0, cardEnter1, cardEnter2],
   );
 
-  // Clean up any pending timers on unmount.
+  // Clean up any pending timers or exit animations on unmount.
   useEffect(() => () => {
     if (tapChatTimer.current) clearTimeout(tapChatTimer.current);
+    if (exitFrameRef.current !== null) cancelAnimationFrame(exitFrameRef.current);
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    exitAnimsRef.current.forEach((anim) => anim.stop());
+    exitAnimsRef.current = [];
   }, []);
 
   // Retract the single continuous full-screen Royal-Violet curtain smoothly into onboardingCanopyHeight
-  // right behind Onboarding's live header & Mascot (matching HomeSurface's zero-seam cinema handoff 1:1).
+  // right behind live header & Mascot (matching HomeSurface zero-seam cinema handoff 1:1).
   useEffect(() => {
+    if (exitLock.current) return undefined;
     if (!useFullSplashCurtain) {
       splashCurtainProgress.stopAnimation();
       splashCurtainProgress.setValue(1);
@@ -405,6 +508,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
     let anim: Animated.CompositeAnimation | undefined;
     const frameId = requestAnimationFrame(() => {
+      if (exitLock.current) return;
       anim = Animated.timing(splashCurtainProgress, {
         toValue: 1,
         duration: 920,
@@ -415,6 +519,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       anim.start();
     });
     const settleTimer = setTimeout(() => {
+      if (exitLock.current) return;
       splashCurtainProgress.stopAnimation();
       splashCurtainProgress.setValue(1);
       setCurtainSettled(true);
@@ -424,7 +529,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       cancelAnimationFrame(frameId);
       clearTimeout(settleTimer);
       anim?.stop();
-      splashCurtainProgress.stopAnimation();
+      if (!exitLock.current) splashCurtainProgress.stopAnimation();
     };
   }, [ready, splashCurtainProgress, useFullSplashCurtain]);
 
@@ -603,30 +708,22 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     return () => anim.stop();
   }, [parentalReveal, reducedMotion, selectedGroup]);
 
-  // Rewarding subtle spring pop on the badge and CTA the moment the user becomes ready to enter.
+  // Smooth native-driver opacity unlock on the Electric-Lime CTA without hard snap or shrink.
   useEffect(() => {
-    if (canProceed && !previousCanProceed.current && !reducedMotion) {
-      badgePop.stopAnimation();
-      ctaPop.stopAnimation();
-      badgePop.setValue(0.88);
-      ctaPop.setValue(0.97);
-      Animated.parallel([
-        Animated.spring(badgePop, {
-          toValue: 1,
-          tension: 290,
-          friction: 14,
-          useNativeDriver: true,
-        }),
-        Animated.spring(ctaPop, {
-          toValue: 1,
-          tension: 260,
-          friction: 15,
-          useNativeDriver: true,
-        }),
-      ]).start();
+    ctaReady.stopAnimation();
+    if (reducedMotion) {
+      ctaReady.setValue(canProceed ? 1 : 0);
+      return undefined;
     }
-    previousCanProceed.current = canProceed;
-  }, [badgePop, canProceed, ctaPop, reducedMotion]);
+    const anim = Animated.timing(ctaReady, {
+      toValue: canProceed ? 1 : 0,
+      duration: 180,
+      easing: SILKY_EASE_OUT,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [canProceed, ctaReady, reducedMotion]);
 
   // Gentle RenderThread light sheen sweeping across the unlocked Electric-Lime CTA.
   useEffect(() => {
@@ -664,15 +761,15 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   }, []);
 
   const handleMascotTap = useCallback(() => {
-    if (exiting) return;
+    if (exitLock.current) return;
     fireMicroSpark();
     if (tapChatTimer.current) clearTimeout(tapChatTimer.current);
     setTapChatIndex((current) => (current === null ? 0 : (current + 1) % PLAYFUL_TAPS.length));
     tapChatTimer.current = setTimeout(() => setTapChatIndex(null), 3_400);
-  }, [exiting, fireMicroSpark]);
+  }, [fireMicroSpark]);
 
-  const handleSelectAge = (group: AgeEligibilityGroup) => {
-    if (exiting) return;
+  const handleSelectAge = useCallback((group: AgeEligibilityGroup) => {
+    if (exitLock.current) return;
     Haptics.selection();
     clearTapChat();
     setSelectedGroup(group);
@@ -680,10 +777,10 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     if (group !== '13_15_parental') {
       setParentalConfirmed(false);
     }
-  };
+  }, [clearTapChat]);
 
   const handleToggleParental = () => {
-    if (exiting) return;
+    if (exitLock.current) return;
     Haptics.selection();
     clearTapChat();
     setParentalConfirmed((value) => {
@@ -697,7 +794,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   };
 
   const handleToggleTrack = (track: StudyTrackId) => {
-    if (exiting) return;
+    if (exitLock.current) return;
     Haptics.selection();
     clearTapChat();
     setSelectedTrack((current) => {
@@ -707,47 +804,79 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     });
   };
 
-  // Trigger celebratory sparks & Mascot jump while keeping Onboarding 100% intact
-  // so StudioScreen mounts solid Home off-screen and glides it over smoothly.
+  // Unfold the exact same Royal-Violet curved canopy smoothly down to full screen
+  // (reverse of Splash reveal) while keeping the CTA crisp and bright, then hand
+  // off pixel-for-pixel onto HomeSurface full-screen curtain with zero flash.
   const handleSubmit = () => {
     if (!selectedGroup || !canProceed || exitLock.current) return;
     exitLock.current = true;
     clearTapChat();
     Haptics.notification(Haptics.NotificationFeedbackType.Success);
 
+    const group = selectedGroup;
+    const track = selectedTrack;
+    onBeginConfirm?.(group, track);
+
     if (reducedMotion) {
-      onConfirm(selectedGroup, selectedTrack);
+      onConfirm(group, track);
       return;
     }
 
     setExiting(true);
-    setMascotNudge((n) => n + 1);
-    celebrateBurst.stopAnimation();
-    celebrateBurst.setValue(0);
-    Animated.timing(celebrateBurst, {
-      toValue: 1,
-      duration: 460,
-      easing: SILKY_EASE_OUT,
-      useNativeDriver: true,
-    }).start();
+    splashCurtainProgress.stopAnimation();
+    splashCurtainProgress.setValue(1);
+    canopyExit.setValue(0);
+    bodyExit.setValue(0);
+    footerExit.setValue(0);
+    setExitCurtainActive(true);
 
-    onConfirm(selectedGroup, selectedTrack);
+    exitFrameRef.current = requestAnimationFrame(() => {
+      exitFrameRef.current = null;
+      const canopyOut = Animated.timing(canopyExit, {
+        toValue: 1,
+        duration: 210,
+        easing: SILKY_EASE_OUT,
+        useNativeDriver: true,
+      });
+      const bodyOut = Animated.timing(bodyExit, {
+        toValue: 1,
+        duration: 260,
+        easing: SILKY_EASE_OUT,
+        useNativeDriver: true,
+      });
+      const footerOut = Animated.timing(footerExit, {
+        toValue: 1,
+        duration: 240,
+        easing: SILKY_EASE_OUT,
+        useNativeDriver: true,
+      });
+      const curtainDown = Animated.timing(splashCurtainProgress, {
+        toValue: 0,
+        duration: 380,
+        easing: Easing.bezier(0.32, 0, 0.16, 1),
+        useNativeDriver: true,
+      });
+      exitAnimsRef.current = [canopyOut, bodyOut, footerOut, curtainDown];
+      canopyOut.start();
+      bodyOut.start();
+      footerOut.start();
+      curtainDown.start();
+    });
+
+    exitTimerRef.current = setTimeout(() => {
+      exitTimerRef.current = null;
+      splashCurtainProgress.stopAnimation();
+      splashCurtainProgress.setValue(0);
+      onConfirm(group, track);
+    }, 405);
   };
 
   const chosenTrackMeta = selectedTrack
     ? STUDY_TRACKS.find((item) => item.id === selectedTrack) ?? null
     : null;
 
-  // Dynamic Profu companion state reacting to every selection and celebratory exit.
+  // Dynamic Profu companion state reacting cleanly to every selection (steady during exit).
   const companion = useMemo((): { title: string; body: string; pose: MascotPose; tone: SpeechBubbleTone } => {
-    if (exiting) {
-      return {
-        title: 'Gata! Intrăm în studio!',
-        body: 'Așez tabla pentru prima ta problemă.',
-        pose: 'cheer',
-        tone: 'limeSoft',
-      };
-    }
     if (tapChatIndex !== null) {
       const chat = PLAYFUL_TAPS[tapChatIndex];
       return { title: chat.title, body: chat.body, pose: chat.pose, tone: 'limeSoft' };
@@ -798,13 +927,13 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       pose: 'wave',
       tone: 'paper',
     };
-  }, [canProceed, chosenTrackMeta, exiting, parentalConfirmed, selectedGroup, tapChatIndex]);
+  }, [canProceed, chosenTrackMeta, parentalConfirmed, selectedGroup, tapChatIndex]);
 
   const canopyHeight = hero.onboardingCanopyHeight;
   const fullCurtainHeight = Math.round(hero.height + hero.canopyRadius + 6);
   const fullCurtainRetractY = -Math.max(100, fullCurtainHeight - canopyHeight);
   const skyGradientEndY = Math.max(0.15, Math.min(1, canopyHeight / Math.max(1, fullCurtainHeight)));
-  const isFullCurtainActive = useFullSplashCurtain && !curtainSettled;
+  const isFullCurtainActive = (useFullSplashCurtain && !curtainSettled) || exitCurtainActive;
 
   // Strictly memoized Fabric-safe native transform interpolations.
   const canopyEnterStyle = useMemo(() => ({
@@ -976,22 +1105,15 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
   const bodyExitStyle = useMemo(() => ({
     opacity: bodyExit.interpolate({
-      inputRange: [0, 0.76, 1],
-      outputRange: [1, 0, 0],
+      inputRange: [0, 1],
+      outputRange: [1, 0.55],
       extrapolate: 'clamp',
     }),
     transform: [
       {
-        translateY: bodyExit.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0, -18],
-          extrapolate: 'clamp',
-        }),
-      },
-      {
         scale: bodyExit.interpolate({
           inputRange: [0, 1],
-          outputRange: [1, 0.965],
+          outputRange: [1, 0.985],
           extrapolate: 'clamp',
         }),
       },
@@ -1017,15 +1139,15 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
   const footerExitStyle = useMemo(() => ({
     opacity: footerExit.interpolate({
-      inputRange: [0, 0.76, 1],
-      outputRange: [1, 0, 0],
+      inputRange: [0, 1],
+      outputRange: [1, 0.65],
       extrapolate: 'clamp',
     }),
     transform: [
       {
         translateY: footerExit.interpolate({
           inputRange: [0, 1],
-          outputRange: [0, 44],
+          outputRange: [0, 10],
           extrapolate: 'clamp',
         }),
       },
@@ -1056,13 +1178,13 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     ],
   }), [parentalReveal]);
 
-  const badgePopStyle = useMemo(() => ({
-    transform: [{ scale: badgePop }],
-  }), [badgePop]);
-
-  const ctaPopStyle = useMemo(() => ({
-    transform: [{ scale: ctaPop }],
-  }), [ctaPop]);
+  const ctaReadyStyle = useMemo(() => ({
+    opacity: ctaReady.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0.48, 1],
+      extrapolate: 'clamp',
+    }),
+  }), [ctaReady]);
 
   const sheenEndX = Math.round(contentWidth + 90);
   const ctaSheenStyle = useMemo(() => ({
@@ -1253,7 +1375,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
         </Animated.View>
       ) : null}
 
-      {/* Live hero header & Profu companion (zIndex: 4 — top-left brand badge stays anchored while onboarding copy glides out into Home) */}
+      {/* Live hero header & Profu companion (zIndex: 4) */}
       <View style={styles.canopyExitWrap}>
         <Animated.View
           style={[
@@ -1270,37 +1392,39 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
             <View style={[styles.brandBar, { height: hero.headerHeight }]}>
               <View style={[styles.brandIdentity, hero.isVeryNarrow && styles.brandIdentityNarrow]}>
                 <Animated.View style={[styles.brandMarkShadow, brandMarkEnterStyle]}>
-                  <CachedOutsetShadow
-                    borderRadius={hero.logoBadgeSize / 2}
-                    shadow={ONBOARDING_SHADOWS.logoOutset}
-                    padTop={12}
-                    padX={16}
-                    padBottom={20}
-                  />
-                  <View
-                    style={[
-                      styles.brandMark,
-                      {
-                        width: hero.logoBadgeSize,
-                        height: hero.logoBadgeSize,
-                        borderRadius: hero.logoBadgeSize / 2,
-                      },
-                      (hero.compact || hero.isVeryNarrow) && styles.brandMarkCompact,
-                    ]}
-                  >
-                    <CachedInsetRelief
+                  <Animated.View style={canopyExitStyle}>
+                    <CachedOutsetShadow
                       borderRadius={hero.logoBadgeSize / 2}
-                      shadow={ONBOARDING_SHADOWS.logoInset}
-                      zIndex={1}
+                      shadow={ONBOARDING_SHADOWS.logoOutset}
+                      padTop={12}
+                      padX={16}
+                      padBottom={20}
                     />
-                    <Image
-                      accessible={false}
-                      source={bundledImageSource(require('../../../../assets/brand/profu_mark_v2.png'))}
-                      resizeMode="contain"
-                      fadeDuration={0}
-                      style={{ width: hero.logoImageSize, height: hero.logoImageSize }}
-                    />
-                  </View>
+                    <View
+                      style={[
+                        styles.brandMark,
+                        {
+                          width: hero.logoBadgeSize,
+                          height: hero.logoBadgeSize,
+                          borderRadius: hero.logoBadgeSize / 2,
+                        },
+                        (hero.compact || hero.isVeryNarrow) && styles.brandMarkCompact,
+                      ]}
+                    >
+                      <CachedInsetRelief
+                        borderRadius={hero.logoBadgeSize / 2}
+                        shadow={ONBOARDING_SHADOWS.logoInset}
+                        zIndex={1}
+                      />
+                      <Image
+                        accessible={false}
+                        source={bundledImageSource(require('../../../../assets/brand/profu_mark_v2.png'))}
+                        resizeMode="contain"
+                        fadeDuration={0}
+                        style={{ width: hero.logoImageSize, height: hero.logoImageSize }}
+                      />
+                    </View>
+                  </Animated.View>
                 </Animated.View>
                 <Animated.View style={[styles.brandTitleWrap, heroCopyEnterStyle]}>
                   <Animated.View style={[styles.brandTitleWrap, canopyExitStyle]}>
@@ -1319,29 +1443,19 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
               <Animated.View style={heroCopyEnterStyle}>
                 <Animated.View style={canopyExitStyle}>
-                  <Animated.View
+                  <View
                     style={[
                       styles.statusBadge,
-                      badgePopStyle,
+                      canProceed && styles.statusBadgeReady,
                     ]}
                   >
-                    <CachedSurface
-                      borderRadius={radii.pill}
-                      backgroundColor={canProceed ? colors.lime : 'rgba(255, 255, 255, 0.16)'}
-                      borderWidth={1.1}
-                      borderColor={canProceed ? '#FFFFFF' : 'rgba(216, 255, 62, 0.56)'}
-                      shadow={canProceed ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.canopyGlassOutset}
-                      padTop={6}
-                      padX={10}
-                      padBottom={16}
-                    />
                     <Text
                       maxFontSizeMultiplier={1.08}
                       style={[styles.statusBadgeText, canProceed && styles.statusBadgeTextReady]}
                     >
-                      {exiting ? '✦ PORNIM!' : canProceed ? '✦ GATA DE START' : '✦ BUN VENIT'}
+                      {canProceed ? '✦ GATA DE START' : '✦ BUN VENIT'}
                     </Text>
-                  </Animated.View>
+                  </View>
                 </Animated.View>
               </Animated.View>
             </View>
@@ -1483,7 +1597,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                     compact={compact}
                     reducedMotion={reducedMotion}
                     enterProgress={cardEnters[index]}
-                    onPress={() => handleSelectAge(option.id)}
+                    onSelect={handleSelectAge}
                   />
                 ))}
               </View>
@@ -1492,7 +1606,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                 <Animated.View style={[styles.parentalBoxWrap, parentalRevealStyle]}>
                   <CachedOutsetShadow
                     borderRadius={20}
-                    shadow={parentalConfirmed ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.cyanSoftOutset}
+                    shadow={LIQUID_SHADOWS.cardOutsetSoft}
                     padTop={10}
                     padX={14}
                     padBottom={18}
@@ -1517,7 +1631,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                     />
                     <CachedInsetRelief
                       borderRadius={19}
-                      shadow={parentalConfirmed ? LIQUID_SHADOWS.mintSoftInset : LIQUID_SHADOWS.cyanSoftInset}
+                      shadow={LIQUID_SHADOWS.cardInsetSoft}
                       zIndex={1}
                     />
                     <View style={[styles.checkbox, parentalConfirmed && styles.checkboxChecked]}>
@@ -1565,7 +1679,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                       <View key={item.id} style={styles.trackChipWrap}>
                         <CachedOutsetShadow
                           borderRadius={radii.pill}
-                          shadow={activeTrack ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.cardOutsetSoft}
+                          shadow={LIQUID_SHADOWS.cardOutsetSoft}
                           padTop={8}
                           padX={10}
                           padBottom={14}
@@ -1600,7 +1714,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                           )}
                           <CachedInsetRelief
                             borderRadius={radii.pill}
-                            shadow={activeTrack ? LIQUID_SHADOWS.violetInset : LIQUID_SHADOWS.cardInsetSoft}
+                            shadow={LIQUID_SHADOWS.cardInsetSoft}
                             zIndex={1}
                           />
                           {activeTrack ? (
@@ -1683,13 +1797,14 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
           ]}
         >
           <View style={[styles.footerInner, { maxWidth: contentWidth }]}>
-            <Animated.View style={[styles.ctaWrap, ctaPopStyle]}>
+            <Animated.View style={[styles.ctaWrap, ctaReadyStyle]}>
               <ComicButton
-                title={exiting ? 'Pregătim studioul…' : 'Începe să rezolvi'}
+                title="Începe să rezolvi"
                 tone="lime"
-                trailingIcon={exiting ? 'check' : 'next'}
+                trailingIcon="next"
                 compact
-                disabled={!canProceed || exiting}
+                disabled={!canProceed}
+                dimWhenDisabled={false}
                 accessibilityHint="Confirmă selecția și intră în aplicație"
                 onPress={handleSubmit}
               />
@@ -1834,8 +1949,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1.1,
+    borderColor: 'rgba(216, 255, 62, 0.56)',
     position: 'relative',
     flexShrink: 0,
+  },
+  statusBadgeReady: {
+    backgroundColor: colors.lime,
+    borderColor: '#FFFFFF',
   },
   statusBadgeText: {
     ...typography.kicker,
@@ -2034,9 +2156,8 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     gap: 6,
   },
-  ageCardSelected: {
-    borderColor: 'rgba(255, 255, 255, 0.34)',
-    backgroundColor: colors.violet,
+  selectedOverlayLayer: {
+    zIndex: 1,
   },
   ageCardGlowLime: {
     position: 'absolute',
@@ -2066,6 +2187,31 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: 12,
   },
+  ageIconTint: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    bottom: 1,
+    left: 1,
+    zIndex: 1,
+  },
+  ageIconSelectedRing: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: 1.4,
+    borderColor: 'rgba(216, 255, 62, 0.92)',
+    zIndex: 1,
+  },
+  ageRadioSlot: {
+    width: 21,
+    height: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
   ageCheck: {
     width: 21,
     height: 21,
@@ -2076,6 +2222,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  ageCheckOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+  },
   ageRadioEmpty: {
     width: 19,
     height: 19,
@@ -2085,8 +2236,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAF7FF',
   },
   ageCopy: {
-    gap: 1.5,
+    position: 'relative',
     zIndex: 2,
+  },
+  ageCopyLayer: {
+    gap: 1.5,
+  },
+  ageCopySelectedOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   ageTitle: {
     fontFamily: fonts.display,

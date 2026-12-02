@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
@@ -54,6 +54,7 @@ export function Mascot({
   style,
 }: Props) {
   const reducedMotion = useReducedMotion();
+  const [displayedPose, setDisplayedPose] = useState<MascotPose>(pose);
   const idlePhase = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(1)).current;
   const hopY = useRef(new Animated.Value(0)).current;
@@ -61,6 +62,7 @@ export function Mascot({
   const previousPose = useRef<MascotPose>(pose);
   const previousNudge = useRef<number | undefined>(nudgeSignal);
   const previousActive = useRef<boolean>(active);
+  const nudgedInEffect = useRef(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleLoop = useRef<Animated.CompositeAnimation | null>(null);
 
@@ -122,8 +124,15 @@ export function Mascot({
   useEffect(() => {
     if (nudgeSignal === undefined || previousNudge.current === nudgeSignal) return;
     previousNudge.current = nudgeSignal;
+    nudgedInEffect.current = true;
     playHopWiggle();
   }, [nudgeSignal, playHopWiggle]);
+
+  useEffect(() => {
+    if (pose === displayedPose) return undefined;
+    const fallback = setTimeout(() => setDisplayedPose(pose), 180);
+    return () => clearTimeout(fallback);
+  }, [displayedPose, pose]);
 
   useEffect(() => {
     const justActivated = active && !previousActive.current;
@@ -167,8 +176,15 @@ export function Mascot({
   }, [active, hopY, idlePhase, pop, reducedMotion, stopAllMotion, wiggle]);
 
   useEffect(() => {
-    if (previousPose.current === pose) return;
+    if (previousPose.current === pose) {
+      nudgedInEffect.current = false;
+      return;
+    }
     previousPose.current = pose;
+    if (nudgedInEffect.current) {
+      nudgedInEffect.current = false;
+      return;
+    }
     if (reducedMotion || !active) return;
     pop.stopAnimation();
     Animated.sequence([
@@ -227,13 +243,26 @@ export function Mascot({
     <View style={[styles.wrap, { width: size, height: size }, !interactive && style]}>
       <Animated.View style={[styles.layer, actionMotionStyle]}>
         <Animated.View style={[styles.layer, idleMotionStyle]}>
-          <Image
-            accessible={false}
-            source={bundledImageSource(mascotAssets[pose])}
-            resizeMode="contain"
-            fadeDuration={0}
-            style={{ width: size, height: size }}
-          />
+          <View style={{ width: size, height: size }}>
+            <Image
+              accessible={false}
+              source={bundledImageSource(mascotAssets[displayedPose])}
+              resizeMode="contain"
+              fadeDuration={0}
+              style={{ width: size, height: size }}
+            />
+            {pose !== displayedPose ? (
+              <Image
+                key={pose}
+                accessible={false}
+                source={bundledImageSource(mascotAssets[pose])}
+                resizeMode="contain"
+                fadeDuration={0}
+                onLoadEnd={() => setDisplayedPose(pose)}
+                style={[styles.poseOverlay, { width: size, height: size }]}
+              />
+            ) : null}
+          </View>
         </Animated.View>
       </Animated.View>
     </View>
@@ -257,4 +286,5 @@ export function Mascot({
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
   layer: { alignItems: 'center', justifyContent: 'center' },
+  poseOverlay: { position: 'absolute', top: 0, left: 0 },
 });

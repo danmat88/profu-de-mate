@@ -19,6 +19,7 @@ type Props = {
   tone?: Tone;
   compact?: boolean;
   disabled?: boolean;
+  dimWhenDisabled?: boolean;
   accessibilityHint?: string;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
@@ -66,6 +67,7 @@ export function ComicButton({
   tone = 'lime',
   compact = false,
   disabled = false,
+  dimWhenDisabled = true,
   accessibilityHint,
   onPress,
   style,
@@ -84,6 +86,7 @@ export function ComicButton({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
+      dimWhenDisabled={dimWhenDisabled}
       pressedScale={0.972}
       radius={radius}
       haptic="medium"
