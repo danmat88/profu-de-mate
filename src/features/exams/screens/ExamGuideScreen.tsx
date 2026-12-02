@@ -1,4 +1,4 @@
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,11 +10,10 @@ import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import {
-  getMathReadingScale,
   mathReadingScaleBadge,
   nextMathReadingScale,
   setMathReadingScale,
-  type MathReadingScale,
+  useMathReadingScale,
 } from '../../../shared/storage/localPreferences';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../shared/types';
@@ -71,14 +70,13 @@ const SEGMENT_COLORS = {
 } as const;
 
 export function ExamGuideScreen({ navigation, route }: Props) {
-  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth, isNarrow } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
-  const profile = useStudyProfile(isFocused);
-  const savedDraft = useExamDraft(isFocused);
+  const profile = useStudyProfile();
+  const savedDraft = useExamDraft();
   const defaultExamId = route.params?.examId ?? getStudyTrackMeta(profile.track).examGuideId;
 
   const [examId, setExamId] = useState<ExamGuideId>(defaultExamId);
@@ -91,7 +89,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
   const [modelSheetVisible, setModelSheetVisible] = useState(false);
   const [modelSheetEverOpened, setModelSheetEverOpened] = useState(false);
   const [pendingSimId, setPendingSimId] = useState<string | null>(null);
-  const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
+  const readingScale = useMathReadingScale();
   const navLockRef = useRef(false);
 
   useFocusEffect(useCallback(() => {
@@ -237,12 +235,8 @@ export function ExamGuideScreen({ navigation, route }: Props) {
 
   const cycleScale = useCallback(() => {
     Haptics.selection();
-    setReadingScale((current) => {
-      const next = nextMathReadingScale(current);
-      setMathReadingScale(next);
-      return next;
-    });
-  }, []);
+    setMathReadingScale(nextMathReadingScale(readingScale));
+  }, [readingScale]);
 
   const openFormula = useCallback((formulaId: string) => {
     if (navLockRef.current) return;

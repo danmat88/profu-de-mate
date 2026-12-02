@@ -912,3 +912,53 @@ test('Streak milestones, StatusBar root lock, and delayed AI cancel stay intact'
   assert.match(practiceSessionSource, /similarRequestSeqRef/);
   assert.match(practiceSessionSource, /explainRequestSeqRef/);
 });
+
+test('all single-source-of-truth UI stores subscribe live with zero focus-frozen stale flashes', async () => {
+  const storeFiles = [
+    'src/features/study/services/studyStorage.ts',
+    'src/features/practice/services/practiceStorage.ts',
+    'src/features/exams/services/examStorage.ts',
+    'src/features/exams/services/examDraftStorage.ts',
+    'src/shared/storage/localPreferences.ts',
+  ];
+  for (const rel of storeFiles) {
+    const src = await readFile(path.resolve(rel), 'utf8');
+    assert.match(src, /useSyncExternalStore/, `${rel} must use live useSyncExternalStore`);
+    assert.doesNotMatch(src, /useFocusedStore/, `${rel} must never freeze store snapshots on blur`);
+  }
+
+  const screenFiles = [
+    'src/app/screens/StudioScreen.tsx',
+    'src/features/study/screens/StudyHubScreen.tsx',
+    'src/features/lessons/screens/NotebookScreen.tsx',
+    'src/features/study/screens/FormulasScreen.tsx',
+    'src/features/study/screens/FormulaDetailScreen.tsx',
+    'src/features/practice/screens/PracticeHubScreen.tsx',
+    'src/features/practice/screens/PracticeSessionScreen.tsx',
+    'src/features/practice/screens/PracticeSummaryScreen.tsx',
+    'src/features/exams/screens/ExamsHubScreen.tsx',
+    'src/features/exams/screens/ExamGuideScreen.tsx',
+  ];
+  for (const rel of screenFiles) {
+    const src = await readFile(path.resolve(rel), 'utf8');
+    assert.doesNotMatch(
+      src,
+      /\b(?:useStudyProfile|usePracticeState|useExamHistory|useExamDraft)\s*\(\s*[^)\s]/,
+      `${rel} must never pass a focus/active gate into reactive store hooks`,
+    );
+  }
+
+  const lessonSource = await readFile(path.resolve('src/features/lessons/screens/LessonScreen.tsx'), 'utf8');
+  const summarySource = await readFile(path.resolve('src/features/lessons/screens/SummaryScreen.tsx'), 'utf8');
+  const homeSource = await readFile(path.resolve('src/features/home/screens/HomeScreen.tsx'), 'utf8');
+  const notebookSource = await readFile(path.resolve('src/features/lessons/screens/NotebookScreen.tsx'), 'utf8');
+  const examSimSource = await readFile(path.resolve('src/features/exams/screens/ExamSimulationScreen.tsx'), 'utf8');
+
+  assert.match(lessonSource, /subscribeLessonFavoriteChanges/);
+  assert.match(summarySource, /subscribeLessonFavoriteChanges/);
+  assert.match(lessonSource, /useMathReadingScale\(\)/);
+  assert.match(summarySource, /useMathReadingScale\(\)/);
+  assert.match(examSimSource, /useMathReadingScale\(\)/);
+  assert.match(homeSource, /subscribePendingAnalysis/);
+  assert.match(notebookSource, /subscribeFavoriteLessonsCache/);
+});

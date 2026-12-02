@@ -1,4 +1,5 @@
 import { File, Paths } from 'expo-file-system';
+import { useSyncExternalStore } from 'react';
 import {
   createAgeEligibilityConfirmation,
   parseAgeEligibilityConfirmation,
@@ -16,6 +17,11 @@ export type MathReadingScale = (typeof MATH_READING_SCALES)[number];
 
 let cachedReadingScale: MathReadingScale | undefined;
 let cachedAgeEligibility: AgeEligibilityConfirmation | null | undefined;
+const readingScaleListeners = new Set<() => void>();
+
+function emitReadingScale(): void {
+  readingScaleListeners.forEach((listener) => listener());
+}
 
 export function nextMathReadingScale(current: MathReadingScale): MathReadingScale {
   const index = MATH_READING_SCALES.indexOf(current);
@@ -45,7 +51,19 @@ export function getMathReadingScale(): MathReadingScale {
   return 1;
 }
 
+export function subscribeMathReadingScale(listener: () => void): () => void {
+  readingScaleListeners.add(listener);
+  return () => {
+    readingScaleListeners.delete(listener);
+  };
+}
+
+export function useMathReadingScale(): MathReadingScale {
+  return useSyncExternalStore(subscribeMathReadingScale, getMathReadingScale, getMathReadingScale);
+}
+
 export function setMathReadingScale(scale: MathReadingScale): void {
+  const changed = cachedReadingScale !== scale;
   cachedReadingScale = scale;
   try {
     if (!readingScaleFile.exists) readingScaleFile.create({ intermediates: true });
@@ -53,6 +71,7 @@ export function setMathReadingScale(scale: MathReadingScale): void {
   } catch {
     // Reading zoom still works for the active session even if disk write fails.
   }
+  if (changed) emitReadingScale();
 }
 
 export function hasSeenSaveCoach(): boolean {
@@ -121,8 +140,10 @@ export function saveAgeEligibilityConfirmation(group: AgeEligibilityGroup): AgeE
 }
 
 export function clearLocalPreferences(): void {
+  const scaleChanged = cachedReadingScale !== undefined && cachedReadingScale !== 1;
   cachedReadingScale = 1;
   cachedAgeEligibility = null;
+  if (scaleChanged) emitReadingScale();
   try {
     if (saveCoachMarker.exists) saveCoachMarker.delete();
   } catch {

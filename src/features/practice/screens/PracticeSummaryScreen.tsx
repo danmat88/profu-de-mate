@@ -1,4 +1,4 @@
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useRef, useState } from 'react';
@@ -40,13 +40,12 @@ function formatDuration(seconds: number): string {
 }
 
 export function PracticeSummaryScreen({ navigation, route }: Props) {
-  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
-  const practiceState = usePracticeState(isFocused);
+  const practiceState = usePracticeState();
   const { mode, category, formulaId, correctCount, totalCount, elapsedSeconds, answers } = route.params;
 
   const [inspectQuestion, setInspectQuestion] = useState<PracticeQuestion | null>(null);

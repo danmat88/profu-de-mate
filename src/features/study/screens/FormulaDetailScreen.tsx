@@ -1,4 +1,4 @@
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -11,11 +11,10 @@ import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import {
-  getMathReadingScale,
   mathReadingScaleBadge,
   nextMathReadingScale,
   setMathReadingScale,
-  type MathReadingScale,
+  useMathReadingScale,
 } from '../../../shared/storage/localPreferences';
 import { colors, fonts, radii } from '../../../shared/theme';
 import type { AiPracticeExercisePayload, RootStackParamList } from '../../../shared/types';
@@ -54,13 +53,12 @@ type Props = StackScreenProps<RootStackParamList, 'FormulaDetail'>;
  * and 1-tap AI exercise generation tailored directly to the active formula.
  */
 export function FormulaDetailScreen({ navigation, route }: Props) {
-  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
-  const profile = useStudyProfile(isFocused);
+  const profile = useStudyProfile();
 
   const sequenceIds = useMemo(
     () => (route.params.formulaIds && route.params.formulaIds.length > 0
@@ -74,7 +72,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
     direction: 0,
     animate: false,
   });
-  const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
+  const readingScale = useMathReadingScale();
   const [aiSheetOpen, setAiSheetOpen] = useState(false);
   const [aiSheetEverOpened, setAiSheetEverOpened] = useState(false);
 
@@ -159,12 +157,8 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
 
   const cycleScale = useCallback(() => {
     Haptics.selection();
-    setReadingScale((current) => {
-      const next = nextMathReadingScale(current);
-      setMathReadingScale(next);
-      return next;
-    });
-  }, []);
+    setMathReadingScale(nextMathReadingScale(readingScale));
+  }, [readingScale]);
 
   const stepTo = useCallback((targetId: string | undefined, stepDirection: -1 | 1) => {
     if (!targetId) return;

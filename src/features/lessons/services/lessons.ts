@@ -7,6 +7,7 @@ import { firebaseUserSessionKey, initializeFirebaseServices } from '../../../sha
 
 type LessonListener = (lessons: StoredLesson[]) => void;
 type LessonErrorListener = (error: Error) => void;
+type LessonFavoriteChangeListener = (lessonId: string, isFavorite: boolean) => void;
 let favoriteLessonsCache: StoredLesson[] | undefined;
 let favoriteLessonsCacheSessionKey: string | null = null;
 let favoriteLessonsPrewarm: Promise<void> | null = null;
@@ -17,6 +18,7 @@ let warming = false;
 let cacheGeneration = 0;
 const warmSubscribers = new Set<{ onChange: LessonListener; onError: LessonErrorListener }>();
 const cacheListeners = new Set<() => void>();
+const favoriteChangeListeners = new Set<LessonFavoriteChangeListener>();
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SAVED_RETENTION_MS = 400 * DAY_MS;
 const RETENTION_REFRESH_WINDOW_MS = 300 * DAY_MS;
@@ -50,10 +52,21 @@ export function getCachedFavoriteLessons(): StoredLesson[] | undefined {
     : undefined;
 }
 
+function notifyFavoriteChangeListeners(lessonId: string, isFavorite: boolean): void {
+  favoriteChangeListeners.forEach((listener) => listener(lessonId, isFavorite));
+}
+
 export function subscribeFavoriteLessonsCache(listener: () => void): () => void {
   cacheListeners.add(listener);
   return () => {
     cacheListeners.delete(listener);
+  };
+}
+
+export function subscribeLessonFavoriteChanges(listener: LessonFavoriteChangeListener): () => void {
+  favoriteChangeListeners.add(listener);
+  return () => {
+    favoriteChangeListeners.delete(listener);
   };
 }
 
@@ -309,6 +322,7 @@ export async function setLessonFavorite(lessonId: string, isFavorite: boolean): 
         timer = setTimeout(resolve, OFFLINE_FAVORITE_WRITE_TIMEOUT_MS);
       }),
     ]);
+    notifyFavoriteChangeListeners(lessonId, isFavorite);
   } finally {
     if (timer) clearTimeout(timer);
     void writePromise.catch(() => undefined);

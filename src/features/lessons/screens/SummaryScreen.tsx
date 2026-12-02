@@ -12,13 +12,12 @@ import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { useScreenMotionActive, useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import {
-  getMathReadingScale,
   hasSeenSaveCoach,
   markSaveCoachSeen,
   mathReadingScaleBadge,
   nextMathReadingScale,
   setMathReadingScale,
-  type MathReadingScale,
+  useMathReadingScale,
 } from '../../../shared/storage/localPreferences';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../shared/types';
@@ -46,7 +45,7 @@ import { MathDocumentView } from '../../math/components/MathDocumentView';
 import { contentToAccessibleText } from '../../math/utils/mathContent';
 import type { MathDocumentDefinition, MathDocumentTone } from '../../math/utils/mathDocument';
 import { RemoveFromNotebookModal } from '../components/RemoveFromNotebookModal';
-import { setLessonFavorite } from '../services/lessons';
+import { setLessonFavorite, subscribeLessonFavoriteChanges } from '../services/lessons';
 import { formatLessonShareMessage } from '../utils/lessonShare';
 
 type Props = StackScreenProps<RootStackParamList, 'Summary'>;
@@ -71,7 +70,7 @@ export function SummaryScreen({ navigation, route }: Props) {
   const [removingFromNotebook, setRemovingFromNotebook] = useState(false);
   const [removeError, setRemoveError] = useState(false);
   const [showSaveCoach, setShowSaveCoach] = useState(false);
-  const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
+  const readingScale = useMathReadingScale();
   const [celebrationReady, setCelebrationReady] = useState(reducedMotion);
   const [hasWideHorizontalScroll, setHasWideHorizontalScroll] = useState(false);
   const [tabState, setTabState] = useState<{ tab: SummaryTab; direction: -1 | 0 | 1 }>({
@@ -334,11 +333,7 @@ export function SummaryScreen({ navigation, route }: Props) {
 
   const cycleReadingScale = () => {
     Haptics.selection();
-    setReadingScale((currentScale) => {
-      const nextScale = nextMathReadingScale(currentScale);
-      setMathReadingScale(nextScale);
-      return nextScale;
-    });
+    setMathReadingScale(nextMathReadingScale(readingScale));
     playRibbonSweep();
   };
 
@@ -353,6 +348,12 @@ export function SummaryScreen({ navigation, route }: Props) {
   useEffect(() => {
     if (removeConfirmOpen) setRemoveEverOpened(true);
   }, [removeConfirmOpen]);
+
+  useEffect(() => subscribeLessonFavoriteChanges((changedLessonId, nextFavorite) => {
+    if (changedLessonId === route.params.lessonId) {
+      setSaved(nextFavorite);
+    }
+  }), [route.params.lessonId]);
 
   const toggleSaved = async () => {
     if (saveLocked.current || removingFromNotebook) return;

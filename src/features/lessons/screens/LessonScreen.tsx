@@ -13,10 +13,10 @@ import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { useScreenMotionActive, useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import {
-  getMathReadingScale,
   mathReadingScaleBadge,
   nextMathReadingScale,
   setMathReadingScale,
+  useMathReadingScale,
   type MathReadingScale,
 } from '../../../shared/storage/localPreferences';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
@@ -49,7 +49,7 @@ import type { MathDocumentDefinition, MathDocumentTone } from '../../math/utils/
 import { LessonRoadmapModal } from '../components/LessonRoadmapModal';
 import { RemoveFromNotebookModal } from '../components/RemoveFromNotebookModal';
 import { forgetLessonPresentation, markLessonPresentationReady } from '../services/lessonPresentation';
-import { setLessonFavorite } from '../services/lessons';
+import { setLessonFavorite, subscribeLessonFavoriteChanges } from '../services/lessons';
 import { formatLessonShareMessage } from '../utils/lessonShare';
 
 type Props = StackScreenProps<RootStackParamList, 'Lesson'>;
@@ -667,7 +667,7 @@ export function LessonScreen({ navigation, route }: Props) {
   const [alternate, setAlternate] = useState(false);
   const [problemOpen, setProblemOpen] = useState(false);
   const [roadmapOpen, setRoadmapOpen] = useState(false);
-  const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
+  const readingScale = useMathReadingScale();
   const [saved, setSaved] = useState(route.params.isFavorite ?? false);
   const { toast, showToast } = useActionToast();
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
@@ -902,11 +902,7 @@ export function LessonScreen({ navigation, route }: Props) {
 
   const cycleReadingScale = () => {
     Haptics.selection();
-    setReadingScale((currentScale) => {
-      const nextScale = nextMathReadingScale(currentScale);
-      setMathReadingScale(nextScale);
-      return nextScale;
-    });
+    setMathReadingScale(nextMathReadingScale(readingScale));
     playRibbonSweep();
   };
 
@@ -939,6 +935,12 @@ export function LessonScreen({ navigation, route }: Props) {
   useEffect(() => {
     if (removeConfirmOpen) setRemoveEverOpened(true);
   }, [removeConfirmOpen]);
+
+  useEffect(() => subscribeLessonFavoriteChanges((changedLessonId, nextFavorite) => {
+    if (changedLessonId === route.params.lessonId) {
+      setSaved(nextFavorite);
+    }
+  }), [route.params.lessonId]);
 
   const toggleSaved = async () => {
     if (saveLocked.current || removingFromNotebook) return;

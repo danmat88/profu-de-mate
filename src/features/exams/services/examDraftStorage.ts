@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import { useFocusedStore } from '../../../shared/hooks/useFocusedStore';
+import { useSyncExternalStore } from 'react';
 import { sanitizeExamDraft, type ExamSimulationDraft } from '../utils/examDraft';
 
 const draftFile = new File(Paths.document, 'study-exam-draft-v1.json');
@@ -62,8 +62,8 @@ export function subscribeExamDraft(listener: () => void): () => void {
   };
 }
 
-export function useExamDraft(enabled = true): ExamSimulationDraft | null {
-  return useFocusedStore(subscribeExamDraft, getExamDraft, enabled);
+export function useExamDraft(): ExamSimulationDraft | null {
+  return useSyncExternalStore(subscribeExamDraft, getExamDraft, getExamDraft);
 }
 
 export function saveExamDraft(draft: ExamSimulationDraft): ExamSimulationDraft | null {

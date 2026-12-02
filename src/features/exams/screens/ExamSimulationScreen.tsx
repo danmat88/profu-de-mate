@@ -21,11 +21,10 @@ import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import * as Haptics from '../../../shared/services/haptics';
 import {
-  getMathReadingScale,
   mathReadingScaleBadge,
   nextMathReadingScale,
   setMathReadingScale,
-  type MathReadingScale,
+  useMathReadingScale,
 } from '../../../shared/storage/localPreferences';
 import { colors, fonts, radii } from '../../../shared/theme';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
@@ -197,7 +196,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
-  const { keyboardInset, keyboardVisible } = useKeyboardHeight();
+  const { keyboardInset, keyboardVisible } = useKeyboardHeight(isFocused);
   const { runAfterKeyboardDismiss } = useAfterKeyboardDismiss(keyboardVisible);
   const { authSessionKey, access, refresh: refreshAccess, applyServerAccess } = useCommercial();
   const { variantId, scope, fresh } = route.params;
@@ -236,7 +235,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     animate: false,
   });
   const [timeExpired, setTimeExpired] = useState(() => initialRemainingSeconds === 0);
-  const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
+  const readingScale = useMathReadingScale();
   const [choiceAnswers, setChoiceAnswers] = useState<Record<string, number>>(
     () => initialDraft?.choiceAnswers ?? {},
   );
@@ -494,12 +493,8 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     if (gradingBusy) return;
     Keyboard.dismiss();
     Haptics.selection();
-    setReadingScale((current) => {
-      const next = nextMathReadingScale(current);
-      setMathReadingScale(next);
-      return next;
-    });
-  }, [gradingBusy]);
+    setMathReadingScale(nextMathReadingScale(readingScale));
+  }, [gradingBusy, readingScale]);
 
   const isItemAnswered = useCallback((itemId: string, kind: ExamItemKind): boolean => {
     if (kind === 'choice') return choiceAnswers[itemId] !== undefined;

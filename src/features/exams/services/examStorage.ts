@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import { useFocusedStore } from '../../../shared/hooks/useFocusedStore';
+import { useSyncExternalStore } from 'react';
 import { recordDailyStudyActivity } from '../../practice/services/practiceStorage';
 import type { ExamGuideId } from '../../study/types';
 import type { ExamSimulationRecord, ExamSimulationScope } from '../types';
@@ -149,8 +149,8 @@ export function subscribeExamHistory(listener: () => void): () => void {
   };
 }
 
-export function useExamHistory(enabled = true): ExamHistoryState {
-  return useFocusedStore(subscribeExamHistory, getExamHistory, enabled);
+export function useExamHistory(): ExamHistoryState {
+  return useSyncExternalStore(subscribeExamHistory, getExamHistory, getExamHistory);
 }
 
 export function recordExamSimulation(record: ExamSimulationRecord): ExamHistoryState {

@@ -9,6 +9,18 @@ const PENDING_ANALYSIS_MAX_AGE_MS = 30 * 60 * 1000;
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 let preparedSnapshot: PendingAnalysis | null | undefined;
 let revision = 0;
+const pendingListeners = new Set<() => void>();
+
+function emitPendingAnalysis(): void {
+  pendingListeners.forEach((listener) => listener());
+}
+
+export function subscribePendingAnalysis(listener: () => void): () => void {
+  pendingListeners.add(listener);
+  return () => {
+    pendingListeners.delete(listener);
+  };
+}
 
 type PendingBase = {
   userId: string;
@@ -69,6 +81,7 @@ export function savePendingWrittenMath(mode: FlowMode, math: WrittenMathProblem,
     getPendingFile().write(JSON.stringify(pending));
     revision += 1;
     preparedSnapshot = pending;
+    emitPendingAnalysis();
     return true;
   } catch { return false; }
 }
@@ -88,6 +101,7 @@ export function savePendingAnalysis(mode: FlowMode, image: CapturedImage, reques
     getPendingFile().write(JSON.stringify(pending));
     revision += 1;
     preparedSnapshot = pending;
+    emitPendingAnalysis();
     return true;
   } catch {
     return false;
@@ -96,6 +110,7 @@ export function savePendingAnalysis(mode: FlowMode, image: CapturedImage, reques
 
 export function clearPendingAnalysis(expectedRequestId?: string): void {
   if (expectedRequestId !== undefined && preparedSnapshot?.requestId !== expectedRequestId) return;
+  const hadSnapshot = preparedSnapshot !== null && preparedSnapshot !== undefined;
   revision += 1;
   preparedSnapshot = null;
   try {
@@ -104,6 +119,7 @@ export function clearPendingAnalysis(expectedRequestId?: string): void {
   } catch {
     // A later startup can invalidate an unreadable marker.
   }
+  if (hadSnapshot) emitPendingAnalysis();
 }
 
 /** Removes only the temporary pending photograph, never saved notebook data. */
@@ -129,7 +145,9 @@ export async function preparePendingAnalysisOnStartup(): Promise<PendingAnalysis
     const file = getPendingFile();
     if (!file.exists) {
       clearTemporaryCapturedImagesOnStartup();
+      const changed = preparedSnapshot !== null;
       preparedSnapshot = null;
+      if (changed) emitPendingAnalysis();
       return null;
     }
 
@@ -145,7 +163,9 @@ export async function preparePendingAnalysisOnStartup(): Promise<PendingAnalysis
     } else {
       clearTemporaryCapturedImagesOnStartup();
     }
+    const changed = preparedSnapshot?.requestId !== value.requestId || preparedSnapshot?.mode !== value.mode;
     preparedSnapshot = value;
+    if (changed) emitPendingAnalysis();
     return value;
   } catch {
     if (startedRevision !== revision) return getPreparedPendingAnalysis() ?? null;

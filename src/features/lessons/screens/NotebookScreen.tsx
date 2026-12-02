@@ -55,7 +55,7 @@ import { toggleFormulaFavoriteWithToast } from '../../study/utils/favoriteFormul
 import { getFormulaById } from '../../study/utils/studyDocumentBuilder';
 import { LessonCardMathPreview } from '../components/LessonCardMathPreview';
 import { RemoveFromNotebookModal } from '../components/RemoveFromNotebookModal';
-import { getCachedFavoriteLessons, setLessonFavorite, subscribeToFavoriteLessons } from '../services/lessons';
+import { getCachedFavoriteLessons, setLessonFavorite, subscribeFavoriteLessonsCache, subscribeToFavoriteLessons } from '../services/lessons';
 import { formatLessonShareMessage } from '../utils/lessonShare';
 import {
   filterNotebookLessons,
@@ -807,8 +807,8 @@ export function NotebookScreen({
   const screenMotionActive = useScreenMotionActive(navigation, reducedMotion);
   const motionActive = screenMotionActive && active;
   const { authSessionKey } = useCommercial();
-  const studyProfile = useStudyProfile(active);
-  const practiceState = usePracticeState(active);
+  const studyProfile = useStudyProfile();
+  const practiceState = usePracticeState();
   const [syncedSessionKey, setSyncedSessionKey] = useState(authSessionKey);
   const [sectionState, setSectionState] = useState<{
     section: NotebookSection;
@@ -874,6 +874,19 @@ export function NotebookScreen({
 
   useEffect(() => {
     activeSessionKeyRef.current = authSessionKey;
+  }, [authSessionKey]);
+
+  useEffect(() => {
+    if (!authSessionKey) return undefined;
+    const syncFromCache = () => {
+      const cached = getCachedFavoriteLessons();
+      if (cached === undefined) return;
+      setNotes((current) => (sameLessonList(current, cached) ? current : cached));
+      setLoading(false);
+      setLoadError(false);
+    };
+    syncFromCache();
+    return subscribeFavoriteLessonsCache?.(syncFromCache);
   }, [authSessionKey]);
 
   useFocusEffect(useCallback(() => {

@@ -152,9 +152,9 @@ export function StudioScreen() {
   const screenFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenFocusedRef = useRef(true);
   const { keyboardVisible } = useKeyboardHeight(screenFocused);
-  const profile = useStudyProfile(screenFocused);
-  const practiceState = usePracticeState(screenFocused);
-  const examDraft = useExamDraft(screenFocused);
+  const profile = useStudyProfile();
+  const practiceState = usePracticeState();
+  const examDraft = useExamDraft();
 
   const [activeTab, setActiveTab] = useState<StudioTabId>('solve');
   const [settledTab, setSettledTab] = useState<StudioTabId>('solve');
@@ -262,15 +262,14 @@ export function StudioScreen() {
       clearTimeout(screenFocusTimerRef.current);
       screenFocusTimerRef.current = null;
     }
-    // Defer focus/blur state flips past the transition frame so leaving or
-    // returning to Home never synchronously re-renders the entire 3-tab tree
-    // mid-slide.
+    const nextSavedCount = getCachedFavoriteLessons()?.length ?? 0;
+    setSavedLessonsCount((prev) => (prev === nextSavedCount ? prev : nextSavedCount));
+    // Defer idle motion focus/blur flips past the transition frame so leaving or
+    // returning to Home never wakes looping animations mid-slide.
     screenFocusTimerRef.current = setTimeout(() => {
       screenFocusTimerRef.current = null;
       if (!screenFocusedRef.current) return;
       setScreenFocused(true);
-      const nextSavedCount = getCachedFavoriteLessons()?.length ?? 0;
-      setSavedLessonsCount((prev) => (prev === nextSavedCount ? prev : nextSavedCount));
     }, 230);
 
     const confirmed = hasConfirmedAgeEligibility();

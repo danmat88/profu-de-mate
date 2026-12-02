@@ -27,11 +27,10 @@ import { initializeVerifiedFirebaseServices } from '../../../shared/services/fir
 import { withDeadline } from '../../../shared/utils/latestTask';
 import * as Haptics from '../../../shared/services/haptics';
 import {
-  getMathReadingScale,
   mathReadingScaleBadge,
   nextMathReadingScale,
   setMathReadingScale,
-  type MathReadingScale,
+  useMathReadingScale,
 } from '../../../shared/storage/localPreferences';
 import { colors, fonts, radii } from '../../../shared/theme';
 import type {
@@ -192,7 +191,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   const { keyboardInset, keyboardVisible } = useKeyboardHeight(isFocused);
   const { runAfterKeyboardDismiss, cancelPending: cancelPendingKeyboardAction } = useAfterKeyboardDismiss(keyboardVisible);
   const { access, refresh: refreshAccess, applyServerAccess } = useCommercial();
-  const practiceState = usePracticeState(isFocused);
+  const practiceState = usePracticeState();
   const { mode, category, formulaId, questionId, aiExercise } = route.params;
   const isTargetedMistake = mode === 'mistakes' && Boolean(questionId);
 
@@ -229,7 +228,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   const [lastCorrect, setLastCorrect] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [answers, setAnswers] = useState<PracticeSummaryAnswerItem[]>([]);
-  const [readingScale, setReadingScale] = useState<MathReadingScale>(() => getMathReadingScale());
+  const readingScale = useMathReadingScale();
   const [explanationOpen, setExplanationOpen] = useState(false);
   const [explanationEverOpened, setExplanationEverOpened] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
@@ -418,12 +417,8 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     if (aiBusy) return;
     Keyboard.dismiss();
     Haptics.selection();
-    setReadingScale((current) => {
-      const next = nextMathReadingScale(current);
-      setMathReadingScale(next);
-      return next;
-    });
-  }, [aiBusy]);
+    setMathReadingScale(nextMathReadingScale(readingScale));
+  }, [aiBusy, readingScale]);
 
   const remainingOtherMistakeIds = useMemo(
     () => practiceState.wrongQuestionIds.filter((id) => id !== currentQuestion?.id),

@@ -12,6 +12,7 @@ import {
   discardPendingAnalysis,
   getPreparedPendingAnalysis,
   preparePendingAnalysisOnStartup,
+  subscribePendingAnalysis,
   type PendingAnalysis,
 } from '../../analysis/services/pendingAnalysis';
 import {
@@ -120,10 +121,21 @@ export function HomeScreen(props?: HomeScreenProps) {
         return previous.latestTitle === next.latestTitle && previous.count === next.count ? previous : next;
       });
     };
+    const syncPending = () => {
+      setPendingAnalysis((previous) => {
+        const next = getPreparedPendingAnalysis() ?? null;
+        return previous?.requestId === next?.requestId && previous?.mode === next?.mode ? previous : next;
+      });
+    };
     syncPreview();
-    setPendingAnalysis(getPreparedPendingAnalysis() ?? null);
+    syncPending();
     setGalleryError(null);
-    return subscribeFavoriteLessonsCache?.(syncPreview);
+    const unsubLessons = subscribeFavoriteLessonsCache?.(syncPreview);
+    const unsubPending = subscribePendingAnalysis?.(syncPending);
+    return () => {
+      unsubLessons?.();
+      unsubPending?.();
+    };
   }, [authSessionKey]);
 
   useFocusEffect(useCallback(() => {

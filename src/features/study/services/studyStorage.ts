@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import { useFocusedStore } from '../../../shared/hooks/useFocusedStore';
+import { useSyncExternalStore } from 'react';
 import { STUDY_TRACKS, type StudyTrackId } from '../types';
 
 export type StudyProfile = {
@@ -110,8 +110,8 @@ export function subscribeStudyProfile(listener: () => void): () => void {
   };
 }
 
-export function useStudyProfile(enabled = true): StudyProfile {
-  return useFocusedStore(subscribeStudyProfile, getStudyProfile, enabled);
+export function useStudyProfile(): StudyProfile {
+  return useSyncExternalStore(subscribeStudyProfile, getStudyProfile, getStudyProfile);
 }
 
 export function setStudyTrack(track: StudyTrackId): StudyProfile {

@@ -1,4 +1,4 @@
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -39,15 +39,14 @@ import { computeCategoryStats } from '../utils/practiceEngine';
 type Props = StackScreenProps<RootStackParamList, 'PracticeHub'>;
 
 export function PracticeHubScreen({ navigation }: Props) {
-  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
-  const studyProfile = useStudyProfile(isFocused);
-  const practiceState = usePracticeState(isFocused);
+  const studyProfile = useStudyProfile();
+  const practiceState = usePracticeState();
 
   const [trackSheetOpen, setTrackSheetOpen] = useState(false);
   const [trackSheetEverOpened, setTrackSheetEverOpened] = useState(false);

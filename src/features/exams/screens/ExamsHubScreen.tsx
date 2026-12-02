@@ -1,4 +1,4 @@
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -66,16 +66,15 @@ const VARIANT_TRACK_BORDER = 1.2;
 const VARIANT_TRACK_GAP = 6;
 
 export function ExamsHubScreen({ navigation, route }: Props) {
-  const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
   const { gutter, contentWidth } = useResponsiveLayout(frame);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
-  const studyProfile = useStudyProfile(isFocused);
-  const history = useExamHistory(isFocused);
-  const savedDraft = useExamDraft(isFocused);
+  const studyProfile = useStudyProfile();
+  const history = useExamHistory();
+  const savedDraft = useExamDraft();
 
   const defaultExamId = route.params?.examId ?? getStudyTrackMeta(studyProfile.track).examGuideId;
   const [examId, setExamId] = useState<ExamGuideRouteId>(defaultExamId);

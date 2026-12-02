@@ -64,7 +64,7 @@ export function FormulasScreen({ navigation, route }: Props) {
   const { keyboardInset, keyboardVisible } = useKeyboardHeight(isFocused);
   const transitionSettled = useTransitionSettled(navigation, reducedMotion);
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
-  const profile = useStudyProfile(isFocused);
+  const profile = useStudyProfile();
   const trackMeta = getStudyTrackMeta(profile.track);
 
   const [queryText, setQueryText] = useState('');
