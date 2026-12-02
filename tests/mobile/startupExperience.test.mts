@@ -99,6 +99,8 @@ test('native splash hands off only after the branded scene and image are painted
   assert.match(splashSource, /onLayout=\{handleSceneLayout\}/);
   assert.match(splashSource, /if \(!sceneReady \|\| !imageReady \|\| !visualsReady\) return/);
   assert.match(splashSource, /SplashScreen\.hideAsync\(\)/);
+  assert.match(splashSource, /\.finally\(scheduleAfterHide\)/);
+  assert.match(splashSource, /launchChoreography/);
   assert.match(splashSource, /Animated\.timing\(curtainExit,/);
 });
 

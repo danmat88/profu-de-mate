@@ -171,6 +171,9 @@ export function StudioScreen() {
   const [ageConsentConfirmed, setAgeConsentConfirmed] = useState<boolean>(
     () => hasConfirmedAgeEligibility(),
   );
+  const [homePrewarmed, setHomePrewarmed] = useState<boolean>(
+    () => hasConfirmedAgeEligibility(),
+  );
   const [postOnboardingReveal, setPostOnboardingReveal] = useState<boolean>(
     () => hasConfirmedAgeEligibility(),
   );
@@ -236,6 +239,22 @@ export function StudioScreen() {
     return () => clearTimeout(timer);
   }, [effectiveHomeMotionReady, reducedMotion]);
 
+  // Pre-warm Home quietly underneath WelcomeOnboardingScreen strictly after
+  // onboarding entrance settles so confirming age unveils Home identically to
+  // Splash -> Home with zero cold-mount freeze mid-curtain.
+  useEffect(() => {
+    if (ageConsentConfirmed || homePrewarmed || !motionReady) return undefined;
+    if (reducedMotion) {
+      setHomePrewarmed(true);
+      return undefined;
+    }
+    const delayMs = onboardingFromReset ? 620 : 1_250;
+    const timer = setTimeout(() => {
+      setHomePrewarmed(true);
+    }, delayMs);
+    return () => clearTimeout(timer);
+  }, [ageConsentConfirmed, homePrewarmed, motionReady, onboardingFromReset, reducedMotion]);
+
   // Pre-warm offscreen Învață and Caiet tabs quietly after onboarding is done and Home entrance settles.
   useEffect(() => {
     if (!effectiveHomeMotionReady || !ageConsentConfirmed) return undefined;
@@ -278,6 +297,7 @@ export function StudioScreen() {
       clearCurtainHandoff();
       if (initialAgeConfirmedRef.current) setOnboardingFromReset(true);
       setOpenedFromOnboarding(false);
+      setHomePrewarmed(false);
       setCurtainPhase('idle');
       setPostOnboardingReveal(false);
       curtainCover.setValue(0);
@@ -397,8 +417,9 @@ export function StudioScreen() {
     });
   }, [navigation, refreshAccess, selectTab, showToast]);
   // Sweep the curved Royal-Violet canopy down over Onboarding to full screen,
-  // swap invisibly onto Home behind the opaque curtain, then dissolve silently
-  // onto HomeSurface fullSplashCurtain so Home unveils identically to Splash.
+  // dismiss Onboarding invisibly behind the opaque curtain over the already
+  // pre-warmed Home, then dissolve seamlessly onto HomeSurface fullSplashCurtain
+  // so Home unveils identically to Splash with zero freeze and zero stall.
   const handleConfirmAgeEligibility = useCallback((group: AgeEligibilityGroup, track: StudyTrackId | null) => {
     saveAgeEligibilityConfirmation(group);
     if (track) {
@@ -407,6 +428,7 @@ export function StudioScreen() {
     initialAgeConfirmedRef.current = true;
     coldLaunchHandoffCompleted = true;
     setOpenedFromOnboarding(true);
+    setHomePrewarmed(true);
     clearCurtainHandoff();
 
     if (reducedMotion) {
@@ -424,24 +446,24 @@ export function StudioScreen() {
     const coverTimer = setTimeout(() => {
       const coverAnim = Animated.timing(curtainCover, {
         toValue: 1,
-        duration: 300,
-        easing: Easing.bezier(0.36, 0, 0.2, 1),
+        duration: 360,
+        easing: Easing.bezier(0.32, 0, 0.16, 1),
         useNativeDriver: true,
       });
       curtainAnimsRef.current.push(coverAnim);
       coverAnim.start();
-    }, 70);
+    }, 150);
 
     const swapTimer = setTimeout(() => {
       curtainCover.stopAnimation();
       curtainCover.setValue(1);
       setAgeConsentConfirmed(true);
-    }, 385);
+    }, 520);
 
     const revealTimer = setTimeout(() => {
       setPostOnboardingReveal(true);
       setCurtainPhase('dissolving');
-      const dissolveDuration = hasAccessRef.current ? 95 : 220;
+      const dissolveDuration = hasAccessRef.current ? 75 : 220;
       const dissolveAnim = Animated.timing(curtainDissolve, {
         toValue: 1,
         duration: dissolveDuration,
@@ -450,11 +472,11 @@ export function StudioScreen() {
       });
       curtainAnimsRef.current.push(dissolveAnim);
       dissolveAnim.start();
-    }, 455);
+    }, 550);
 
     const finishTimer = setTimeout(() => {
       setCurtainPhase('idle');
-    }, hasAccessRef.current ? 570 : 700);
+    }, hasAccessRef.current ? 650 : 800);
 
     curtainTimersRef.current.push(coverTimer, swapTimer, revealTimer, finishTimer);
   }, [clearCurtainHandoff, curtainCover, curtainDissolve, reducedMotion]);
@@ -481,7 +503,7 @@ export function StudioScreen() {
     () => ({
       opacity: Animated.multiply(
         curtainCover.interpolate({
-          inputRange: [0, 0.36, 1],
+          inputRange: [0, 0.24, 1],
           outputRange: [0, 1, 1],
           extrapolate: 'clamp',
         }),
@@ -545,9 +567,111 @@ export function StudioScreen() {
   const hasStudyAlerts = wrongCount > 0 || Boolean(pausedExam);
 
   const curtainActive = curtainPhase !== 'idle';
+  const showHomeLayer = ageConsentConfirmed || homePrewarmed;
 
   return (
     <View style={styles.stageRoot}>
+      {showHomeLayer ? (
+        <View
+          pointerEvents={ageConsentConfirmed ? 'auto' : 'none'}
+          importantForAccessibility={ageConsentConfirmed ? 'yes' : 'no-hide-descendants'}
+          accessibilityElementsHidden={!ageConsentConfirmed}
+          style={styles.homeLayer}
+        >
+          <HomeMotionReadyContext.Provider value={effectiveHomeMotionReady}>
+            <View style={styles.root}>
+              <ComicBackdrop />
+              {ageConsentConfirmed && statusBarReady && screenFocused && activeTab === 'solve' && !access ? (
+                <StatusBar style="dark" />
+              ) : null}
+              <View style={styles.contentStage}>
+                <Animated.View
+                  collapsable={false}
+                  style={[styles.rail, railAnimatedStyle]}
+                >
+                  {/* Pane 0: Rezolvă (Home) */}
+                  <View
+                    pointerEvents={activeTab === 'solve' ? 'auto' : 'none'}
+                    importantForAccessibility={activeTab === 'solve' ? 'yes' : 'no-hide-descendants'}
+                    style={[styles.pane, { width: stageWidth }]}
+                  >
+                    <MemoHomePane
+                      active={ageConsentConfirmed && screenFocused && settledTab === 'solve' && activeTab === 'solve'}
+                      animateSkyDome={false}
+                      splashCurtain={Boolean(access)}
+                      fromOnboardingCurtain={openedFromOnboarding}
+                      bottomClearance={dockClearance + 8}
+                      studyTrackLabel={trackShortLabel}
+                      studyTrackChosen={profile.hasChosenTrack}
+                      streakDays={streakDays}
+                      wrongCount={wrongCount}
+                      pausedExam={pausedExam}
+                      captureActionRef={captureActionRef}
+                      onOpenStudy={openStudyTab}
+                      onChooseStudyTrack={openHomeTrackPicker}
+                      onOpenNotebookTab={openNotebookTab}
+                    />
+                  </View>
+
+                  {/* Pane 1: Învață */}
+                  <View
+                    pointerEvents={activeTab === 'study' ? 'auto' : 'none'}
+                    importantForAccessibility={activeTab === 'study' ? 'yes' : 'no-hide-descendants'}
+                    style={[styles.pane, { width: stageWidth }]}
+                  >
+                    {mountedTabs.study ? (
+                      <MemoStudyPane
+                        active={ageConsentConfirmed && screenFocused && settledTab === 'study' && activeTab === 'study'}
+                        bottomClearance={dockClearance + 22}
+                      />
+                    ) : null}
+                  </View>
+
+                  {/* Pane 2: Caiet */}
+                  <View
+                    pointerEvents={activeTab === 'notebook' ? 'auto' : 'none'}
+                    importantForAccessibility={activeTab === 'notebook' ? 'yes' : 'no-hide-descendants'}
+                    style={[styles.pane, { width: stageWidth }]}
+                  >
+                    {mountedTabs.notebook ? (
+                      <MemoNotebookPane
+                        active={ageConsentConfirmed && screenFocused && settledTab === 'notebook' && activeTab === 'notebook'}
+                        bottomClearance={keyboardVisible ? 16 : dockClearance + 22}
+                      />
+                    ) : null}
+                  </View>
+                </Animated.View>
+              </View>
+
+              {!keyboardVisible ? (
+                <StudioTabBar
+                  activeTab={activeTab}
+                  ready={effectiveHomeMotionReady}
+                  active={ageConsentConfirmed && screenFocused}
+                  enterDelay={openedFromOnboarding ? 355 : 440}
+                  enterDuration={520}
+                  notebookBadgeCount={notebookBadgeCount}
+                  studyDot={hasStudyAlerts}
+                  onSelect={selectTab}
+                  onQuickCapture={handleQuickCapture}
+                />
+              ) : null}
+
+              {homeTrackSheetEverOpened ? (
+                <StudyTrackSheet
+                  visible={homeTrackSheetOpen}
+                  selectedTrack={profile.hasChosenTrack ? profile.track : null}
+                  onSelect={handleSelectHomeTrack}
+                  onClose={() => setHomeTrackSheetOpen(false)}
+                />
+              ) : null}
+
+              <ActionToast toast={toast} bottomOffset={96} />
+            </View>
+          </HomeMotionReadyContext.Provider>
+        </View>
+      ) : null}
+
       {!ageConsentConfirmed ? (
         <WelcomeOnboardingScreen
           active={screenFocused && motionReady}
@@ -557,99 +681,7 @@ export function StudioScreen() {
           onConfirm={handleConfirmAgeEligibility}
           onOpenLegal={handleOpenLegalFromConsent}
         />
-      ) : (
-        <HomeMotionReadyContext.Provider value={effectiveHomeMotionReady}>
-          <View style={styles.root}>
-            <ComicBackdrop />
-            {statusBarReady && screenFocused && activeTab === 'solve' && !access ? (
-              <StatusBar style="dark" />
-            ) : null}
-            <View style={styles.contentStage}>
-              <Animated.View
-                collapsable={false}
-                style={[styles.rail, railAnimatedStyle]}
-              >
-                {/* Pane 0: Rezolvă (Home) */}
-                <View
-                  pointerEvents={activeTab === 'solve' ? 'auto' : 'none'}
-                  importantForAccessibility={activeTab === 'solve' ? 'yes' : 'no-hide-descendants'}
-                  style={[styles.pane, { width: stageWidth }]}
-                >
-                  <MemoHomePane
-                    active={screenFocused && settledTab === 'solve' && activeTab === 'solve'}
-                    animateSkyDome={false}
-                    splashCurtain={Boolean(access)}
-                    fromOnboardingCurtain={openedFromOnboarding}
-                    bottomClearance={dockClearance + 8}
-                    studyTrackLabel={trackShortLabel}
-                    studyTrackChosen={profile.hasChosenTrack}
-                    streakDays={streakDays}
-                    wrongCount={wrongCount}
-                    pausedExam={pausedExam}
-                    captureActionRef={captureActionRef}
-                    onOpenStudy={openStudyTab}
-                    onChooseStudyTrack={openHomeTrackPicker}
-                    onOpenNotebookTab={openNotebookTab}
-                  />
-                </View>
-
-                {/* Pane 1: Învață */}
-                <View
-                  pointerEvents={activeTab === 'study' ? 'auto' : 'none'}
-                  importantForAccessibility={activeTab === 'study' ? 'yes' : 'no-hide-descendants'}
-                  style={[styles.pane, { width: stageWidth }]}
-                >
-                  {mountedTabs.study ? (
-                    <MemoStudyPane
-                      active={screenFocused && settledTab === 'study' && activeTab === 'study'}
-                      bottomClearance={dockClearance + 22}
-                    />
-                  ) : null}
-                </View>
-
-                {/* Pane 2: Caiet */}
-                <View
-                  pointerEvents={activeTab === 'notebook' ? 'auto' : 'none'}
-                  importantForAccessibility={activeTab === 'notebook' ? 'yes' : 'no-hide-descendants'}
-                  style={[styles.pane, { width: stageWidth }]}
-                >
-                  {mountedTabs.notebook ? (
-                    <MemoNotebookPane
-                      active={screenFocused && settledTab === 'notebook' && activeTab === 'notebook'}
-                      bottomClearance={keyboardVisible ? 16 : dockClearance + 22}
-                    />
-                  ) : null}
-                </View>
-              </Animated.View>
-            </View>
-
-            {!keyboardVisible ? (
-              <StudioTabBar
-                activeTab={activeTab}
-                ready={effectiveHomeMotionReady}
-                active={screenFocused}
-                enterDelay={440}
-                enterDuration={520}
-                notebookBadgeCount={notebookBadgeCount}
-                studyDot={hasStudyAlerts}
-                onSelect={selectTab}
-                onQuickCapture={handleQuickCapture}
-              />
-            ) : null}
-
-            {homeTrackSheetEverOpened ? (
-              <StudyTrackSheet
-                visible={homeTrackSheetOpen}
-                selectedTrack={profile.hasChosenTrack ? profile.track : null}
-                onSelect={handleSelectHomeTrack}
-                onClose={() => setHomeTrackSheetOpen(false)}
-              />
-            ) : null}
-
-            <ActionToast toast={toast} bottomOffset={96} />
-          </View>
-        </HomeMotionReadyContext.Provider>
-      )}
+      ) : null}
 
       {/* Seamless vertical Royal-Violet curtain matching Splash -> Home handoff */}
       {curtainActive ? (
@@ -702,6 +734,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.canvas,
     overflow: 'hidden',
+  },
+  homeLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 0,
   },
   fill: {
     position: 'absolute',

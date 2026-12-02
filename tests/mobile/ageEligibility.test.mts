@@ -53,6 +53,9 @@ test('WelcomeOnboardingScreen blocks Home exclusively until age eligibility is c
   assert.match(onboardingSource, /celebrateBurst/);
 
   assert.match(studioSource, /\{!ageConsentConfirmed \? \(\s*<WelcomeOnboardingScreen/s);
+  assert.match(studioSource, /homePrewarmed/);
+  assert.match(studioSource, /pointerEvents=\{ageConsentConfirmed \? 'auto' : 'none'\}/);
+  assert.match(studioSource, /accessibilityElementsHidden=\{!ageConsentConfirmed\}/);
   assert.match(studioSource, /postOnboardingReveal/);
   assert.match(studioSource, /HomeMotionReadyContext\.Provider value=\{effectiveHomeMotionReady\}/);
   assert.match(studioSource, /navigation\.navigate\('Legal'\)/);

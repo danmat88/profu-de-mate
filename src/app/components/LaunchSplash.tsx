@@ -315,8 +315,8 @@ export function LaunchSplash({
   const emblemRingSize = Math.round(hero.splashOwlSize * 1.02);
   const flightAuraSize = Math.round(hero.splashOwlSize * 1.38);
 
-  // Unhurried cinema pacing — calm anticipation beat before launch.
-  const introSettleMs = onboardingPending ? 720 : 560;
+  // Unhurried cinema pacing — calm anticipation beat after the staged entrance lands.
+  const introSettleMs = onboardingPending ? 800 : 720;
   const celebrateBeatMs = 220;
 
   introSettledRef.current = onIntroSettled;
@@ -344,11 +344,15 @@ export function LaunchSplash({
     finishRef.current();
   }, [notifyIntroSettledOnce, notifyRevealOnce]);
 
-  // Hide native splash seamlessly over matching #5218D2 base, then illuminate the studio stage immediately.
+  // Hide native splash seamlessly over matching #5218D2 base, then play the staged entrance once visible.
   useEffect(() => {
     if (!sceneReady || !imageReady || !visualsReady) return undefined;
     if (!wordmarkReady) return undefined;
     let active = true;
+    let choreographyStarted = false;
+    let revealFrameA: number | undefined;
+    let revealFrameB: number | undefined;
+    let hideFallbackTimer: ReturnType<typeof setTimeout> | undefined;
     let introTimer: ReturnType<typeof setTimeout> | undefined;
     let ambientTimer: ReturnType<typeof setTimeout> | undefined;
     const oneShotAnims: Animated.CompositeAnimation[] = [];
@@ -372,11 +376,14 @@ export function LaunchSplash({
       anim.start();
     };
 
-    const frameId = requestAnimationFrame(() => {
-      void SplashScreen.hideAsync().catch(() => undefined).then(() => {
-        if (active) setNativeSplashHidden(true);
-      });
-      if (!active) return;
+    const launchChoreography = () => {
+      if (!active || choreographyStarted) return;
+      choreographyStarted = true;
+      if (hideFallbackTimer) {
+        clearTimeout(hideFallbackTimer);
+        hideFallbackTimer = undefined;
+      }
+      setNativeSplashHidden(true);
       setIntroStarted(true);
 
       if (reducedMotion) {
@@ -391,14 +398,15 @@ export function LaunchSplash({
         return;
       }
 
-      // Immediate unified studio illumination out of the exact clean #5218D2 native surface.
-      startTiming(gradientReveal, 1, 460, 0);
-      startTiming(owlEnter, 1, 480, 0);
-      startTiming(gridReveal, 1, 460, 20);
-      startTiming(lightReveal, 1, 460, 25);
-      startTiming(copyEnter, 1, 420, 55);
-      startTiming(formulaEnter, 1, 380, 145);
-      startTiming(ribbonEnter, 1, 340, 205);
+      // Staged studio illumination out of the clean #5218D2 native surface:
+      // backdrop & halo ignite -> Profu springs onto stage -> greeting & wordmark frame -> formula & capsule glide in.
+      startTiming(gradientReveal, 1, 480, 0);
+      startTiming(lightReveal, 1, 520, 35);
+      startTiming(gridReveal, 1, 500, 60);
+      startTiming(owlEnter, 1, 540, 90);
+      startTiming(copyEnter, 1, 440, 200);
+      startTiming(formulaEnter, 1, 400, 310);
+      startTiming(ribbonEnter, 1, 360, 380);
 
       ambientTimer = setTimeout(() => {
         if (!active) return;
@@ -406,20 +414,43 @@ export function LaunchSplash({
         loops.push(loop);
         ambientLoopsRef.current.push(loop);
         loop.start();
-      }, 520);
+      }, 650);
 
       introTimer = setTimeout(() => {
         if (active) notifyIntroSettledOnce();
       }, introSettleMs);
+    };
+
+    const scheduleAfterHide = () => {
+      if (!active || choreographyStarted) return;
+      // Wait two Choreographer frames so Android presents the clean #5218D2 base
+      // after native SplashScreen dismissal before frame 1 of the entrance runs.
+      revealFrameA = requestAnimationFrame(() => {
+        if (!active || choreographyStarted) return;
+        revealFrameB = requestAnimationFrame(() => {
+          launchChoreography();
+        });
+      });
+    };
+
+    const frameId = requestAnimationFrame(() => {
+      if (!active) return;
+      hideFallbackTimer = setTimeout(launchChoreography, 320);
+      void SplashScreen.hideAsync()
+        .catch(() => undefined)
+        .finally(scheduleAfterHide);
     });
 
     const introFallback = setTimeout(() => {
       if (active) notifyIntroSettledOnce();
-    }, 1_450);
+    }, 1_800);
 
     return () => {
       active = false;
       cancelAnimationFrame(frameId);
+      if (revealFrameA !== undefined) cancelAnimationFrame(revealFrameA);
+      if (revealFrameB !== undefined) cancelAnimationFrame(revealFrameB);
+      if (hideFallbackTimer) clearTimeout(hideFallbackTimer);
       if (introTimer) clearTimeout(introTimer);
       if (ambientTimer) clearTimeout(ambientTimer);
       clearTimeout(introFallback);
@@ -698,7 +729,7 @@ export function LaunchSplash({
       {
         scale: lightReveal.interpolate({
           inputRange: [0, 1],
-          outputRange: [0.88, 1],
+          outputRange: [0.76, 1],
           extrapolate: 'clamp',
         }),
       },
@@ -806,9 +837,9 @@ export function LaunchSplash({
     transform: [
       {
         scale: Animated.multiply(
-          owlEnter.interpolate({
+          lightReveal.interpolate({
             inputRange: [0, 1],
-            outputRange: [0.82, 1],
+            outputRange: [0.74, 1],
             extrapolate: 'clamp',
           }),
           chromeExit.interpolate({
@@ -819,7 +850,7 @@ export function LaunchSplash({
         ),
       },
     ],
-  }), [chromeExit, lightReveal, owlEnter]);
+  }), [chromeExit, lightReveal]);
 
   // Unhurried, balanced 920ms sweeping banked swoop arc + elastic Pixar micro-bounce on touchdown.
   const owlDockFlightStyle = useMemo(() => ({
@@ -1042,7 +1073,7 @@ export function LaunchSplash({
   // Volume-preserving Pixar squash-and-stretch entrance for the hero owl.
   const owlEnterStyle = useMemo(() => ({
     opacity: owlEnter.interpolate({
-      inputRange: [0, 0.36, 1],
+      inputRange: [0, 0.34, 1],
       outputRange: [0, 1, 1],
       extrapolate: 'clamp',
     }),
@@ -1050,21 +1081,21 @@ export function LaunchSplash({
       {
         translateY: owlEnter.interpolate({
           inputRange: [0, 0.54, 0.78, 1],
-          outputRange: [34, -6, 1.5, 0],
+          outputRange: [42, -8, 2, 0],
           extrapolate: 'clamp',
         }),
       },
       {
         scaleX: owlEnter.interpolate({
           inputRange: [0, 0.5, 0.72, 0.88, 1],
-          outputRange: [0.78, 0.945, 1.05, 0.988, 1],
+          outputRange: [0.72, 0.94, 1.055, 0.988, 1],
           extrapolate: 'clamp',
         }),
       },
       {
         scaleY: owlEnter.interpolate({
           inputRange: [0, 0.5, 0.72, 0.88, 1],
-          outputRange: [0.85, 1.05, 0.955, 1.012, 1],
+          outputRange: [0.8, 1.06, 0.95, 1.012, 1],
           extrapolate: 'clamp',
         }),
       },
@@ -1160,6 +1191,30 @@ export function LaunchSplash({
     ],
   })), [victoryBurst]);
 
+  const moodPillEnterStyle = useMemo(() => ({
+    opacity: copyEnter.interpolate({
+      inputRange: [0, 0.65, 1],
+      outputRange: [0, 1, 1],
+      extrapolate: 'clamp',
+    }),
+    transform: [
+      {
+        translateY: copyEnter.interpolate({
+          inputRange: [0, 1],
+          outputRange: [-14, 0],
+          extrapolate: 'clamp',
+        }),
+      },
+      {
+        scale: copyEnter.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.92, 1],
+          extrapolate: 'clamp',
+        }),
+      },
+    ],
+  }), [copyEnter]);
+
   const copyEnterStyle = useMemo(() => ({
     opacity: copyEnter.interpolate({
       inputRange: [0, 0.65, 1],
@@ -1170,7 +1225,14 @@ export function LaunchSplash({
       {
         translateY: copyEnter.interpolate({
           inputRange: [0, 1],
-          outputRange: [16, 0],
+          outputRange: [22, 0],
+          extrapolate: 'clamp',
+        }),
+      },
+      {
+        scale: copyEnter.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.94, 1],
           extrapolate: 'clamp',
         }),
       },
@@ -1187,14 +1249,14 @@ export function LaunchSplash({
       {
         translateY: formulaEnter.interpolate({
           inputRange: [0, 1],
-          outputRange: [12, 0],
+          outputRange: [16, 0],
           extrapolate: 'clamp',
         }),
       },
       {
         scale: formulaEnter.interpolate({
           inputRange: [0, 1],
-          outputRange: [0.94, 1],
+          outputRange: [0.9, 1],
           extrapolate: 'clamp',
         }),
       },
@@ -1211,7 +1273,14 @@ export function LaunchSplash({
       {
         translateY: ribbonEnter.interpolate({
           inputRange: [0, 1],
-          outputRange: [10, 0],
+          outputRange: [14, 0],
+          extrapolate: 'clamp',
+        }),
+      },
+      {
+        scale: ribbonEnter.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.94, 1],
           extrapolate: 'clamp',
         }),
       },
@@ -1361,7 +1430,7 @@ export function LaunchSplash({
           pointerEvents="none"
           style={[styles.moodPillPos, { top: moodPillTop }, chromeExitStyle]}
         >
-          <Animated.View style={[styles.moodPillShadow, copyEnterStyle]}>
+          <Animated.View style={[styles.moodPillShadow, moodPillEnterStyle]}>
             <CachedOutsetShadow
               borderRadius={radii.pill}
               shadow={SPLASH_SHADOWS.glassOutset}

@@ -1707,7 +1707,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 });
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.canvas },
+  safe: { flex: 1, backgroundColor: colors.canvas, zIndex: 5 },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   scrollExitWrap: { flex: 1, minHeight: 0, zIndex: 1 },
   scroll: { flex: 1 },
