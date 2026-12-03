@@ -8,7 +8,6 @@ import { beginAppTransition } from '../../../shared/context/TransitionMotionCont
 import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
-import { useTodayDateKey } from '../../../shared/hooks/useTodayDateKey';
 import { useScreenMotionActive, useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
@@ -34,14 +33,8 @@ import { StudyTrackSheet } from '../../study/components/StudyTrackSheet';
 import { setStudyTrack, useStudyProfile } from '../../study/services/studyStorage';
 import { getStudyTrackMeta, type StudyTrackId } from '../../study/types';
 import { AiPracticeSheet } from '../components/AiPracticeSheet';
-import { StreakInfoSheet } from '../components/StreakInfoSheet';
 import { PRACTICE_BANK } from '../data/practiceBank';
-import {
-  getActiveStreakDays,
-  getDailyXp,
-  isStreakCompletedToday,
-  usePracticeState,
-} from '../services/practiceStorage';
+import { usePracticeState } from '../services/practiceStorage';
 import { computeCategoryStats } from '../utils/practiceEngine';
 
 type Props = StackScreenProps<RootStackParamList, 'PracticeHub'>;
@@ -60,20 +53,13 @@ export function PracticeHubScreen({ navigation }: Props) {
   const [trackSheetEverOpened, setTrackSheetEverOpened] = useState(false);
   const [aiSheetOpen, setAiSheetOpen] = useState(false);
   const [aiSheetEverOpened, setAiSheetEverOpened] = useState(false);
-  const [streakSheetOpen, setStreakSheetOpen] = useState(false);
-  const [streakSheetEverOpened, setStreakSheetEverOpened] = useState(false);
   const navLockRef = useRef(false);
 
   useFocusEffect(useCallback(() => {
     navLockRef.current = false;
   }, []));
 
-  const { todayKey, isEvening } = useTodayDateKey();
   const trackMeta = getStudyTrackMeta(studyProfile.track);
-  const streakDays = getActiveStreakDays(practiceState, todayKey);
-  const streakDoneToday = isStreakCompletedToday(practiceState, todayKey);
-  const dailyXp = getDailyXp(practiceState, todayKey);
-  const isEveningAtRisk = isEvening && streakDays > 0 && !streakDoneToday;
 
   const categoryStats = useMemo(
     () => computeCategoryStats(
@@ -110,12 +96,6 @@ export function PracticeHubScreen({ navigation }: Props) {
     Haptics.selection();
     setAiSheetEverOpened(true);
     setAiSheetOpen(true);
-  };
-
-  const openStreakSheet = () => {
-    Haptics.selection();
-    setStreakSheetEverOpened(true);
-    setStreakSheetOpen(true);
   };
 
   const { toast, showToast, hideToast } = useActionToast();
@@ -244,66 +224,44 @@ export function PracticeHubScreen({ navigation }: Props) {
 
           <View style={styles.canopyHeroRow}>
             <View style={styles.canopyHeroCopy}>
-              <View style={styles.canopyPillsRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    streakDays > 0
-                      ? `Seria ta zilnică: ${streakDays} ${streakDays === 1 ? 'zi' : 'zile'}, ${streakDoneToday ? 'obiectivul de azi e bifat' : 'azi încă nebifat'}. Apasă pentru detalii`
-                      : 'Seria de azi încă nebifată. Apasă pentru detalii'
-                  }
-                  hitSlop={6}
-                  onPress={openStreakSheet}
-                  style={({ pressed }) => [styles.streakPill, pressed && styles.pressed]}
-                >
-                  <CachedSurface
-                    borderRadius={radii.pill}
-                    backgroundColor={streakDoneToday ? 'rgba(216, 255, 62, 0.16)' : 'rgba(18, 10, 48, 0.34)'}
-                    borderWidth={1}
-                    borderColor={streakDoneToday ? 'rgba(216, 255, 62, 0.68)' : 'rgba(255, 212, 71, 0.44)'}
-                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                    padTop={5}
-                    padX={7}
-                    padBottom={9}
-                  />
-                  <View style={styles.frontLayer}>
-                    <AppIcon name="streak" size={15} />
-                  </View>
-                  <Text
-                    maxFontSizeMultiplier={1.1}
-                    style={[styles.streakText, !streakDoneToday && styles.streakTextTodo]}
-                  >
-                    {streakDays > 0
-                      ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} · ${
-                        streakDoneToday
-                          ? `${dailyXp >= 30 ? '30 XP ✓' : `${dailyXp}/30 XP`}`
-                          : isEveningAtRisk
-                            ? 'Nu pierde azi!'
-                            : `${dailyXp}/30 XP`
-                      }`
-                      : dailyXp > 0
-                        ? `Seria · ${dailyXp}/15 XP`
-                        : 'Începe seria azi'} ›
-                  </Text>
-                </Pressable>
-                {accuracyPercent !== null ? (
-                  <View style={styles.accuracyPill}>
-                    <CachedSurface
-                      borderRadius={radii.pill}
-                      backgroundColor="rgba(255, 255, 255, 0.18)"
-                      borderWidth={1}
-                      borderColor="rgba(255, 255, 255, 0.34)"
-                      shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                      padTop={5}
-                      padX={7}
-                      padBottom={9}
-                    />
-                    <Text maxFontSizeMultiplier={1.1} style={styles.accuracyText}>
-                      ★ {accuracyPercent}%
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
+              {accuracyPercent !== null || practiceState.sessionsCompleted > 0 ? (
+                <View style={styles.canopyPillsRow}>
+                  {practiceState.sessionsCompleted > 0 ? (
+                    <View style={styles.accuracyPill}>
+                      <CachedSurface
+                        borderRadius={radii.pill}
+                        backgroundColor="rgba(255, 255, 255, 0.16)"
+                        borderWidth={1}
+                        borderColor="rgba(255, 255, 255, 0.30)"
+                        shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                        padTop={5}
+                        padX={7}
+                        padBottom={9}
+                      />
+                      <Text maxFontSizeMultiplier={1.1} style={styles.accuracyText}>
+                        {formatRoCount(practiceState.sessionsCompleted, 'sesiune', 'sesiuni')}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {accuracyPercent !== null ? (
+                    <View style={styles.accuracyPill}>
+                      <CachedSurface
+                        borderRadius={radii.pill}
+                        backgroundColor="rgba(255, 255, 255, 0.18)"
+                        borderWidth={1}
+                        borderColor="rgba(255, 255, 255, 0.34)"
+                        shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                        padTop={5}
+                        padX={7}
+                        padBottom={9}
+                      />
+                      <Text maxFontSizeMultiplier={1.1} style={styles.accuracyText}>
+                        ★ {accuracyPercent}%
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
 
               <View style={styles.canopyProgressWrap}>
                 <View style={styles.heroProgressHeader}>
@@ -645,15 +603,6 @@ export function PracticeHubScreen({ navigation }: Props) {
         />
       ) : null}
 
-      {streakSheetEverOpened ? (
-        <StreakInfoSheet
-          visible={streakSheetOpen}
-          practiceState={practiceState}
-          onClose={() => setStreakSheetOpen(false)}
-          onStartQuickPractice={startQuickTest}
-        />
-      ) : null}
-
       <ActionToast
         toast={toast}
         bottomOffset={Math.max(insets.bottom, 16) + 14}
@@ -825,25 +774,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 7,
-  },
-  streakPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4.5,
-    borderRadius: radii.pill,
-    position: 'relative',
-  },
-  streakText: {
-    fontFamily: fonts.bodyBold,
-    color: colors.lime,
-    fontSize: 11,
-    includeFontPadding: false,
-    zIndex: 2,
-  },
-  streakTextTodo: {
-    color: colors.gold,
   },
   accuracyPill: {
     paddingHorizontal: 10,

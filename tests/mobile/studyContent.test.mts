@@ -35,16 +35,11 @@ import { PRACTICE_BANK } from '../../src/features/practice/data/practiceBank.ts'
 import {
   buildPracticeExplanationDocument,
   buildPracticePromptDocument,
-  buildWeeklyStreakCalendar,
   computeCategoryStats,
-  computeNextStreak,
-  computeStreakMilestoneProgress,
   evaluatePracticeAnswer,
   normalizeShortAnswer,
-  reconstructStreakDateKeys,
   selectPracticeQuestions,
   shuffleQuestionChoices,
-  STREAK_MILESTONES,
 } from '../../src/features/practice/utils/practiceEngine.ts';
 import { FORMULAS_CATALOG } from '../../src/features/study/data/formulasCatalog.ts';
 import { getRenderedStudyMath, RENDERED_STUDY_MATH } from '../../src/features/study/data/renderedMath.generated.ts';
@@ -324,12 +319,7 @@ test('every curated practice question has valid MathJax SVG, valid formula link,
   );
   assert.equal(decimalCheck, true);
 
-  // Streak arithmetic and question selection prioritize mistakes & fresh items.
-  assert.deepEqual(computeNextStreak(0, null, '2026-11-24'), { streakDays: 1, lastPracticeDateKey: '2026-11-24' });
-  assert.deepEqual(computeNextStreak(3, '2026-11-24', '2026-11-24'), { streakDays: 3, lastPracticeDateKey: '2026-11-24' });
-  assert.deepEqual(computeNextStreak(3, '2026-11-23', '2026-11-24'), { streakDays: 4, lastPracticeDateKey: '2026-11-24' });
-  assert.deepEqual(computeNextStreak(3, '2026-11-20', '2026-11-24'), { streakDays: 1, lastPracticeDateKey: '2026-11-24' });
-
+  // Question selection prioritizes mistakes and fresh items.
   const picked = selectPracticeQuestions(PRACTICE_BANK, {
     mode: 'quick',
     track: 'en',
@@ -694,22 +684,8 @@ test('AI study actions lock all concurrent user interaction and soft-keyboard sc
   assert.match(practiceSummarySource, /mode:\s*mode === 'ai' \|\| mode === 'mistakes' \? 'quick' : mode/);
   assert.match(practiceSummarySource, /mode:\s*'mistakes',\s*questionId:\s*targetId/);
 
-  // 8. Weekly streak calendar builds a 7-day Monday-Sunday Romanian strip and
-  // reconstructs streak days cleanly.
-  assert.deepEqual(reconstructStreakDateKeys('2026-11-25', 3), ['2026-11-25', '2026-11-24', '2026-11-23']);
-  const wednesday = new Date(2026, 10, 25, 12, 0, 0); // Wed Nov 25, 2026
-  const weekStrip = buildWeeklyStreakCalendar(['2026-11-25'], '2026-11-25', 3, wednesday);
-  assert.equal(weekStrip.length, 7);
-  assert.equal(weekStrip[0].shortLabel, 'L');
-  assert.equal(weekStrip[6].shortLabel, 'D');
-  assert.equal(weekStrip[0].completed, true, 'Luni face parte din seria de 3 zile');
-  assert.equal(weekStrip[1].completed, true, 'Marți face parte din seria de 3 zile');
-  assert.equal(weekStrip[2].isToday, true, 'Miercuri este ziua curentă');
-  assert.equal(weekStrip[2].completed, true);
-  assert.equal(weekStrip[3].isFuture, true, 'Joi este în viitor');
-
-  // 9. Pachet 1 UX invariants: offline calculator, celebratory favorites,
-  // universal explainable streak, and grouped first-time class/exam selector.
+  // 8. Core UX invariants: offline calculator, celebratory favorites,
+  // grouped first-time class/exam selector, and zero gamified streak/XP clutter.
   const writtenMathInputSource = await readFile(path.resolve('src/features/math/screens/MathInputScreen.tsx'), 'utf8');
   assert.match(writtenMathInputSource, /evaluateInstantMath\(draft\.problem\)/);
   const mathEditorSource = await readFile(path.resolve('src/features/math/components/MathEditor.tsx'), 'utf8');
@@ -724,22 +700,13 @@ test('AI study actions lock all concurrent user interaction and soft-keyboard sc
 
   const studyHubSource = await readFile(path.resolve('src/features/study/screens/StudyHubScreen.tsx'), 'utf8');
   assert.match(studyHubSource, /!profile\.hasChosenTrack/);
-  assert.match(studyHubSource, /<StreakInfoSheet/);
+  assert.doesNotMatch(studyHubSource, /StreakInfoSheet|Seria ta zilnică/);
   assert.match(studyHubSource, /<ActionToast/);
   const practiceHubSource = await readFile(path.resolve('src/features/practice/screens/PracticeHubScreen.tsx'), 'utf8');
-  assert.match(practiceHubSource, /<StreakInfoSheet/);
+  assert.doesNotMatch(practiceHubSource, /StreakInfoSheet|Seria ta zilnică/);
   const trackSheetSource = await readFile(path.resolve('src/features/study/components/StudyTrackSheet.tsx'), 'utf8');
   assert.match(trackSheetSource, /EXAMENE NAȚIONALE/);
   assert.match(trackSheetSource, /LICEU &amp; RECAPITULARE BAZE/);
-
-  for (const rel of [
-    'src/features/exams/services/examStorage.ts',
-    'src/features/analysis/screens/ProcessingScreen.tsx',
-    'src/features/analysis/screens/MathProcessingScreen.tsx',
-  ]) {
-    const src = await readFile(path.resolve(rel), 'utf8');
-    assert.match(src, /recordDailyStudyActivity\(\)/, `${rel} trebuie să conteze la seria zilnică`);
-  }
 
   // 10. Pachet 3 invariant: ExamsHubScreen supports switching between all variants per exam with per-variant best grade.
   const examsHubSource = await readFile(path.resolve('src/features/exams/screens/ExamsHubScreen.tsx'), 'utf8');
@@ -866,36 +833,7 @@ test('AI study actions lock all concurrent user interaction and soft-keyboard sc
   assert.match(mathDocSource, /Glisează tabelul →/);
 });
 
-test('Streak milestones, StatusBar root lock, and delayed AI cancel stay intact', async () => {
-  assert.deepEqual(STREAK_MILESTONES.map((m) => m.days), [3, 7, 14, 30, 60, 100]);
-
-  const zero = computeStreakMilestoneProgress(0);
-  assert.equal(zero.unlockedCount, 0);
-  assert.equal(zero.nextMilestone?.days, 3);
-  assert.equal(zero.daysRemaining, 3);
-  assert.equal(zero.progressRatio, 0);
-  assert.equal(zero.milestones[0]?.isNextTarget, true);
-
-  const day2 = computeStreakMilestoneProgress(2);
-  assert.equal(day2.unlockedCount, 0);
-  assert.equal(day2.daysRemaining, 1);
-  assert.ok(Math.abs(day2.progressRatio - 2 / 3) < 1e-6);
-
-  const day7 = computeStreakMilestoneProgress(7);
-  assert.equal(day7.unlockedCount, 2);
-  assert.equal(day7.nextMilestone?.days, 14);
-  assert.equal(day7.daysRemaining, 7);
-  assert.equal(day7.milestones[0]?.unlocked, true);
-  assert.equal(day7.milestones[1]?.unlocked, true);
-  assert.equal(day7.milestones[2]?.isNextTarget, true);
-
-  const day105 = computeStreakMilestoneProgress(105);
-  assert.equal(day105.unlockedCount, 6);
-  assert.equal(day105.nextMilestone, null);
-  assert.equal(day105.daysRemaining, 0);
-  assert.equal(day105.progressRatio, 1);
-  assert.equal(day105.milestones.every((m) => m.unlocked), true);
-
+test('StatusBar root lock and delayed AI cancel stay intact', async () => {
   // Root App StatusBar must stay light so closing/popping screens never flashes dark icons.
   const appSource = await readFile(path.resolve('src/app/App.tsx'), 'utf8');
   assert.match(appSource, /<StatusBar style="light" \/>/);

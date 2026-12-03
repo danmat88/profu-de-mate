@@ -16,7 +16,6 @@ function resolveDefaultDuration(input: ShowToastInput): number {
   if (input.durationMs !== undefined) return input.durationMs;
   if (input.actionLabel) return 3600;
   if (input.tone === 'error' || input.tone === 'warning' || input.tone === 'offline') return 3400;
-  if (input.tone === 'streak') return 3000;
   return 2200;
 }
 

@@ -221,7 +221,7 @@ export function LegalScreen({ navigation }: Props) {
               </Section>
 
               <Section number="02" title="Tu controlezi Caietul și studiul">
-                <Paragraph>Lecțiile nesalvate expiră automat după 7 zile. Lecțiile salvate în Caiet rămân cât timp îl folosești, dar sunt șterse după aproximativ 13 luni fără activitate. Progresul de studiu (nivelul ales, formule favorite, exerciții stăpânite, lista „De repetat”, seria zilnică și simulările finalizate) se sincronizează pentru contul tău, iar ciorna unei simulări puse pe pauză rămâne exclusiv local pe telefon (până la 14 zile); toate se șterg complet din Setări.</Paragraph>
+                <Paragraph>Lecțiile nesalvate expiră automat după 7 zile. Lecțiile salvate în Caiet rămân cât timp îl folosești, dar sunt șterse după aproximativ 13 luni fără activitate. Progresul de studiu (nivelul ales, formule favorite, exerciții stăpânite, lista „De repetat” și simulările finalizate) se sincronizează pentru contul tău, iar ciorna unei simulări puse pe pauză rămâne exclusiv local pe telefon (până la 14 zile); toate se șterg complet din Setări.</Paragraph>
               </Section>
 
               <Section number="03" title="Inteligența artificială explică, nu decide">
@@ -258,7 +258,7 @@ export function LegalScreen({ navigation }: Props) {
                 <Bullet>Un identificator Firebase pentru spațiul aplicației; dacă alegi Google, adresa de e-mail, numele și identificatorul contului furnizate de Google. Pentru cota zilnică gratuită și prevenirea abuzului, aplicația derivă local un hash SHA-256 din identificatorul de dispozitiv specific aplicației Android (fără a transmite valoarea brută), iar backendul transformă atât acest hash, cât și identificatorul Google în coduri HMAC opace.</Bullet>
                 <Bullet>Fotografia sau formula aleasă de tine, rezolvarea introdusă pentru verificare, cererea de exerciții AI ori corectarea foto pe barem la simulări.</Bullet>
                 <Bullet>Soluția, verdictul, materia și starea de salvare a lecției.</Bullet>
-                <Bullet>Progresul de studiu (profilul ales, formule favorite, exerciții stăpânite, lista „De repetat”, seria zilnică și rezultatele simulărilor finalizate) sincronizat pentru contul activ; ciorna unei simulări aflate în pauză rămâne salvată exclusiv local pe telefon.</Bullet>
+                <Bullet>Progresul de studiu (profilul ales, formule favorite, exerciții stăpânite, lista „De repetat” și rezultatele simulărilor finalizate) sincronizat pentru contul activ; ciorna unei simulări aflate în pauză rămâne salvată exclusiv local pe telefon.</Bullet>
                 <Bullet>Categoria unui raport trimis de tine și, doar dacă activezi opțiunea, date tehnice de blocare.</Bullet>
                 <Bullet>Starea abonamentului și produsul cumpărat, fără numărul cardului sau datele de plată.</Bullet>
                 <Bullet>Semnale Play Integrity (App Check), când sunt disponibile, folosite exclusiv pentru securitatea aplicației și prevenirea cererilor neautorizate.</Bullet>

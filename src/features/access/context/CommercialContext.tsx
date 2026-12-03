@@ -354,7 +354,7 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
   useEffect(() => {
     // Own study/practice cloud sync above NavigationContainer (never frozen on
     // blur) so connecting or disconnecting Google in Settings/Paywall updates
-    // track, favorite formulas, streak, and repeat queue immediately.
+    // track, favorite formulas, and repeat queue immediately.
     if (!authSessionKey) {
       stopStudyProgressSync();
       return undefined;

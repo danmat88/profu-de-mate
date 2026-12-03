@@ -29,15 +29,6 @@ type RemoteStudyProgressDoc = {
   exploredFormulaIds?: readonly string[];
   masteredQuestionIds?: readonly string[];
   wrongQuestionIds?: readonly string[];
-  streakDays?: number;
-  bestStreakDays?: number;
-  lastPracticeDateKey?: string | null;
-  activeDateKeys?: readonly string[];
-  dailyXp?: number;
-  dailyXpDateKey?: string | null;
-  shieldsAvailable?: number;
-  shieldedDateKeys?: readonly string[];
-  totalStudyActivities?: number;
   sessionsCompleted?: number;
   totalAnswered?: number;
   totalCorrect?: number;
@@ -51,15 +42,9 @@ type StudyProgressPayload = {
   exploredFormulaIds: string[];
   masteredQuestionIds: string[];
   wrongQuestionIds: string[];
-  streakDays: number;
-  bestStreakDays: number;
-  lastPracticeDateKey: string | null;
-  activeDateKeys: string[];
-  dailyXp: number;
-  dailyXpDateKey: string | null;
-  shieldsAvailable: number;
-  shieldedDateKeys: string[];
-  totalStudyActivities: number;
+  // Wire-compatibility constants required by deployed firestore.rules validStudyProgress().
+  streakDays: 0;
+  lastPracticeDateKey: null;
   sessionsCompleted: number;
   totalAnswered: number;
   totalCorrect: number;
@@ -98,30 +83,13 @@ function sanitizeList(value: unknown, limit: number): string[] {
   return output;
 }
 
-function sanitizeDateKeyList(value: unknown, limit: number): string[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  const output: string[] = [];
-  for (const item of value) {
-    if (typeof item !== 'string') continue;
-    const trimmed = item.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed) || seen.has(trimmed)) continue;
-    seen.add(trimmed);
-    output.push(trimmed);
-  }
-  return output.sort((a, b) => b.localeCompare(a)).slice(0, limit);
-}
-
 function buildPayload(): StudyProgressPayload {
   const study = getStudyProfile();
   const practice = getPracticeState();
   const examHistory = getExamHistory();
   const safeAnswered = Math.min(1_000_000, Math.max(0, Math.floor(practice.totalAnswered)));
   const safeCorrect = Math.min(safeAnswered, Math.max(0, Math.floor(practice.totalCorrect)));
-  const safeStreak = Math.min(3650, Math.max(0, Math.floor(practice.streakDays)));
-  const safeBestStreak = Math.max(safeStreak, Math.min(3650, Math.max(0, Math.floor(practice.bestStreakDays))));
   const safeSessions = Math.min(100_000, Math.max(0, Math.floor(practice.sessionsCompleted)));
-  const safeActivities = Math.max(safeSessions, Math.min(1_000_000, Math.max(0, Math.floor(practice.totalStudyActivities))));
   const mastered = [...practice.masteredQuestionIds].slice(0, 250);
   const masteredSet = new Set(mastered);
   return {
@@ -131,15 +99,8 @@ function buildPayload(): StudyProgressPayload {
     exploredFormulaIds: [...study.exploredFormulaIds].slice(0, 120),
     masteredQuestionIds: mastered,
     wrongQuestionIds: [...practice.wrongQuestionIds].filter((id) => !masteredSet.has(id)).slice(0, 120),
-    streakDays: safeStreak,
-    bestStreakDays: safeBestStreak,
-    lastPracticeDateKey: practice.lastPracticeDateKey,
-    activeDateKeys: sanitizeDateKeyList(practice.activeDateKeys, 21),
-    dailyXp: practice.dailyXpDateKey ? Math.min(10_000, Math.max(0, Math.floor(practice.dailyXp))) : 0,
-    dailyXpDateKey: practice.dailyXpDateKey,
-    shieldsAvailable: Math.min(2, Math.max(0, Math.floor(practice.shieldsAvailable))),
-    shieldedDateKeys: sanitizeDateKeyList(practice.shieldedDateKeys, 14),
-    totalStudyActivities: safeActivities,
+    streakDays: 0,
+    lastPracticeDateKey: null,
     sessionsCompleted: safeSessions,
     totalAnswered: safeAnswered,
     totalCorrect: safeCorrect,
@@ -154,27 +115,9 @@ function canonicalRemoteSignature(data: RemoteStudyProgressDoc): string {
   const safeCorrect = typeof data.totalCorrect === 'number' && Number.isFinite(data.totalCorrect)
     ? Math.min(safeAnswered, Math.max(0, Math.floor(data.totalCorrect)))
     : 0;
-  const safeStreak = typeof data.streakDays === 'number' && Number.isFinite(data.streakDays)
-    ? Math.min(3650, Math.max(0, Math.floor(data.streakDays)))
-    : 0;
-  const safeBestStreak = Math.max(
-    safeStreak,
-    typeof data.bestStreakDays === 'number' && Number.isFinite(data.bestStreakDays)
-      ? Math.min(3650, Math.max(0, Math.floor(data.bestStreakDays)))
-      : 0,
-  );
   const safeSessions = typeof data.sessionsCompleted === 'number' && Number.isFinite(data.sessionsCompleted)
     ? Math.min(100_000, Math.max(0, Math.floor(data.sessionsCompleted)))
     : 0;
-  const safeActivities = Math.max(
-    safeSessions,
-    typeof data.totalStudyActivities === 'number' && Number.isFinite(data.totalStudyActivities)
-      ? Math.min(1_000_000, Math.max(0, Math.floor(data.totalStudyActivities)))
-      : 0,
-  );
-  const remoteXpDate = typeof data.dailyXpDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.dailyXpDateKey)
-    ? data.dailyXpDateKey
-    : null;
   const mastered = sanitizeList(data.masteredQuestionIds, 250);
   const masteredSet = new Set(mastered);
   const payload: StudyProgressPayload = {
@@ -184,19 +127,8 @@ function canonicalRemoteSignature(data: RemoteStudyProgressDoc): string {
     exploredFormulaIds: sanitizeList(data.exploredFormulaIds, 120),
     masteredQuestionIds: mastered,
     wrongQuestionIds: sanitizeList(data.wrongQuestionIds, 120).filter((id) => !masteredSet.has(id)),
-    streakDays: safeStreak,
-    bestStreakDays: safeBestStreak,
-    lastPracticeDateKey: typeof data.lastPracticeDateKey === 'string' ? data.lastPracticeDateKey : null,
-    activeDateKeys: sanitizeDateKeyList(data.activeDateKeys, 21),
-    dailyXp: remoteXpDate && typeof data.dailyXp === 'number' && Number.isFinite(data.dailyXp)
-      ? Math.min(10_000, Math.max(0, Math.floor(data.dailyXp)))
-      : 0,
-    dailyXpDateKey: remoteXpDate,
-    shieldsAvailable: typeof data.shieldsAvailable === 'number' && Number.isFinite(data.shieldsAvailable)
-      ? Math.min(2, Math.max(0, Math.floor(data.shieldsAvailable)))
-      : 0,
-    shieldedDateKeys: sanitizeDateKeyList(data.shieldedDateKeys, 14),
-    totalStudyActivities: safeActivities,
+    streakDays: 0,
+    lastPracticeDateKey: null,
     sessionsCompleted: safeSessions,
     totalAnswered: safeAnswered,
     totalCorrect: safeCorrect,
@@ -211,10 +143,6 @@ function hasMeaningfulProgress(payload: StudyProgressPayload): boolean {
     || payload.exploredFormulaIds.length > 0
     || payload.masteredQuestionIds.length > 0
     || payload.wrongQuestionIds.length > 0
-    || payload.streakDays > 0
-    || payload.bestStreakDays > 0
-    || payload.dailyXp > 0
-    || payload.totalStudyActivities > 0
     || payload.sessionsCompleted > 0
     || payload.totalAnswered > 0
     || payload.examRecords.length > 0;
@@ -466,7 +394,7 @@ export function stopStudyProgressSync(): void {
 
 /**
  * Starts non-blocking offline-first synchronization of study track, favorite
- * formulas, practice mastery, repeat queue, daily streak, and exam simulations
+ * formulas, practice mastery, repeat queue, and exam simulations
  * for the active Firebase user. Returns a cleanup function.
  */
 export function startStudyProgressSync(): () => void {

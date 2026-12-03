@@ -486,8 +486,6 @@ test('studySync pulls before pushing, avoids overwriting cloud during slow pull,
   let practiceState = {
     wrongQuestionIds: [] as string[],
     masteredQuestionIds: [] as string[],
-    streakDays: 0,
-    lastPracticeDateKey: null as string | null,
     sessionsCompleted: 0,
     totalAnswered: 0,
     totalCorrect: 0,
@@ -546,8 +544,6 @@ test('studySync pulls before pushing, avoids overwriting cloud during slow pull,
           ...practiceState,
           masteredQuestionIds: [...new Set([...practiceState.masteredQuestionIds, ...(remote.masteredQuestionIds ?? [])])],
           wrongQuestionIds: [...new Set([...practiceState.wrongQuestionIds, ...(remote.wrongQuestionIds ?? [])])],
-          streakDays: Math.max(practiceState.streakDays, remote.streakDays ?? 0),
-          lastPracticeDateKey: remote.lastPracticeDateKey ?? practiceState.lastPracticeDateKey,
           sessionsCompleted: Math.max(practiceState.sessionsCompleted, remote.sessionsCompleted ?? 0),
           totalAnswered: Math.max(practiceState.totalAnswered, remote.totalAnswered ?? 0),
           totalCorrect: Math.max(practiceState.totalCorrect, remote.totalCorrect ?? 0),
@@ -588,13 +584,15 @@ test('studySync pulls before pushing, avoids overwriting cloud during slow pull,
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.equal(studyProfile.track, 'bac_m1');
   assert.deepEqual(Array.from(studyProfile.favoriteFormulaIds), ['f-local', 'f-cloud']);
-  assert.equal(practiceState.streakDays, 4);
+  assert.equal(practiceState.sessionsCompleted, 3);
   assert.equal(examHistory.records.length, 1);
   assert.equal(examHistory.records[0].grade, 9.4);
 
   await studySync.flushStudyProgressSync(200);
   assert.equal(setDocCalls, 1);
   assert.deepEqual(Array.from((lastWritten?.favoriteFormulaIds as string[]) ?? []), ['f-local', 'f-cloud']);
+  assert.equal(lastWritten?.streakDays, 0);
+  assert.equal(lastWritten?.lastPracticeDateKey, null);
   assert.equal((lastWritten?.examRecords as any[])?.length, 1);
 
   // Second flush with no further edits must be a 0ms no-op.
@@ -606,7 +604,7 @@ test('studySync pulls before pushing, avoids overwriting cloud during slow pull,
   pullGate = null;
   remoteDoc = null;
   studyProfile = { track: 'en', hasChosenTrack: false, favoriteFormulaIds: [], recentFormulaIds: [], exploredFormulaIds: [] };
-  practiceState = { wrongQuestionIds: [], masteredQuestionIds: [], streakDays: 0, lastPracticeDateKey: null, sessionsCompleted: 0, totalAnswered: 0, totalCorrect: 0, recentSessions: [] };
+  practiceState = { wrongQuestionIds: [], masteredQuestionIds: [], sessionsCompleted: 0, totalAnswered: 0, totalCorrect: 0, recentSessions: [] };
   examHistory = { records: [] };
   authState.currentUser = { uid: 'guest-empty', isAnonymous: true, providerData: [] };
   const stopGuest = studySync.startStudyProgressSync();
@@ -863,7 +861,7 @@ test('transient deadline-exceeded merge errors retain pending Google merge ticke
   assert.deepEqual(Array.from(await commercial.pendingGoogleMergeTickets(googleUser.uid)), []);
 });
 
-test('practiceStorage preserves tombstones, never grafts expired remote streaks onto today, and extends consecutive yesterday streaks', () => {
+test('practiceStorage sanitizes non-finite counters and preserves tombstones on remote merges', () => {
   let savedText = '';
   class MockFile {
     exists = false;
@@ -878,31 +876,17 @@ test('practiceStorage preserves tombstones, never grafts expired remote streaks 
   });
   const storage = load('src/features/practice/services/practiceStorage.ts');
 
-  // 1. Local daily activity today (streak 1) must NOT graft a 20-day streak from 30 days ago onto today.
-  storage.recordDailyStudyActivity('2026-12-01');
-  assert.equal(storage.getPracticeState().streakDays, 1);
+  // 1. Non-finite counters from remote payloads sanitize cleanly to 0.
   storage.mergeRemotePracticeState({
-    streakDays: 20,
-    lastPracticeDateKey: '2026-11-01',
     sessionsCompleted: Number.NaN,
     totalAnswered: Number.POSITIVE_INFINITY,
+    totalCorrect: -5,
   });
-  assert.equal(storage.getPracticeState().lastPracticeDateKey, '2026-12-01');
-  assert.equal(storage.getPracticeState().streakDays, 1);
-  assert.equal(storage.getPracticeState().bestStreakDays, 20);
   assert.equal(storage.getPracticeState().sessionsCompleted, 0);
+  assert.equal(storage.getPracticeState().totalAnswered, 0);
+  assert.equal(storage.getPracticeState().totalCorrect, 0);
 
-  // 2. Merging a remote yesterday streak (5 days) with today offline activity (1 day) extends to 6 days.
-  storage.clearPracticeLocalState();
-  storage.recordDailyStudyActivity('2026-12-01');
-  storage.mergeRemotePracticeState({
-    streakDays: 5,
-    lastPracticeDateKey: '2026-11-30',
-  });
-  assert.equal(storage.getPracticeState().lastPracticeDateKey, '2026-12-01');
-  assert.equal(storage.getPracticeState().streakDays, 6);
-
-  // 3. Local mistake dismissal and mastered-question regression survive stale remote merges.
+  // 2. Local mistake dismissal and mastered-question regression survive stale remote merges.
   storage.clearPracticeLocalState();
   storage.recordPracticeAnswer('q-dismiss', false, true);
   storage.removeWrongQuestion('q-dismiss');

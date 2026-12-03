@@ -1,6 +1,5 @@
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
-import { awardBonusDailyXp, recordDailyStudyActivity } from '../../practice/services/practiceStorage';
 import type { ExamGuideId } from '../../study/types';
 import type { ExamSimulationRecord, ExamSimulationScope } from '../types';
 import { clearExamDraft } from './examDraftStorage';
@@ -157,8 +156,6 @@ export function recordExamSimulation(record: ExamSimulationRecord): ExamHistoryS
   const current = getExamHistory();
   const sanitized = sanitizeExamRecord(record) ?? record;
   const records = sanitizeExamRecords([sanitized, ...current.records]);
-  recordDailyStudyActivity();
-  awardBonusDailyXp(sanitized.scope === 'full' ? 15 : 5);
   return commit({ records });
 }
 

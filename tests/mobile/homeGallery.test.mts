@@ -416,7 +416,6 @@ test('Home surfaces paused exam simulation above practice/mistakes and keeps hea
     embedded: true,
     studyTrackChosen: true,
     studyTrackLabel: 'BAC · M1',
-    streakDays: 5,
     wrongCount: 3,
     pausedExam: {
       variantId: 'bac-m1-v1',
@@ -431,9 +430,9 @@ test('Home surfaces paused exam simulation above practice/mistakes and keeps hea
     onResumeExam: () => { resumed += 1; },
   });
 
-  // Header track pill stays clean without appending "· 5z" so "BAC · M1" never truncates.
+  // Header track pill stays clean so "BAC · M1" never truncates.
   const trackText = find(tree, node => node.type === 'Text' && node.props?.children === 'BAC · M1');
-  assert.ok(trackText, 'header track pill must show clean BAC · M1 label without streak suffix');
+  assert.ok(trackText, 'header track pill must show clean BAC · M1 label');
 
   // Bottom quest card prioritizes paused exam simulation over wrongCount / Antrenament.
   const resumeBtn = find(

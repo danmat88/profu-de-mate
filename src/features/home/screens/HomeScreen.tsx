@@ -56,17 +56,11 @@ export type HomeScreenProps = {
   bottomClearance?: number;
   studyTrackLabel?: string;
   studyTrackChosen?: boolean;
-  streakDays?: number;
-  streakDoneToday?: boolean;
-  dailyXp?: number;
-  shieldsAvailable?: number;
-  isEveningAtRisk?: boolean;
   wrongCount?: number;
   pausedExam?: HomePausedExamBanner | null;
   captureActionRef?: MutableRefObject<(() => void) | null>;
   onOpenStudy?: () => void;
   onChooseStudyTrack?: () => void;
-  onOpenStreak?: () => void;
   onOpenNotebookTab?: () => void;
 };
 
@@ -80,17 +74,11 @@ export function HomeScreen(props?: HomeScreenProps) {
     bottomClearance = 8,
     studyTrackLabel,
     studyTrackChosen = true,
-    streakDays = 0,
-    streakDoneToday = false,
-    dailyXp = 0,
-    shieldsAvailable = 0,
-    isEveningAtRisk = false,
     wrongCount = 0,
     pausedExam = null,
     captureActionRef,
     onOpenStudy,
     onChooseStudyTrack,
-    onOpenStreak,
     onOpenNotebookTab,
   } = props ?? {};
   const navigation = useNavigation<Navigation>();
@@ -467,11 +455,6 @@ export function HomeScreen(props?: HomeScreenProps) {
       savedLessonsCount={notebookPreview.count}
       studyTrackLabel={studyTrackLabel}
       studyTrackChosen={studyTrackChosen}
-      streakDays={streakDays}
-      streakDoneToday={streakDoneToday}
-      dailyXp={dailyXp}
-      shieldsAvailable={shieldsAvailable}
-      isEveningAtRisk={isEveningAtRisk}
       wrongCount={wrongCount}
       pausedExam={pausedExam}
       showGuide={!guideDismissed}
@@ -490,7 +473,6 @@ export function HomeScreen(props?: HomeScreenProps) {
       onNotebook={openNotebook}
       onStudy={onOpenStudy}
       onChooseStudyTrack={onChooseStudyTrack}
-      onOpenStreak={onOpenStreak}
       onQuickPractice={openQuickPractice}
       onResumeExam={pausedExam ? openPausedExam : undefined}
       onSettings={openSettings}

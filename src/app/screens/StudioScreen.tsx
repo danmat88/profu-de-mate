@@ -22,14 +22,7 @@ import {
   getCachedFavoriteLessons,
   subscribeFavoriteLessonsCache,
 } from '../../features/lessons/services/lessons';
-import { StreakInfoSheet } from '../../features/practice/components/StreakInfoSheet';
-import {
-  checkAndApplyStreakShield,
-  getActiveStreakDays,
-  getDailyXp,
-  isStreakCompletedToday,
-  usePracticeState,
-} from '../../features/practice/services/practiceStorage';
+import { usePracticeState } from '../../features/practice/services/practiceStorage';
 import { StudyTrackSheet } from '../../features/study/components/StudyTrackSheet';
 import { StudyHubScreen } from '../../features/study/screens/StudyHubScreen';
 import { setStudyTrack, useStudyProfile } from '../../features/study/services/studyStorage';
@@ -40,7 +33,6 @@ import { useConnectivity } from '../../shared/hooks/useConnectivity';
 import { useKeyboardHeight } from '../../shared/hooks/useKeyboardHeight';
 import { useReducedMotion } from '../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../shared/hooks/useResponsiveLayout';
-import { useTodayDateKey } from '../../shared/hooks/useTodayDateKey';
 import { computeHeroGeometry } from '../../shared/layout/heroGeometry';
 import * as Haptics from '../../shared/services/haptics';
 import { setToastDefaultBottomOffset } from '../../shared/services/toastBus';
@@ -78,17 +70,11 @@ const MemoHomePane = memo(function MemoHomePane({
   bottomClearance,
   studyTrackLabel,
   studyTrackChosen,
-  streakDays,
-  streakDoneToday,
-  dailyXp,
-  shieldsAvailable,
-  isEveningAtRisk,
   wrongCount,
   pausedExam,
   captureActionRef,
   onOpenStudy,
   onChooseStudyTrack,
-  onOpenStreak,
   onOpenNotebookTab,
 }: {
   active: boolean;
@@ -98,17 +84,11 @@ const MemoHomePane = memo(function MemoHomePane({
   bottomClearance: number;
   studyTrackLabel: string;
   studyTrackChosen: boolean;
-  streakDays: number;
-  streakDoneToday: boolean;
-  dailyXp: number;
-  shieldsAvailable: number;
-  isEveningAtRisk: boolean;
   wrongCount: number;
   pausedExam: HomePausedExamBanner | null;
   captureActionRef: MutableRefObject<(() => void) | null>;
   onOpenStudy: () => void;
   onChooseStudyTrack: () => void;
-  onOpenStreak: () => void;
   onOpenNotebookTab: () => void;
 }) {
   return (
@@ -121,17 +101,11 @@ const MemoHomePane = memo(function MemoHomePane({
       bottomClearance={bottomClearance}
       studyTrackLabel={studyTrackLabel}
       studyTrackChosen={studyTrackChosen}
-      streakDays={streakDays}
-      streakDoneToday={streakDoneToday}
-      dailyXp={dailyXp}
-      shieldsAvailable={shieldsAvailable}
-      isEveningAtRisk={isEveningAtRisk}
       wrongCount={wrongCount}
       pausedExam={pausedExam}
       captureActionRef={captureActionRef}
       onOpenStudy={onOpenStudy}
       onChooseStudyTrack={onChooseStudyTrack}
-      onOpenStreak={onOpenStreak}
       onOpenNotebookTab={onOpenNotebookTab}
     />
   );
@@ -200,9 +174,6 @@ export function StudioScreen() {
   const [statusBarReady, setStatusBarReady] = useState(reducedMotion);
   const [homeTrackSheetOpen, setHomeTrackSheetOpen] = useState(false);
   const [homeTrackSheetEverOpened, setHomeTrackSheetEverOpened] = useState(false);
-  const [homeStreakSheetOpen, setHomeStreakSheetOpen] = useState(false);
-  const [homeStreakSheetEverOpened, setHomeStreakSheetEverOpened] = useState(false);
-  const { todayKey, isEvening } = useTodayDateKey();
   const [ageConsentConfirmed, setAgeConsentConfirmed] = useState<boolean>(
     () => hasConfirmedAgeEligibility(),
   );
@@ -451,21 +422,6 @@ export function StudioScreen() {
     setHomeTrackSheetEverOpened(true);
     setHomeTrackSheetOpen(true);
   }, []);
-  const openHomeStreakSheet = useCallback(() => {
-    Haptics.selection();
-    setHomeStreakSheetEverOpened(true);
-    setHomeStreakSheetOpen(true);
-  }, []);
-  const startPracticeFromStreak = useCallback(() => {
-    beginAppTransition();
-    navigation.navigate('PracticeSession', { mode: practiceState.wrongQuestionIds.length > 0 ? 'mistakes' : 'quick' });
-  }, [navigation, practiceState.wrongQuestionIds.length]);
-
-  // Auto-protect active streak with an earned Streak Shield on startup or midnight rollover.
-  useEffect(() => {
-    if (!ageConsentConfirmed) return;
-    checkAndApplyStreakShield(todayKey);
-  }, [ageConsentConfirmed, todayKey]);
   const handleSelectHomeTrack = useCallback((next: StudyTrackId) => {
     setStudyTrack(next);
     const meta = getStudyTrackMeta(next);
@@ -499,7 +455,6 @@ export function StudioScreen() {
     if (track) {
       setStudyTrack(track);
     }
-    checkAndApplyStreakShield(todayKey);
     initialAgeConfirmedRef.current = true;
     coldLaunchHandoffCompleted = true;
     setOpenedFromOnboarding(true);
@@ -509,7 +464,7 @@ export function StudioScreen() {
       setHomePrewarmed(true);
     }
     return alreadyWarm;
-  }, [clearCurtainHandoff, todayKey]);
+  }, [clearCurtainHandoff]);
 
   // Arm Home full-screen curtain lift while Onboarding stays mounted and
   // dissolves its static purple backdrop invisibly (identical to LaunchSplash).
@@ -621,11 +576,6 @@ export function StudioScreen() {
   const notebookBadgeCount = savedLessonsCount
     + profile.favoriteFormulaIds.length
     + practiceState.wrongQuestionIds.length;
-  const streakDays = getActiveStreakDays(practiceState, todayKey);
-  const streakDoneToday = isStreakCompletedToday(practiceState, todayKey);
-  const dailyXp = getDailyXp(practiceState, todayKey);
-  const shieldsAvailable = practiceState.shieldsAvailable;
-  const isEveningAtRisk = isEvening && streakDays > 0 && !streakDoneToday;
   const wrongCount = practiceState.wrongQuestionIds.length;
   const trackShortLabel = getStudyTrackMeta(profile.track).shortLabel;
   const hasStudyAlerts = wrongCount > 0 || Boolean(pausedExam);
@@ -668,17 +618,11 @@ export function StudioScreen() {
                       bottomClearance={dockClearance + 8}
                       studyTrackLabel={trackShortLabel}
                       studyTrackChosen={profile.hasChosenTrack}
-                      streakDays={streakDays}
-                      streakDoneToday={streakDoneToday}
-                      dailyXp={dailyXp}
-                      shieldsAvailable={shieldsAvailable}
-                      isEveningAtRisk={isEveningAtRisk}
                       wrongCount={wrongCount}
                       pausedExam={pausedExam}
                       captureActionRef={captureActionRef}
                       onOpenStudy={openStudyTab}
                       onChooseStudyTrack={openHomeTrackPicker}
-                      onOpenStreak={openHomeStreakSheet}
                       onOpenNotebookTab={openNotebookTab}
                     />
                   </View>
@@ -733,15 +677,6 @@ export function StudioScreen() {
                   selectedTrack={profile.hasChosenTrack ? profile.track : null}
                   onSelect={handleSelectHomeTrack}
                   onClose={() => setHomeTrackSheetOpen(false)}
-                />
-              ) : null}
-
-              {homeStreakSheetEverOpened ? (
-                <StreakInfoSheet
-                  visible={homeStreakSheetOpen}
-                  practiceState={practiceState}
-                  onClose={() => setHomeStreakSheetOpen(false)}
-                  onStartQuickPractice={startPracticeFromStreak}
                 />
               ) : null}
 

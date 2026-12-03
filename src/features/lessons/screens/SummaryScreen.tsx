@@ -9,7 +9,6 @@ import { beginAppTransition } from '../../../shared/context/TransitionMotionCont
 import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
-import { useTodayDateKey } from '../../../shared/hooks/useTodayDateKey';
 import { useScreenMotionActive, useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import {
@@ -45,8 +44,6 @@ import { FeedbackSheet } from '../../feedback/components/FeedbackSheet';
 import { MathDocumentView } from '../../math/components/MathDocumentView';
 import { contentToAccessibleText } from '../../math/utils/mathContent';
 import type { MathDocumentDefinition, MathDocumentTone } from '../../math/utils/mathDocument';
-import { getActiveStreakDays, getDailyXp, usePracticeState } from '../../practice/services/practiceStorage';
-import { DAILY_XP_GOAL } from '../../practice/utils/practiceEngine';
 import { RemoveFromNotebookModal } from '../components/RemoveFromNotebookModal';
 import { setLessonFavorite, subscribeLessonFavoriteChanges } from '../services/lessons';
 import { formatLessonShareMessage } from '../utils/lessonShare';
@@ -73,10 +70,6 @@ export function SummaryScreen({ navigation, route }: Props) {
   const [removingFromNotebook, setRemovingFromNotebook] = useState(false);
   const [removeError, setRemoveError] = useState(false);
   const [showSaveCoach, setShowSaveCoach] = useState(false);
-  const { todayKey } = useTodayDateKey();
-  const practiceState = usePracticeState();
-  const streakDays = getActiveStreakDays(practiceState, todayKey);
-  const dailyXp = getDailyXp(practiceState, todayKey);
   const readingScale = useMathReadingScale();
   const [celebrationReady, setCelebrationReady] = useState(reducedMotion);
   const [hasWideHorizontalScroll, setHasWideHorizontalScroll] = useState(false);
@@ -550,14 +543,6 @@ export function SummaryScreen({ navigation, route }: Props) {
               <Text numberOfLines={1} style={styles.heroMetaSummary}>
                 {lesson.topic} · {stepCountLabel}
               </Text>
-              {streakDays > 0 ? (
-                <View style={styles.heroStreakBadge}>
-                  <AppIcon name="streak" size={12} />
-                  <Text style={styles.heroStreakText}>
-                    {streakDays}z · {Math.min(dailyXp, DAILY_XP_GOAL)}/{DAILY_XP_GOAL} XP
-                  </Text>
-                </View>
-              ) : null}
             </View>
           </View>
 
@@ -933,24 +918,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
-  },
-  heroStreakBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(216, 255, 62, 0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(216, 255, 62, 0.45)',
-  },
-  heroStreakText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 10,
-    lineHeight: 13,
-    color: '#F6FFD2',
-    includeFontPadding: false,
   },
   heroRow: {
     minHeight: 88,

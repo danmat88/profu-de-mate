@@ -23,8 +23,7 @@ export type ActionToastTone =
   | 'error'
   | 'warning'
   | 'offline'
-  | 'cyan'
-  | 'streak';
+  | 'cyan';
 
 export type ActionToastIcon =
   | 'star'
@@ -33,8 +32,6 @@ export type ActionToastIcon =
   | 'alert'
   | 'offline'
   | 'info'
-  | 'flame'
-  | 'shield'
   | 'dot';
 
 export type ActionToastState = {
@@ -150,16 +147,6 @@ const TONE_VISUALS: Record<ActionToastTone, ToneVisuals> = {
     subtitleColor: 'rgba(206, 246, 250, 0.86)',
     tiltBadge: false,
   },
-  streak: {
-    borderColor: 'rgba(255, 184, 48, 0.68)',
-    pillGradient: ['#4A1D7A', '#2E1054', '#1A0836'],
-    badgeBg: colors.gold,
-    badgeFg: colors.ink,
-    defaultIcon: 'flame',
-    progressColor: '#FFB830',
-    subtitleColor: 'rgba(255, 238, 186, 0.90)',
-    tiltBadge: true,
-  },
   neutral: {
     borderColor: 'rgba(196, 172, 255, 0.34)',
     pillGradient: ['#3A1D7A', '#241152', '#170B38'],
@@ -199,35 +186,6 @@ function ToastBadgeIcon({ icon, color }: { icon: ActionToastIcon; color: string 
           stroke={color}
           strokeWidth={2.4}
           strokeLinecap="round"
-        />
-      </Svg>
-    );
-  }
-  if (icon === 'flame') {
-    return (
-      <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M12.6 2.6c.4 3.1-1.9 4.7-3.1 6.4-1.3 1.8-2 3.3-2 5.2 0 3.2 2.4 5.8 5.5 5.8 3.3 0 5.8-2.5 5.8-5.9 0-2.6-1.3-4.9-3.2-6.5-.2 1.4-.9 2.3-1.9 2.8.5-2.6-.1-5.6-1.1-7.8Z"
-          fill={color}
-        />
-      </Svg>
-    );
-  }
-  if (icon === 'shield') {
-    return (
-      <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M12 3L4.5 6.2V12c0 4.7 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5.1 7.5-9.8V6.2L12 3Z"
-          stroke={color}
-          strokeWidth={2.3}
-          strokeLinejoin="round"
-        />
-        <Path
-          d="M9 12.2l2.1 2.1 4-4.2"
-          stroke={color}
-          strokeWidth={2.3}
-          strokeLinecap="round"
-          strokeLinejoin="round"
         />
       </Svg>
     );
@@ -276,9 +234,7 @@ function ToastPillVisual({
       ? 3600
       : visuals.urgent
         ? 3400
-        : tone === 'streak'
-          ? 3000
-          : 2200;
+        : 2200;
     const duration = Math.max(400, item.durationMs ?? defaultDuration);
     drain.stopAnimation();
     drain.setValue(1);
@@ -292,7 +248,7 @@ function ToastPillVisual({
     return () => {
       anim.stop();
     };
-  }, [barWidth, drain, interactive, item.actionLabel, item.durationMs, item.id, reducedMotion, tone, visuals.urgent]);
+  }, [barWidth, drain, interactive, item.actionLabel, item.durationMs, item.id, reducedMotion, visuals.urgent]);
 
   const handlePillLayout = (event: LayoutChangeEvent) => {
     // Subtract outer border (2.5px) + progressTrack horizontal inset (32px) so countdown reaches 0% on exact dismiss.

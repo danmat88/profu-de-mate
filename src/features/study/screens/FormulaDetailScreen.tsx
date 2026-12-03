@@ -32,14 +32,13 @@ import { StepTransitionStage } from '../../../shared/ui/StepTransitionStage';
 import { Text } from '../../../shared/ui/Typography';
 import { NativeMathFormula } from '../../math/components/NativeMathFormula';
 import { AiPracticeSheet } from '../../practice/components/AiPracticeSheet';
-import { recordDailyStudyActivity } from '../../practice/services/practiceStorage';
-import { getPracticeQuestionsForFormula, STUDY_ACTIVITY_XP } from '../../practice/utils/practiceEngine';
+import { getPracticeQuestionsForFormula } from '../../practice/utils/practiceEngine';
 import { NativeMathVisual } from '../components/NativeMathVisual';
 import { StudyInlineText } from '../components/StudyInlineText';
 import { StudyBlocksView } from '../components/StudyRichContent';
 import { FORMULAS_CATALOG } from '../data/formulasCatalog';
 import { getRenderedStudyMath } from '../data/renderedMath.generated';
-import { getStudyProfile, recordFormulaViewed, useStudyProfile } from '../services/studyStorage';
+import { recordFormulaViewed, useStudyProfile } from '../services/studyStorage';
 import { getFormulaCategoryMeta } from '../types';
 import { toggleFormulaFavoriteWithToast } from '../utils/favoriteFormulaFeedback';
 import { prewarmStudyMath } from '../utils/prewarmStudyMath';
@@ -103,14 +102,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
   useEffect(() => {
     if (!transitionSettled) return undefined;
     const task = InteractionManager.runAfterInteractions(() => {
-      const alreadyExplored = getStudyProfile().exploredFormulaIds.includes(formula.id);
       recordFormulaViewed(formula.id);
-      if (!alreadyExplored) {
-        recordDailyStudyActivity({
-          xp: STUDY_ACTIVITY_XP.formula_explored,
-          incrementActivity: true,
-        });
-      }
     });
     return () => task.cancel();
   }, [formula.id, transitionSettled]);

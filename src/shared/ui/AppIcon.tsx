@@ -24,7 +24,6 @@ export const iconAssets = {
   search: require('../../../assets/icons/search_ui.png'),
   settings: require('../../../assets/icons/settings_ui.png'),
   simulation: require('../../../assets/icons/simulation_ui.png'),
-  streak: require('../../../assets/icons/streak_ui.png'),
   test: require('../../../assets/icons/test_ui.png'),
   trophy: require('../../../assets/icons/trophy_ui.png'),
   verify: require('../../../assets/icons/verify_ui.png'),

@@ -22,9 +22,9 @@ const AppToastContext = createContext<AppToastContextValue>(noopToast);
 
 /**
  * App-wide flagship toast host rendered once at the root so cross-screen
- * notifications (offline reconnect, streak ignition, shield recovery,
- * removal confirmations) share the exact ActionToast chrome, clear StudioTabBar
- * and Android system navigation bars cleanly, and survive screen transitions.
+ * notifications (offline reconnect, save and removal confirmations) share the
+ * exact ActionToast chrome, clear StudioTabBar and Android system navigation
+ * bars cleanly, and survive screen transitions.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();

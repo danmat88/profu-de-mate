@@ -7,7 +7,6 @@ import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
-import { useTodayDateKey } from '../../../shared/hooks/useTodayDateKey';
 import { useScreenMotionActive } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
@@ -27,14 +26,9 @@ import { Text } from '../../../shared/ui/Typography';
 import { StudyInlineText } from '../../study/components/StudyInlineText';
 import { StudyBlocksView } from '../../study/components/StudyRichContent';
 import { getFormulaCategoryMeta } from '../../study/types';
-import {
-  getActiveStreakDays,
-  getDailyXp,
-  isStreakCompletedToday,
-  usePracticeState,
-} from '../services/practiceStorage';
+import { usePracticeState } from '../services/practiceStorage';
 import type { PracticeQuestion } from '../types';
-import { DAILY_STREAK_IGNITION_XP, DAILY_XP_GOAL, getPracticeQuestionById } from '../utils/practiceEngine';
+import { getPracticeQuestionById } from '../utils/practiceEngine';
 
 type Props = StackScreenProps<RootStackParamList, 'PracticeSummary'>;
 
@@ -67,10 +61,6 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
   const savedMissedCount = answers.filter(
     (item) => !item.correct && Boolean(getPracticeQuestionById(item.questionId)),
   ).length;
-  const { todayKey } = useTodayDateKey();
-  const streakDays = getActiveStreakDays(practiceState, todayKey);
-  const streakDoneToday = isStreakCompletedToday(practiceState, todayKey);
-  const dailyXp = getDailyXp(practiceState, todayKey);
   const repeatSessionLabel = mode === 'category'
     ? 'Încă un test pe capitol'
     : mode === 'formula'
@@ -250,16 +240,11 @@ export function PracticeSummaryScreen({ navigation, route }: Props) {
             <View style={[styles.statChip, styles.statChipLime]}>
               <LinearGradient pointerEvents="none" colors={['#FAFFE6', '#ECFFB9']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.fill} />
               <CachedInsetRelief borderRadius={19} shadow={LIQUID_SHADOWS.mintSoftInset} zIndex={1} />
-              <View style={styles.statStreakRow}>
-                <AppIcon name="streak" size={18} />
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.statValue}>
-                  {streakDays > 0 ? streakDays : `${dailyXp}/${DAILY_STREAK_IGNITION_XP}`}
-                </Text>
-              </View>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.statValue}>
+                {savedMissedCount > 0 ? savedMissedCount : practiceState.masteredQuestionIds.length}
+              </Text>
               <Text style={styles.statLabel}>
-                {streakDoneToday
-                  ? `${streakDays === 1 ? 'Zi' : 'Zile'} · ${Math.min(dailyXp, DAILY_XP_GOAL)}/${DAILY_XP_GOAL} XP`
-                  : `${dailyXp}/${DAILY_STREAK_IGNITION_XP} XP azi`}
+                {savedMissedCount > 0 ? 'De repetat' : 'Stăpânite'}
               </Text>
             </View>
           </View>
@@ -739,13 +724,6 @@ const styles = StyleSheet.create({
   statChipLime: {
     backgroundColor: '#F6FFD4',
     borderColor: '#E5FA9E',
-  },
-  statStreakRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    zIndex: 2,
   },
   statValue: {
     fontFamily: fonts.display,

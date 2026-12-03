@@ -40,7 +40,7 @@ type Props = {
 
 /**
  * Unified bottom sheet modal shared across the entire app (StudyTrack,
- * StreakInfo, Notebook removal, Feedback, Settings confirmations, Lesson
+ * Notebook removal, Feedback, Settings confirmations, Lesson
  * roadmap & modals, Exam/Practice sheets).
  *
  * Waits for the Android Modal window onShow + 1 VSync frame before launching

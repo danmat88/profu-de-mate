@@ -8,7 +8,6 @@ import { beginAppTransition } from '../../../shared/context/TransitionMotionCont
 import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
-import { useTodayDateKey } from '../../../shared/hooks/useTodayDateKey';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../shared/types';
@@ -31,13 +30,7 @@ import { useExamDraft } from '../../exams/services/examDraftStorage';
 import { getBestGradeForExam, useExamHistory } from '../../exams/services/examStorage';
 import { countDraftAnsweredItems, formatExamCountdown } from '../../exams/utils/examDraft';
 import { formatRomanianGrade, getScopeItems, getScopeTitle } from '../../exams/utils/examEngine';
-import { StreakInfoSheet } from '../../practice/components/StreakInfoSheet';
-import {
-  getActiveStreakDays,
-  getDailyXp,
-  isStreakCompletedToday,
-  usePracticeState,
-} from '../../practice/services/practiceStorage';
+import { usePracticeState } from '../../practice/services/practiceStorage';
 import { FormulaCard } from '../components/FormulaCard';
 import { StudyTrackSheet } from '../components/StudyTrackSheet';
 import { FORMULAS_CATALOG } from '../data/formulasCatalog';
@@ -78,16 +71,10 @@ export const StudyHubScreen = memo(function StudyHubScreen({
   const practiceState = usePracticeState();
   const examHistory = useExamHistory();
   const examDraft = useExamDraft();
-  const { todayKey } = useTodayDateKey();
-  const streakDays = getActiveStreakDays(practiceState, todayKey);
-  const streakDoneToday = isStreakCompletedToday(practiceState, todayKey);
-  const dailyXp = getDailyXp(practiceState, todayKey);
   const wrongCount = practiceState.wrongQuestionIds.length;
 
   const [trackSheetOpen, setTrackSheetOpen] = useState(false);
   const [trackSheetEverOpened, setTrackSheetEverOpened] = useState(false);
-  const [streakSheetOpen, setStreakSheetOpen] = useState(false);
-  const [streakSheetEverOpened, setStreakSheetEverOpened] = useState(false);
   const { toast, showToast } = useActionToast();
   const navLockRef = useRef(false);
 
@@ -151,12 +138,6 @@ export const StudyHubScreen = memo(function StudyHubScreen({
     Haptics.selection();
     setTrackSheetEverOpened(true);
     setTrackSheetOpen(true);
-  }, []);
-
-  const openStreakSheet = useCallback(() => {
-    Haptics.selection();
-    setStreakSheetEverOpened(true);
-    setStreakSheetOpen(true);
   }, []);
 
   const handleSelectTrack = useCallback((next: StudyTrackId) => {
@@ -294,70 +275,6 @@ export const StudyHubScreen = memo(function StudyHubScreen({
             </View>
 
             <View style={styles.headerActions}>
-              <View style={styles.headerStreakWrap}>
-                <CachedOutsetShadow
-                  borderRadius={radii.pill}
-                  shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                  padTop={10}
-                  padX={12}
-                  padBottom={16}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    streakDays > 0
-                      ? `Seria zilnică: ${streakDays} ${streakDays === 1 ? 'zi' : 'zile'}, ${streakDoneToday ? 'obiectivul de azi e bifat' : 'azi încă nebifat'}. Apasă pentru detalii`
-                      : 'Seria zilnică, azi încă nebifat. Apasă pentru detalii'
-                  }
-                  hitSlop={6}
-                  onPress={openStreakSheet}
-                  style={({ pressed }) => [
-                    styles.headerStreakPill,
-                    streakDoneToday ? styles.headerStreakPillDone : styles.headerStreakPillTodo,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={
-                      streakDoneToday
-                        ? ['rgba(216, 255, 62, 0.34)', 'rgba(255, 226, 114, 0.20)']
-                        : ['rgba(255, 255, 255, 0.16)', 'rgba(255, 255, 255, 0.06)']
-                    }
-                    start={{ x: 0.5, y: 0 }}
-                    end={{ x: 0.5, y: 1 }}
-                    style={styles.fill}
-                  />
-                  <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={1} />
-                  <View style={styles.frontLayer}>
-                    <AppIcon name="streak" size={16} />
-                  </View>
-                  <Text
-                    maxFontSizeMultiplier={1.1}
-                    style={[
-                      styles.headerStreakText,
-                      !streakDoneToday && styles.headerStreakTextTodo,
-                    ]}
-                  >
-                    {streakDays > 0
-                      ? `${streakDays}z · ${dailyXp} XP`
-                      : dailyXp > 0
-                        ? `${dailyXp}/30 XP`
-                        : 'Seria'}
-                  </Text>
-                  <View
-                    style={[
-                      styles.headerStreakStateBadge,
-                      streakDoneToday ? styles.headerStreakStateDone : styles.headerStreakStateTodo,
-                    ]}
-                  >
-                    {streakDoneToday ? (
-                      <MiniGlyph name="check" size={9} color={colors.ink} />
-                    ) : null}
-                  </View>
-                </Pressable>
-              </View>
-
               <IconButton
                 label="Deschide setările"
                 onPress={openSettings}
@@ -729,7 +646,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                 padBottom={14}
               />
               <View style={styles.frontLayer}>
-                <AppIcon name="streak" size={32} />
+                <AppIcon name="practice" size={32} />
               </View>
             </View>
             <View style={styles.practiceCopy}>
@@ -1011,15 +928,6 @@ export const StudyHubScreen = memo(function StudyHubScreen({
         />
       ) : null}
 
-      {streakSheetEverOpened ? (
-        <StreakInfoSheet
-          visible={streakSheetOpen}
-          practiceState={practiceState}
-          onClose={() => setStreakSheetOpen(false)}
-          onStartQuickPractice={startQuickQuiz}
-        />
-      ) : null}
-
       <ActionToast toast={toast} bottomOffset={bottomClearance + 14} />
     </View>
   );
@@ -1159,60 +1067,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     flexShrink: 0,
-  },
-  headerStreakWrap: {
-    position: 'relative',
-  },
-  headerStreakPill: {
-    minHeight: 36,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(255, 212, 71, 0.16)',
-    borderWidth: 1.1,
-    borderColor: 'rgba(255, 226, 114, 0.56)',
-    overflow: 'hidden',
-    position: 'relative',
-    zIndex: 1,
-  },
-  headerStreakPillDone: {
-    backgroundColor: 'rgba(216, 255, 62, 0.18)',
-    borderColor: 'rgba(216, 255, 62, 0.72)',
-  },
-  headerStreakPillTodo: {
-    backgroundColor: 'rgba(18, 10, 48, 0.30)',
-    borderColor: 'rgba(255, 255, 255, 0.30)',
-  },
-  headerStreakText: {
-    fontFamily: fonts.bodyBold,
-    color: colors.lime,
-    fontSize: 12,
-    lineHeight: 15,
-    includeFontPadding: false,
-    zIndex: 2,
-  },
-  headerStreakTextTodo: {
-    color: 'rgba(255, 255, 255, 0.94)',
-  },
-  headerStreakStateBadge: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
-  },
-  headerStreakStateDone: {
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
-    backgroundColor: colors.lime,
-  },
-  headerStreakStateTodo: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#FFB84D',
   },
 
   heroRow: {
