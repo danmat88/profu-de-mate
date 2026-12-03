@@ -820,14 +820,18 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     });
   };
 
-  // Sweep the Royal-Violet curved canopy smoothly down to full screen, then
-  // execute the exact same 110ms static-backdrop dissolve onto HomeSurface
-  // full-screen purple curtain as LaunchSplash -> Home, keeping Onboarding
-  // mounted until Home finishes landing so zero view teardown stalls animation.
+  // Sweep the Royal-Violet curved canopy smoothly down to full screen with
+  // ZERO React re-renders on the tap frame, commit age/track during the brief
+  // motionless solid-purple pause, then execute the exact same 110ms dissolve
+  // and 920ms rising curtain as LaunchSplash -> Home while keeping Onboarding
+  // mounted until Home finishes landing.
   const handleSubmit = () => {
     if (!selectedGroup || !canProceed || exitLock.current) return;
     exitLock.current = true;
-    clearTapChat();
+    if (tapChatTimer.current) {
+      clearTimeout(tapChatTimer.current);
+      tapChatTimer.current = null;
+    }
     Haptics.notification(Haptics.NotificationFeedbackType.Success);
 
     const group = selectedGroup;
@@ -839,9 +843,8 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       return;
     }
 
-    const homeAlreadyWarm = onPrepareConfirm ? onPrepareConfirm(group, track) : true;
-
-    setExiting(true);
+    ctaSheen.stopAnimation();
+    ctaSheen.setValue(0);
     splashCurtainProgress.stopAnimation();
     splashCurtainProgress.setValue(1);
     curtainLayerOpacity.stopAnimation();
@@ -892,40 +895,48 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       curtainDown.start();
     });
 
-    const prewarmSlackMs = homeAlreadyWarm ? 0 : 280;
+    // Wait until the curtain completely fills the screen in calm solid purple,
+    // THEN commit persistence + track updates + exiting state while nothing moves.
     scheduleExitTimer(() => {
       splashCurtainProgress.stopAnimation();
       splashCurtainProgress.setValue(0);
+      setExiting(true);
+      const homeAlreadyWarm = onPrepareConfirm ? onPrepareConfirm(group, track) : true;
 
-      const homeCurtainReady = onRevealHome ? onRevealHome() : false;
-      if (!homeCurtainReady) {
-        onConfirm(group, track);
-        return;
-      }
-
-      // Clear Onboarding cream backdrop & permanent dome behind the 100%-opaque
-      // purple curtain (zero React re-render) so dissolving curtainLayerOpacity
-      // melts cleanly onto HomeSurface identical full-screen purple with zero ghosting.
-      underCurtainOpacity.setValue(0);
-
-      // Identical 70..180ms static-backdrop dissolve as LaunchSplash -> Home!
+      // Calm motionless breath on solid Royal-Violet so studyTrack commit and
+      // Onboarding idle loop teardown finish completely before Home lifts.
+      const settleMs = homeAlreadyWarm ? 140 : 320;
       scheduleExitTimer(() => {
-        const dissolve = Animated.timing(curtainLayerOpacity, {
-          toValue: 0,
-          duration: 110,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        });
-        exitAnimsRef.current.push(dissolve);
-        dissolve.start();
-      }, 70);
+        const homeCurtainReady = onRevealHome ? onRevealHome() : false;
+        if (!homeCurtainReady) {
+          onConfirm(group, track);
+          return;
+        }
 
-      // Unmount Onboarding strictly after Home 920ms curtain lift and every
-      // staggered Enter element have finished landing (160 + 920 + 220 = 1300ms).
-      scheduleExitTimer(() => {
-        onConfirm(group, track);
-      }, 1_320);
-    }, 430 + prewarmSlackMs);
+        // Clear Onboarding cream backdrop & permanent dome behind the 100%-opaque
+        // purple curtain (zero React re-render) so dissolving curtainLayerOpacity
+        // melts cleanly onto HomeSurface identical full-screen purple with zero ghosting.
+        underCurtainOpacity.setValue(0);
+
+        // Identical 70..180ms static-backdrop dissolve as LaunchSplash -> Home.
+        scheduleExitTimer(() => {
+          const dissolve = Animated.timing(curtainLayerOpacity, {
+            toValue: 0,
+            duration: 110,
+            easing: Easing.linear,
+            useNativeDriver: true,
+          });
+          exitAnimsRef.current.push(dissolve);
+          dissolve.start();
+        }, 70);
+
+        // Unmount Onboarding strictly after Home 920ms curtain lift and every
+        // staggered Enter element have finished landing.
+        scheduleExitTimer(() => {
+          onConfirm(group, track);
+        }, 1_320);
+      }, settleMs);
+    }, 430);
   };
 
   const chosenTrackMeta = selectedTrack
@@ -1884,6 +1895,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
               accessibilityLabel="Citește Termenii și Politica de confidențialitate"
               disabled={exiting}
               onPress={() => {
+                if (exitLock.current) return;
                 Haptics.selection();
                 onOpenLegal();
               }}

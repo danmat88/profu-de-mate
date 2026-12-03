@@ -491,8 +491,9 @@ export function StudioScreen() {
       tone: 'neutral',
     });
   }, [navigation, refreshAccess, selectTab, showToast]);
-  // Persist age confirmation & optional track right on CTA tap so Home updates
-  // quietly behind Onboarding solid purple curtain before the reveal starts.
+  // Persist age confirmation & optional track during the motionless solid-purple
+  // pause (after Onboarding curtain covers the screen) so zero React work runs
+  // on either the curtain drop OR Home rising curtain.
   const handlePrepareAgeConfirm = useCallback((group: AgeEligibilityGroup, track: StudyTrackId | null): boolean => {
     saveAgeEligibilityConfirmation(group);
     if (track) {
@@ -505,12 +506,7 @@ export function StudioScreen() {
     clearCurtainHandoff();
     const alreadyWarm = homePrewarmedRef.current;
     if (!alreadyWarm) {
-      // Mount Home once Onboarding curtain finishes covering the screen so
-      // zero native view inflation contends with the 420ms curtain sweep down.
-      const mountTimer = setTimeout(() => {
-        setHomePrewarmed(true);
-      }, 420);
-      curtainTimersRef.current.push(mountTimer);
+      setHomePrewarmed(true);
     }
     return alreadyWarm;
   }, [clearCurtainHandoff, todayKey]);
