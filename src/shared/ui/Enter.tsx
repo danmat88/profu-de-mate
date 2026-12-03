@@ -42,6 +42,12 @@ export function Enter({
   const played = useRef(reducedMotion);
   const progress = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const resolvedDuration = duration ?? (bouncy ? 380 : 300);
+  const delayRef = useRef(delay);
+  const durationRef = useRef(resolvedDuration);
+  if (!played.current) {
+    delayRef.current = delay;
+    durationRef.current = resolvedDuration;
+  }
 
   useEffect(() => {
     if (reducedMotion) {
@@ -55,17 +61,18 @@ export function Enter({
       return undefined;
     }
     if (played.current) {
-      progress.setValue(1);
       return undefined;
     }
     played.current = true;
+    const runDelay = delayRef.current;
+    const runDuration = durationRef.current;
 
     let anim: Animated.CompositeAnimation | undefined;
     const frame = requestAnimationFrame(() => {
       anim = Animated.timing(progress, {
         toValue: 1,
-        duration: resolvedDuration,
-        delay,
+        duration: runDuration,
+        delay: runDelay,
         easing: SILKY_EASE_OUT,
         useNativeDriver: true,
       });
@@ -74,7 +81,7 @@ export function Enter({
     const watchdog = setTimeout(() => {
       progress.stopAnimation();
       progress.setValue(1);
-    }, delay + resolvedDuration + 220);
+    }, runDelay + runDuration + 220);
 
     return () => {
       cancelAnimationFrame(frame);
@@ -82,7 +89,7 @@ export function Enter({
       anim?.stop();
       progress.stopAnimation();
     };
-  }, [delay, progress, ready, reducedMotion, resolvedDuration]);
+  }, [progress, ready, reducedMotion]);
 
   const animatedStyle = useMemo(() => {
     const opacity = progress.interpolate({

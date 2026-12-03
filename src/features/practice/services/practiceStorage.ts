@@ -1,11 +1,19 @@
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
+import { emitAppToast } from '../../../shared/services/toastBus';
 import type { PracticeSessionRecord } from '../types';
 import {
   computeNextStreak,
+  computeStreakShieldAutoSave,
+  DAILY_STREAK_IGNITION_XP,
+  DAILY_XP_GOAL,
   getLocalDateKey,
+  isShieldRewardStreak,
   isStreakActiveTodayOrYesterday,
+  MAX_STREAK_SHIELDS,
+  mergeStreakHistory,
   reconstructStreakDateKeys,
+  STUDY_ACTIVITY_XP,
 } from '../utils/practiceEngine';
 
 export type PracticeState = {
@@ -15,14 +23,28 @@ export type PracticeState = {
   bestStreakDays: number;
   lastPracticeDateKey: string | null;
   activeDateKeys: readonly string[];
+  dailyXp: number;
+  dailyXpDateKey: string | null;
+  shieldsAvailable: number;
+  shieldedDateKeys: readonly string[];
+  lastShieldEarnedMilestone: number;
+  totalStudyActivities: number;
   sessionsCompleted: number;
   totalAnswered: number;
   totalCorrect: number;
   recentSessions: readonly PracticeSessionRecord[];
 };
 
+export type DailyStudyActivityOptions = {
+  xp?: number;
+  todayKey?: string;
+  incrementActivity?: boolean;
+  silent?: boolean;
+};
+
 const MAX_RECENT_SESSIONS = 12;
 const MAX_ACTIVE_DATE_KEYS = 21;
+const MAX_SHIELDED_DATE_KEYS = 14;
 
 const DEFAULT_PRACTICE_STATE: PracticeState = {
   wrongQuestionIds: [],
@@ -31,6 +53,12 @@ const DEFAULT_PRACTICE_STATE: PracticeState = {
   bestStreakDays: 0,
   lastPracticeDateKey: null,
   activeDateKeys: [],
+  dailyXp: 0,
+  dailyXpDateKey: null,
+  shieldsAvailable: 0,
+  shieldedDateKeys: [],
+  lastShieldEarnedMilestone: 0,
+  totalStudyActivities: 0,
   sessionsCompleted: 0,
   totalAnswered: 0,
   totalCorrect: 0,
@@ -47,18 +75,6 @@ const listeners = new Set<() => void>();
 function safeNonNegInt(value: unknown, max: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
   return Math.min(max, Math.max(0, Math.floor(value)));
-}
-
-function dateKeyDiffDays(laterKey: string, earlierKey: string): number | null {
-  const parse = (key: string) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
-    if (!m) return null;
-    return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000);
-  };
-  const later = parse(laterKey);
-  const earlier = parse(earlierKey);
-  if (later === null || earlier === null) return null;
-  return later - earlier;
 }
 
 function sanitizeStringList(value: unknown, limit: number): readonly string[] {
@@ -89,7 +105,7 @@ function sanitizeSessions(value: unknown): readonly PracticeSessionRecord[] {
     .slice(0, MAX_RECENT_SESSIONS);
 }
 
-function sanitizeDateKeys(value: unknown): readonly string[] {
+function sanitizeDateKeys(value: unknown, limit = MAX_ACTIVE_DATE_KEYS): readonly string[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   const valid: string[] = [];
@@ -100,14 +116,14 @@ function sanitizeDateKeys(value: unknown): readonly string[] {
     seen.add(trimmed);
     valid.push(trimmed);
   }
-  return valid.sort((a, b) => b.localeCompare(a)).slice(0, MAX_ACTIVE_DATE_KEYS);
+  return valid.sort((a, b) => b.localeCompare(a)).slice(0, limit);
 }
 
 function mergeActiveDateKeys(
   existing: readonly string[],
   additions: readonly string[],
 ): readonly string[] {
-  return sanitizeDateKeys([...existing, ...additions]);
+  return sanitizeDateKeys([...existing, ...additions], MAX_ACTIVE_DATE_KEYS);
 }
 
 function readFromDisk(): PracticeState {
@@ -126,9 +142,10 @@ function readFromDisk(): PracticeState {
       : null;
     const rawStreak = safeNonNegInt(parsed.streakDays, 3650);
     const rawBest = Math.max(rawStreak, safeNonNegInt(parsed.bestStreakDays, 3650));
+    const shieldedDateKeys = sanitizeDateKeys(parsed.shieldedDateKeys, MAX_SHIELDED_DATE_KEYS);
     const activeDateKeys = mergeActiveDateKeys(
-      sanitizeDateKeys(parsed.activeDateKeys),
-      reconstructStreakDateKeys(lastPracticeDateKey, rawStreak, 14),
+      sanitizeDateKeys(parsed.activeDateKeys, MAX_ACTIVE_DATE_KEYS),
+      reconstructStreakDateKeys(lastPracticeDateKey, rawStreak, 14, shieldedDateKeys),
     );
     const wrongQuestionIds = sanitizeStringList(parsed.wrongQuestionIds, 120);
     const masteredQuestionIds = sanitizeStringList(parsed.masteredQuestionIds, 250);
@@ -142,6 +159,17 @@ function readFromDisk(): PracticeState {
     );
     const totalAnswered = safeNonNegInt(parsed.totalAnswered, 1_000_000);
     const totalCorrect = Math.min(totalAnswered, safeNonNegInt(parsed.totalCorrect, 1_000_000));
+    const sessionsCompleted = safeNonNegInt(parsed.sessionsCompleted, 100_000);
+    const dailyXpDateKey = typeof parsed.dailyXpDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.dailyXpDateKey)
+      ? parsed.dailyXpDateKey
+      : null;
+    const dailyXp = dailyXpDateKey ? safeNonNegInt(parsed.dailyXp, 10_000) : 0;
+    const shieldsAvailable = safeNonNegInt(parsed.shieldsAvailable, MAX_STREAK_SHIELDS);
+    const lastShieldEarnedMilestone = safeNonNegInt(parsed.lastShieldEarnedMilestone, 3650);
+    const totalStudyActivities = Math.max(
+      sessionsCompleted,
+      safeNonNegInt(parsed.totalStudyActivities, 1_000_000),
+    );
     return {
       wrongQuestionIds,
       masteredQuestionIds,
@@ -149,7 +177,13 @@ function readFromDisk(): PracticeState {
       bestStreakDays: rawBest,
       lastPracticeDateKey,
       activeDateKeys,
-      sessionsCompleted: safeNonNegInt(parsed.sessionsCompleted, 100_000),
+      dailyXp,
+      dailyXpDateKey,
+      shieldsAvailable,
+      shieldedDateKeys,
+      lastShieldEarnedMilestone,
+      totalStudyActivities,
+      sessionsCompleted,
       totalAnswered,
       totalCorrect,
       recentSessions: sanitizeSessions(parsed.recentSessions),
@@ -208,11 +242,240 @@ export function usePracticeState(): PracticeState {
 
 export function getActiveStreakDays(state: PracticeState, todayKey = getLocalDateKey()): number {
   if (state.streakDays <= 0) return 0;
-  return isStreakActiveTodayOrYesterday(state.lastPracticeDateKey, todayKey) ? state.streakDays : 0;
+  return isStreakActiveTodayOrYesterday(
+    state.lastPracticeDateKey,
+    todayKey,
+    state.shieldedDateKeys,
+  ) ? state.streakDays : 0;
 }
 
 export function isStreakCompletedToday(state: PracticeState, todayKey = getLocalDateKey()): boolean {
   return state.lastPracticeDateKey === todayKey || state.activeDateKeys.includes(todayKey);
+}
+
+export function getDailyXp(state: PracticeState, todayKey = getLocalDateKey()): number {
+  if (state.dailyXpDateKey === todayKey) {
+    return state.dailyXp;
+  }
+  // Backward compatibility for accounts upgrading from pre-XP versions who
+  // already logged activity today before dailyXp was tracked.
+  if (isStreakCompletedToday(state, todayKey)) {
+    return DAILY_STREAK_IGNITION_XP;
+  }
+  return 0;
+}
+
+export function isDailyGoalReachedToday(state: PracticeState, todayKey = getLocalDateKey()): boolean {
+  return getDailyXp(state, todayKey) >= DAILY_XP_GOAL;
+}
+
+export function getTotalStudyActivities(state: PracticeState): number {
+  return Math.max(state.totalStudyActivities, state.sessionsCompleted, state.activeDateKeys.length);
+}
+
+function sameStringList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
+/**
+ * Automatically consumes available Streak Shield(s) when the user opens the app
+ * after missing 1–2 calendar days, protecting their streak and showing a clear
+ * cyan confirmation toast. Safe & idempotent on repeated calls.
+ */
+export function checkAndApplyStreakShield(
+  todayKey = getLocalDateKey(),
+  options?: { silent?: boolean },
+): boolean {
+  const current = getPracticeState();
+  const autoSave = computeStreakShieldAutoSave({
+    streakDays: current.streakDays,
+    lastPracticeDateKey: current.lastPracticeDateKey,
+    shieldsAvailable: current.shieldsAvailable,
+    shieldedDateKeys: current.shieldedDateKeys,
+    todayDateKey: todayKey,
+  });
+  if (!autoSave.applied) return false;
+
+  commit({
+    ...current,
+    shieldsAvailable: autoSave.shieldsAvailable,
+    shieldedDateKeys: autoSave.shieldedDateKeys,
+  });
+
+  if (!options?.silent) {
+    const dayWord = current.streakDays === 1 ? 'zi' : 'zile';
+    emitAppToast({
+      message: 'Scutul ți-a salvat seria!',
+      subtitle: `${current.streakDays} ${dayWord} păstrate — fă azi ${DAILY_STREAK_IGNITION_XP} XP`,
+      tone: 'cyan',
+      icon: 'shield',
+      durationMs: 3800,
+    });
+  }
+  return true;
+}
+
+function applyStudyProgress(
+  current: PracticeState,
+  params: {
+    xp: number;
+    todayKey: string;
+    incrementActivity: boolean;
+    silent: boolean;
+  },
+): {
+  nextFields: Pick<
+    PracticeState,
+    | 'streakDays'
+    | 'bestStreakDays'
+    | 'lastPracticeDateKey'
+    | 'activeDateKeys'
+    | 'dailyXp'
+    | 'dailyXpDateKey'
+    | 'shieldsAvailable'
+    | 'shieldedDateKeys'
+    | 'lastShieldEarnedMilestone'
+    | 'totalStudyActivities'
+  >;
+  toast: Parameters<typeof emitAppToast>[0] | null;
+} {
+  const { todayKey, incrementActivity, silent } = params;
+  const safeXp = Math.max(0, Math.floor(params.xp));
+
+  // Step 1: Protect any missed day(s) with available Streak Shields first.
+  const autoSave = computeStreakShieldAutoSave({
+    streakDays: current.streakDays,
+    lastPracticeDateKey: current.lastPracticeDateKey,
+    shieldsAvailable: current.shieldsAvailable,
+    shieldedDateKeys: current.shieldedDateKeys,
+    todayDateKey: todayKey,
+  });
+  let shieldsAvailable = autoSave.shieldsAvailable;
+  const shieldedDateKeys = autoSave.shieldedDateKeys;
+
+  // Step 2: Accumulate today's daily XP.
+  const prevDailyXp = getDailyXp(current, todayKey);
+  const nextDailyXp = Math.min(10_000, prevDailyXp + safeXp);
+  const wasDoneToday = isStreakCompletedToday(current, todayKey);
+  const wasGoalReached = prevDailyXp >= DAILY_XP_GOAL;
+
+  let nextStreakDays = current.streakDays;
+  let nextBestStreak = current.bestStreakDays;
+  let nextLastPracticeDateKey = current.lastPracticeDateKey;
+  let nextActiveDateKeys = current.activeDateKeys;
+  let nextLastShieldMilestone = current.lastShieldEarnedMilestone;
+  let ignitedNow = false;
+  let earnedShieldNow = false;
+
+  // Step 3: Honest ignition — streak ignites/extends once >= 15 XP is earned today.
+  if (wasDoneToday || nextDailyXp >= DAILY_STREAK_IGNITION_XP) {
+    const streak = computeNextStreak(
+      current.streakDays,
+      current.lastPracticeDateKey,
+      todayKey,
+      shieldedDateKeys,
+    );
+    nextStreakDays = streak.streakDays;
+    nextLastPracticeDateKey = streak.lastPracticeDateKey;
+    nextBestStreak = Math.max(current.bestStreakDays, nextStreakDays);
+    nextActiveDateKeys = mergeActiveDateKeys(current.activeDateKeys, [todayKey]);
+
+    if (!wasDoneToday) {
+      ignitedNow = true;
+      const baseMilestone = nextStreakDays <= 1 ? 0 : current.lastShieldEarnedMilestone;
+      nextLastShieldMilestone = baseMilestone;
+      if (
+        isShieldRewardStreak(nextStreakDays)
+        && nextStreakDays > baseMilestone
+        && shieldsAvailable < MAX_STREAK_SHIELDS
+      ) {
+        shieldsAvailable = Math.min(MAX_STREAK_SHIELDS, shieldsAvailable + 1);
+        nextLastShieldMilestone = nextStreakDays;
+        earnedShieldNow = true;
+      }
+    }
+  }
+
+  const reachedGoalNow = !wasGoalReached && nextDailyXp >= DAILY_XP_GOAL;
+  const nextActivities = Math.min(
+    1_000_000,
+    current.totalStudyActivities + (incrementActivity ? 1 : 0),
+  );
+
+  // Step 4: Choose at most one crisp, celebratory flagship toast for this action.
+  let toast: Parameters<typeof emitAppToast>[0] | null = null;
+  if (!silent) {
+    const dayWord = nextStreakDays === 1 ? 'zi' : 'zile';
+    if (ignitedNow) {
+      if (autoSave.applied) {
+        toast = {
+          message: `Serie salvată cu scut · ${nextStreakDays} ${dayWord}!`,
+          subtitle: reachedGoalNow
+            ? `Obiectivul de azi (${DAILY_XP_GOAL} XP) e complet ★`
+            : `Obiectiv zilnic: ${nextDailyXp}/${DAILY_XP_GOAL} XP`,
+          tone: 'cyan',
+          icon: 'shield',
+          durationMs: 3600,
+        };
+      } else if (earnedShieldNow) {
+        toast = {
+          message: `Serie aprinsă · ${nextStreakDays} ${dayWord}!`,
+          subtitle: 'Ai câștigat +1 Scut de serie ★',
+          tone: 'streak',
+          icon: 'flame',
+          durationMs: 3600,
+        };
+      } else if (reachedGoalNow) {
+        toast = {
+          message: `Serie aprinsă · ${nextStreakDays} ${dayWord}!`,
+          subtitle: `Obiectivul zilnic (${DAILY_XP_GOAL} XP) complet ★`,
+          tone: 'streak',
+          icon: 'flame',
+          durationMs: 3400,
+        };
+      } else {
+        toast = {
+          message: `Serie aprinsă · ${nextStreakDays} ${dayWord}!`,
+          subtitle: `Obiectiv zilnic: ${nextDailyXp}/${DAILY_XP_GOAL} XP`,
+          tone: 'streak',
+          icon: 'flame',
+          durationMs: 3200,
+        };
+      }
+    } else if (autoSave.applied) {
+      toast = {
+        message: 'Scutul ți-a salvat seria!',
+        subtitle: `${current.streakDays} ${current.streakDays === 1 ? 'zi' : 'zile'} păstrate — mai ai ${Math.max(0, DAILY_STREAK_IGNITION_XP - nextDailyXp)} XP azi`,
+        tone: 'cyan',
+        icon: 'shield',
+        durationMs: 3600,
+      };
+    } else if (reachedGoalNow) {
+      toast = {
+        message: `Obiectivul zilnic atins · ${DAILY_XP_GOAL} XP!`,
+        subtitle: 'Ritm excelent — ne vedem și mâine',
+        tone: 'gold',
+        icon: 'flame',
+        durationMs: 3200,
+      };
+    }
+  }
+
+  return {
+    nextFields: {
+      streakDays: nextStreakDays,
+      bestStreakDays: nextBestStreak,
+      lastPracticeDateKey: nextLastPracticeDateKey,
+      activeDateKeys: nextActiveDateKeys,
+      dailyXp: nextDailyXp,
+      dailyXpDateKey: todayKey,
+      shieldsAvailable,
+      shieldedDateKeys,
+      lastShieldEarnedMilestone: nextLastShieldMilestone,
+      totalStudyActivities: nextActivities,
+    },
+    toast,
+  };
 }
 
 export function recordPracticeAnswer(
@@ -243,64 +506,103 @@ export function recordPracticeAnswer(
       : current.masteredQuestionIds.filter((id) => id !== questionId);
 
   const todayKey = getLocalDateKey();
-  const streak = computeNextStreak(current.streakDays, current.lastPracticeDateKey, todayKey);
-  const nextBest = Math.max(current.bestStreakDays, streak.streakDays);
-  const nextActiveDates = mergeActiveDateKeys(current.activeDateKeys, [todayKey]);
+  const xp = correct ? STUDY_ACTIVITY_XP.practice_correct : STUDY_ACTIVITY_XP.practice_wrong;
+  const { nextFields, toast } = applyStudyProgress(current, {
+    xp,
+    todayKey,
+    incrementActivity: false,
+    silent: false,
+  });
 
-  return commit({
+  const saved = commit({
     ...current,
+    ...nextFields,
     wrongQuestionIds: nextWrong,
     masteredQuestionIds: nextMastered,
-    streakDays: streak.streakDays,
-    bestStreakDays: nextBest,
-    lastPracticeDateKey: streak.lastPracticeDateKey,
-    activeDateKeys: nextActiveDates,
     totalAnswered: current.totalAnswered + 1,
     totalCorrect: current.totalCorrect + (correct ? 1 : 0),
   });
+  if (toast) emitAppToast(toast);
+  return saved;
 }
 
 /**
  * Counts any real math learning activity (AI problem solved/checked, exam simulation,
- * practice session) toward today's daily streak. Safe & idempotent on repeated calls.
+ * formula exploration) toward today's daily XP and daily streak.
  */
-export function recordDailyStudyActivity(todayKey = getLocalDateKey()): PracticeState {
+export function recordDailyStudyActivity(
+  todayKeyOrOptions?: string | DailyStudyActivityOptions,
+): PracticeState {
   const current = getPracticeState();
-  const streak = computeNextStreak(current.streakDays, current.lastPracticeDateKey, todayKey);
-  const nextBest = Math.max(current.bestStreakDays, streak.streakDays);
-  const nextActiveDates = mergeActiveDateKeys(current.activeDateKeys, [todayKey]);
+  const options: DailyStudyActivityOptions = typeof todayKeyOrOptions === 'string'
+    ? { todayKey: todayKeyOrOptions }
+    : (todayKeyOrOptions ?? {});
+  const todayKey = options.todayKey ?? getLocalDateKey();
+  const xp = options.xp ?? DAILY_STREAK_IGNITION_XP;
+  const incrementActivity = options.incrementActivity ?? true;
+  const silent = options.silent ?? false;
+
+  const { nextFields, toast } = applyStudyProgress(current, {
+    xp,
+    todayKey,
+    incrementActivity,
+    silent,
+  });
 
   if (
-    streak.streakDays === current.streakDays
-    && nextBest === current.bestStreakDays
-    && streak.lastPracticeDateKey === current.lastPracticeDateKey
-    && sameStringList(nextActiveDates, current.activeDateKeys)
+    nextFields.streakDays === current.streakDays
+    && nextFields.bestStreakDays === current.bestStreakDays
+    && nextFields.lastPracticeDateKey === current.lastPracticeDateKey
+    && sameStringList(nextFields.activeDateKeys, current.activeDateKeys)
+    && nextFields.dailyXp === current.dailyXp
+    && nextFields.dailyXpDateKey === current.dailyXpDateKey
+    && nextFields.shieldsAvailable === current.shieldsAvailable
+    && sameStringList(nextFields.shieldedDateKeys, current.shieldedDateKeys)
+    && nextFields.totalStudyActivities === current.totalStudyActivities
   ) {
     return current;
   }
 
-  return commit({
+  const saved = commit({
     ...current,
-    streakDays: streak.streakDays,
-    bestStreakDays: nextBest,
-    lastPracticeDateKey: streak.lastPracticeDateKey,
-    activeDateKeys: nextActiveDates,
+    ...nextFields,
+  });
+  if (toast) emitAppToast(toast);
+  return saved;
+}
+
+/**
+ * Awards additional daily XP (for example the bonus for finishing a full EN/BAC
+ * exam simulation) without double-counting totalStudyActivities.
+ */
+export function awardBonusDailyXp(xp: number, todayKey = getLocalDateKey()): PracticeState {
+  if (!Number.isFinite(xp) || xp <= 0) return getPracticeState();
+  return recordDailyStudyActivity({
+    xp,
+    todayKey,
+    incrementActivity: false,
+    silent: false,
   });
 }
 
 export function recordCompletedPracticeSession(record: PracticeSessionRecord): PracticeState {
   const current = getPracticeState();
   const todayKey = getLocalDateKey();
-  const streak = computeNextStreak(current.streakDays, current.lastPracticeDateKey, todayKey);
-  return commit({
+  const { nextFields, toast } = applyStudyProgress(current, {
+    xp: STUDY_ACTIVITY_XP.practice_session,
+    todayKey,
+    incrementActivity: true,
+    silent: false,
+  });
+
+  const saved = commit({
     ...current,
-    streakDays: streak.streakDays,
-    bestStreakDays: Math.max(current.bestStreakDays, streak.streakDays),
-    lastPracticeDateKey: streak.lastPracticeDateKey,
-    activeDateKeys: mergeActiveDateKeys(current.activeDateKeys, [todayKey]),
+    ...nextFields,
     sessionsCompleted: current.sessionsCompleted + 1,
     recentSessions: [record, ...current.recentSessions].slice(0, MAX_RECENT_SESSIONS),
   });
+  if (toast) emitAppToast(toast);
+  return saved;
 }
 
 export function removeWrongQuestion(questionId: string): PracticeState {
@@ -313,41 +615,18 @@ export function removeWrongQuestion(questionId: string): PracticeState {
   });
 }
 
-function sameStringList(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((item, index) => item === b[index]);
-}
-
-function mergeStreakStates(
-  localDate: string | null,
-  localStreak: number,
-  remoteDate: string | null,
-  remoteStreak: number,
-): { date: string | null; streak: number } {
-  if (!localDate && !remoteDate) return { date: null, streak: 0 };
-  if (!remoteDate) return { date: localDate, streak: localStreak };
-  if (!localDate) return { date: remoteDate, streak: remoteStreak };
-  if (localDate === remoteDate) {
-    return { date: localDate, streak: Math.max(localStreak, remoteStreak) };
-  }
-  if (localDate > remoteDate) {
-    const gap = dateKeyDiffDays(localDate, remoteDate);
-    if (gap === 1 && localStreak <= 1 && remoteStreak >= 1) {
-      return { date: localDate, streak: Math.min(3650, remoteStreak + 1) };
-    }
-    return { date: localDate, streak: localStreak };
-  }
-  const gap = dateKeyDiffDays(remoteDate, localDate);
-  if (gap === 1 && remoteStreak <= 1 && localStreak >= 1) {
-    return { date: remoteDate, streak: Math.min(3650, localStreak + 1) };
-  }
-  return { date: remoteDate, streak: remoteStreak };
-}
-
 export function mergeRemotePracticeState(remote: {
   masteredQuestionIds?: readonly string[];
   wrongQuestionIds?: readonly string[];
   streakDays?: number;
+  bestStreakDays?: number;
   lastPracticeDateKey?: string | null;
+  activeDateKeys?: readonly string[];
+  dailyXp?: number;
+  dailyXpDateKey?: string | null;
+  shieldsAvailable?: number;
+  shieldedDateKeys?: readonly string[];
+  totalStudyActivities?: number;
   sessionsCompleted?: number;
   totalAnswered?: number;
   totalCorrect?: number;
@@ -385,36 +664,76 @@ export function mergeRemotePracticeState(remote: {
     ? remote.lastPracticeDateKey
     : null;
   const remoteStreak = safeNonNegInt(remote.streakDays, 3650);
-  const mergedStreak = mergeStreakStates(
-    current.lastPracticeDateKey,
-    current.streakDays,
-    remoteDate,
-    remoteStreak,
+  const remoteBest = Math.max(remoteStreak, safeNonNegInt(remote.bestStreakDays, 3650));
+  const remoteActiveDates = sanitizeDateKeys(remote.activeDateKeys, MAX_ACTIVE_DATE_KEYS);
+  const remoteShieldedDates = sanitizeDateKeys(remote.shieldedDateKeys, MAX_SHIELDED_DATE_KEYS);
+
+  const mergedStreak = mergeStreakHistory(
+    {
+      lastPracticeDateKey: current.lastPracticeDateKey,
+      streakDays: current.streakDays,
+      bestStreakDays: current.bestStreakDays,
+      activeDateKeys: current.activeDateKeys,
+      shieldedDateKeys: current.shieldedDateKeys,
+    },
+    {
+      lastPracticeDateKey: remoteDate,
+      streakDays: remoteStreak,
+      bestStreakDays: remoteBest,
+      activeDateKeys: remoteActiveDates,
+      shieldedDateKeys: remoteShieldedDates,
+    },
   );
-  const nextDate = mergedStreak.date;
-  const nextStreak = mergedStreak.streak;
-  const nextBest = Math.max(current.bestStreakDays, nextStreak, remoteStreak);
-  const nextActiveDates = mergeActiveDateKeys(
-    current.activeDateKeys,
-    [
-      ...reconstructStreakDateKeys(nextDate, nextStreak, 14),
-      ...reconstructStreakDateKeys(remoteDate, remoteStreak, 14),
-    ],
+
+  // Merge shields without letting a stale remote copy re-grant a shield already
+  // consumed locally for a missed date.
+  const remoteShieldedSet = new Set(remoteShieldedDates);
+  const locallyConsumedOnly = current.shieldedDateKeys.filter((k) => !remoteShieldedSet.has(k)).length;
+  const remoteShields = safeNonNegInt(remote.shieldsAvailable, MAX_STREAK_SHIELDS);
+  const effectiveRemoteShields = Math.max(0, remoteShields - locallyConsumedOnly);
+  const nextShieldsAvailable = Math.min(
+    MAX_STREAK_SHIELDS,
+    Math.max(current.shieldsAvailable, effectiveRemoteShields),
   );
+
+  // Merge daily XP for the freshest calendar date.
+  const remoteXpDate = typeof remote.dailyXpDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(remote.dailyXpDateKey)
+    ? remote.dailyXpDateKey
+    : null;
+  const remoteDailyXp = remoteXpDate ? safeNonNegInt(remote.dailyXp, 10_000) : 0;
+  let nextDailyXpDateKey = current.dailyXpDateKey;
+  let nextDailyXp = current.dailyXp;
+  if (remoteXpDate && (!current.dailyXpDateKey || remoteXpDate > current.dailyXpDateKey)) {
+    nextDailyXpDateKey = remoteXpDate;
+    nextDailyXp = remoteDailyXp;
+  } else if (remoteXpDate && current.dailyXpDateKey === remoteXpDate) {
+    nextDailyXp = Math.max(current.dailyXp, remoteDailyXp);
+  }
+
   const nextSessions = Math.max(current.sessionsCompleted, safeNonNegInt(remote.sessionsCompleted, 100_000));
   const nextAnswered = Math.max(current.totalAnswered, safeNonNegInt(remote.totalAnswered, 1_000_000));
   const nextCorrect = Math.min(
     nextAnswered,
     Math.max(current.totalCorrect, safeNonNegInt(remote.totalCorrect, 1_000_000)),
   );
+  const nextActivities = Math.max(
+    current.totalStudyActivities,
+    safeNonNegInt(remote.totalStudyActivities, 1_000_000),
+    nextSessions,
+  );
 
   if (
     sameStringList(nextMastered, current.masteredQuestionIds)
     && sameStringList(nextWrong, current.wrongQuestionIds)
-    && nextStreak === current.streakDays
-    && nextBest === current.bestStreakDays
-    && nextDate === current.lastPracticeDateKey
-    && sameStringList(nextActiveDates, current.activeDateKeys)
+    && mergedStreak.streakDays === current.streakDays
+    && mergedStreak.bestStreakDays === current.bestStreakDays
+    && mergedStreak.lastPracticeDateKey === current.lastPracticeDateKey
+    && sameStringList(mergedStreak.activeDateKeys, current.activeDateKeys)
+    && sameStringList(mergedStreak.shieldedDateKeys, current.shieldedDateKeys)
+    && nextShieldsAvailable === current.shieldsAvailable
+    && nextDailyXp === current.dailyXp
+    && nextDailyXpDateKey === current.dailyXpDateKey
+    && nextActivities === current.totalStudyActivities
     && nextSessions === current.sessionsCompleted
     && nextAnswered === current.totalAnswered
     && nextCorrect === current.totalCorrect
@@ -427,10 +746,15 @@ export function mergeRemotePracticeState(remote: {
     ...current,
     masteredQuestionIds: nextMastered,
     wrongQuestionIds: nextWrong,
-    streakDays: nextStreak,
-    bestStreakDays: nextBest,
-    lastPracticeDateKey: nextDate,
-    activeDateKeys: nextActiveDates,
+    streakDays: mergedStreak.streakDays,
+    bestStreakDays: mergedStreak.bestStreakDays,
+    lastPracticeDateKey: mergedStreak.lastPracticeDateKey,
+    activeDateKeys: mergedStreak.activeDateKeys,
+    shieldedDateKeys: mergedStreak.shieldedDateKeys,
+    shieldsAvailable: nextShieldsAvailable,
+    dailyXp: nextDailyXp,
+    dailyXpDateKey: nextDailyXpDateKey,
+    totalStudyActivities: nextActivities,
     sessionsCompleted: nextSessions,
     totalAnswered: nextAnswered,
     totalCorrect: nextCorrect,

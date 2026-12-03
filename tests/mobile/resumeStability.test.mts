@@ -265,11 +265,9 @@ test('all screens and modals are wired to stabilized safe-area metrics and trans
   assert.doesNotMatch(splashSource, /useWindowDimensions/);
 
   const lessonModals = lessonSource.match(/<Modal[\s\S]*?>/g) ?? [];
-  assert.equal(lessonModals.length, 2);
-  for (const modalTag of lessonModals) {
-    assert.match(modalTag, /statusBarTranslucent/);
-    assert.match(modalTag, /navigationBarTranslucent/);
-  }
+  assert.equal(lessonModals.length, 0);
+  const lessonSheets = lessonSource.match(/<ComicBottomSheet\b/g) ?? [];
+  assert.equal(lessonSheets.length, 2);
   assert.match(bottomSheetSource, /statusBarTranslucent/);
   assert.match(bottomSheetSource, /navigationBarTranslucent/);
   assert.doesNotMatch(bottomSheetSource, /react-native-reanimated/);

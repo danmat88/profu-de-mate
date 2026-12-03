@@ -2,6 +2,7 @@ import { getApp } from '@react-native-firebase/app';
 import { getFunctions, httpsCallable } from '@react-native-firebase/functions';
 import { File } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
+import { createOfflineError, isLikelyOffline, probeConnectivity } from '../../../shared/services/connectivity';
 import { initializeVerifiedFirebaseServices } from '../../../shared/services/firebase';
 import { getInstallationToken } from '../../../shared/services/installationIdentity';
 import { assertSessionActive, captureSession } from '../../../shared/services/sessionGuard';
@@ -67,7 +68,7 @@ export function friendlyExamGradingError(error: unknown): string {
     return 'Profu’ AI este într-o scurtă pauză tehnică. Poți folosi baremul oficial offline de mai jos.';
   }
   if (code.includes('not-found') || code.includes('unimplemented')) {
-    return 'Corectarea foto pe barem cu AI este în curs de activare pe server. Între timp poți folosi baremul oficial pas cu pas de mai jos!';
+    return 'Corectarea foto pe barem cu AI se activează în curând. Între timp poți folosi baremul oficial pas cu pas de mai jos!';
   }
   if (code.includes('app-check') || code.includes('permission-denied') || code.includes('unauthorized') || code.includes('failed-precondition')) {
     return 'Nu am putut verifica această instalare. Repornește aplicația și încearcă din nou.';
@@ -161,6 +162,9 @@ export async function gradeExamSolutionPhoto(params: {
   imageUri: string;
   imageDimensions?: { width?: number; height?: number };
 }): Promise<AiRubricGradingResult> {
+  if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+    throw createOfflineError();
+  }
   const [user, installationToken, imageBase64] = await Promise.all([
     initializeVerifiedFirebaseServices(),
     getInstallationToken(),

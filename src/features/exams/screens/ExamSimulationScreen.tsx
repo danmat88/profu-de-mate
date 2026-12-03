@@ -39,6 +39,7 @@ import {
 } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
+import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
@@ -257,6 +258,13 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
   const [rubricSheetOpen, setRubricSheetOpen] = useState(false);
   const [rubricSheetEverOpened, setRubricSheetEverOpened] = useState(false);
   const [confirmMode, setConfirmMode] = useState<'submit' | 'exit' | null>(null);
+  const [renderedConfirmMode, setRenderedConfirmMode] = useState<'submit' | 'exit'>('exit');
+  const pendingConfirmActionRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (confirmMode !== null) {
+      setRenderedConfirmMode(confirmMode);
+    }
+  }, [confirmMode]);
   const [examPaused, setExamPaused] = useState(false);
   const [pauseCount, setPauseCount] = useState(() => initialDraft?.pauseCount ?? 0);
   const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>(
@@ -554,10 +562,17 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
       setPauseCount(pauseCountRef.current);
     }
     persistDraftNow(true);
-    setConfirmMode(null);
     leavingAllowedRef.current = true;
-    beginAppTransition();
-    navigation.goBack();
+    const navigateBack = () => {
+      beginAppTransition();
+      navigation.goBack();
+    };
+    if (confirmModeRef.current !== null) {
+      pendingConfirmActionRef.current = navigateBack;
+      setConfirmMode(null);
+    } else {
+      navigateBack();
+    }
   };
 
   const discardAndExitSimulation = () => {
@@ -566,10 +581,17 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     Haptics.selection();
     submittedOrDiscardedRef.current = true;
     clearExamDraft();
-    setConfirmMode(null);
     leavingAllowedRef.current = true;
-    beginAppTransition();
-    navigation.goBack();
+    const navigateBack = () => {
+      beginAppTransition();
+      navigation.goBack();
+    };
+    if (confirmModeRef.current !== null) {
+      pendingConfirmActionRef.current = navigateBack;
+      setConfirmMode(null);
+    } else {
+      navigateBack();
+    }
   };
 
   const toggleCurrentFlag = () => {
@@ -790,7 +812,6 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
     submittedOrDiscardedRef.current = true;
     leavingAllowedRef.current = true;
     clearExamDraft();
-    setConfirmMode(null);
     setExamPaused(false);
     const itemAwarded: Record<string, number> = {};
     const summaryItems: ExamResultItemSummary[] = items.map((item) => {
@@ -858,20 +879,28 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
 
     Haptics.notification(Haptics.NotificationFeedbackType.Success);
     leavingAllowedRef.current = true;
-    beginAppTransition();
-    navigation.replace('ExamResult', {
-      variantId: variant.id,
-      examId: variant.examId,
-      scope,
-      officePoints: score.officePoints,
-      subjectPoints: score.subjectPoints,
-      awardedPoints: score.awardedPoints,
-      maxPoints: score.maxPoints,
-      grade: score.grade,
-      elapsedSeconds,
-      pauseCount: finalPauseCount,
-      items: summaryItems,
-    });
+    const openResult = () => {
+      beginAppTransition();
+      navigation.replace('ExamResult', {
+        variantId: variant.id,
+        examId: variant.examId,
+        scope,
+        officePoints: score.officePoints,
+        subjectPoints: score.subjectPoints,
+        awardedPoints: score.awardedPoints,
+        maxPoints: score.maxPoints,
+        grade: score.grade,
+        elapsedSeconds,
+        pauseCount: finalPauseCount,
+        items: summaryItems,
+      });
+    };
+    if (confirmModeRef.current !== null) {
+      pendingConfirmActionRef.current = openResult;
+      setConfirmMode(null);
+    } else {
+      openResult();
+    }
   };
 
   const displayRemainingSeconds = examPaused || confirmMode !== null ? getRemainingSeconds() : initialRemainingSeconds;
@@ -1441,9 +1470,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 </View>
 
                 {gradingError ? (
-                  <View style={styles.errorBox}>
-                    <Text style={styles.errorText}>{gradingError}</Text>
-                  </View>
+                  <InlineNotice tone="error" compact message={gradingError} />
                 ) : null}
 
                 {currentAiResult ? (
@@ -1858,6 +1885,11 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
       <ComicBottomSheet
         visible={confirmMode !== null}
         onClose={() => setConfirmMode(null)}
+        onAfterClose={() => {
+          const action = pendingConfirmActionRef.current;
+          pendingConfirmActionRef.current = null;
+          action?.();
+        }}
         maxHeight="76%"
       >
         <ScrollView
@@ -1867,40 +1899,40 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
           contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 14 }}
         >
           <Text style={styles.confirmTitle}>
-            {confirmMode === 'submit'
+            {renderedConfirmMode === 'submit'
               ? timeExpired
                 ? 'Timpul alocat a expirat!'
                 : 'Predai lucrarea acum?'
               : 'Salvezi simularea pentru mai târziu?'}
           </Text>
           <Text style={styles.confirmText}>
-            {confirmMode === 'submit'
+            {renderedConfirmMode === 'submit'
               ? timeExpired
                 ? `Ai completat ${answeredCount} din ${items.length} itemi. Poți preda lucrarea acum pentru ${scope === 'full' ? 'nota estimată' : 'punctajul estimat'} sau poți finaliza punctarea pe barem.`
                 : `Ai completat ${answeredCount} din ${items.length} itemi. Calculăm punctajul și afișăm baremul complet.`
               : `Ai completat ${answeredCount} din ${items.length} itemi (${formatCountdown(displayRemainingSeconds)} timp rămas). Poți salva acum și relua oricând exact de unde ai rămas.`}
           </Text>
 
-          {confirmMode === 'submit' && flaggedItems.length > 0 ? (
-            <View style={styles.flaggedNotice}>
-              <Text style={styles.flaggedNoticeText}>
-                ★ Marcați de revizuit ({flaggedItems.length}): {flaggedPreview}
-                {flaggedItems.length > 4 ? ` +${flaggedItems.length - 4}` : ''}
-              </Text>
-            </View>
+          {renderedConfirmMode === 'submit' && flaggedItems.length > 0 ? (
+            <InlineNotice
+              tone="warning"
+              compact
+              message={`Marcați de revizuit (${flaggedItems.length}): ${flaggedPreview}${flaggedItems.length > 4 ? ` +${flaggedItems.length - 4}` : ''}`}
+              style={styles.confirmNotice}
+            />
           ) : null}
 
-          {confirmMode === 'submit' && unansweredItems.length > 0 ? (
-            <View style={styles.unansweredNotice}>
-              <Text style={styles.unansweredNoticeText}>
-                Necompletați ({unansweredItems.length}): {unansweredPreview}
-                {unansweredItems.length > 4 ? ` +${unansweredItems.length - 4}` : ''}
-              </Text>
-            </View>
+          {renderedConfirmMode === 'submit' && unansweredItems.length > 0 ? (
+            <InlineNotice
+              tone="warning"
+              compact
+              message={`Necompletați (${unansweredItems.length}): ${unansweredPreview}${unansweredItems.length > 4 ? ` +${unansweredItems.length - 4}` : ''}`}
+              style={styles.confirmNotice}
+            />
           ) : null}
 
           <View style={styles.confirmActions}>
-            {confirmMode === 'submit' && flaggedItems.length > 0 && !timeExpired ? (
+            {renderedConfirmMode === 'submit' && flaggedItems.length > 0 && !timeExpired ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Mergi la primul item marcat de revizuit: ${flaggedItems[0].item.numberLabel}`}
@@ -1918,7 +1950,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               </Pressable>
             ) : null}
 
-            {confirmMode === 'submit' && unansweredItems.length > 0 && !timeExpired ? (
+            {renderedConfirmMode === 'submit' && unansweredItems.length > 0 && !timeExpired ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Mergi la primul item necompletat: ${unansweredItems[0].item.numberLabel}`}
@@ -1938,11 +1970,11 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
 
             <PressableScale
               accessibilityRole="button"
-              accessibilityLabel={confirmMode === 'submit' ? 'Confirmă predarea lucrării' : 'Salvează simularea și continuă mai târziu'}
+              accessibilityLabel={renderedConfirmMode === 'submit' ? 'Confirmă predarea lucrării' : 'Salvează simularea și continuă mai târziu'}
               pressedScale={0.97}
               haptic="medium"
               onPress={() => {
-                if (confirmMode === 'submit') {
+                if (renderedConfirmMode === 'submit') {
                   finishExam();
                 } else {
                   saveAndExitSimulation();
@@ -1967,7 +1999,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               />
               <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
               <Text style={styles.confirmPrimaryText}>
-                {confirmMode === 'submit'
+                {renderedConfirmMode === 'submit'
                   ? scope === 'full'
                     ? 'Da, predă și calculează nota'
                     : 'Da, predă și calculează punctajul'
@@ -2619,17 +2651,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     position: 'relative',
   },
-  errorBox: {
-    borderRadius: 14,
-    backgroundColor: colors.roseSoft,
-    padding: 10,
-  },
-  errorText: {
-    fontFamily: fonts.bodyMedium,
-    color: '#991F33',
-    fontSize: 12.5,
-    lineHeight: 17.5,
-  },
 
   aiResultCard: {
     borderRadius: 20,
@@ -2926,37 +2947,8 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
   },
-  flaggedNotice: {
+  confirmNotice: {
     marginTop: 10,
-    borderRadius: 14,
-    borderWidth: 1.2,
-    borderColor: '#F2CC55',
-    backgroundColor: '#FFF7CE',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  flaggedNoticeText: {
-    fontFamily: fonts.bodyBold,
-    color: '#734A00',
-    fontSize: 12,
-    lineHeight: 17,
-    textAlign: 'center',
-  },
-  unansweredNotice: {
-    marginTop: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#FFE08A',
-    backgroundColor: '#FFFBEF',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  unansweredNoticeText: {
-    fontFamily: fonts.bodyBold,
-    color: '#8C5800',
-    fontSize: 12,
-    lineHeight: 17,
-    textAlign: 'center',
   },
   confirmActions: {
     marginTop: 14,

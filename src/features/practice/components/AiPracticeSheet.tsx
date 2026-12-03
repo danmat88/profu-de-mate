@@ -22,6 +22,7 @@ import {
   LIQUID_SHADOWS,
 } from '../../../shared/ui/CachedRelief';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
+import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
@@ -165,13 +166,17 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
     void refreshAccess();
   };
 
+  const pendingAfterCloseRef = useRef<(() => void) | null>(null);
+
   const handleGenerate = async () => {
     if (busyRef.current || busy) return;
     Keyboard.dismiss();
     if (access && !access.canAnalyze) {
+      pendingAfterCloseRef.current = () => {
+        beginAppTransition();
+        navigation.navigate('Paywall', { source: 'quota', access });
+      };
       onClose();
-      beginAppTransition();
-      navigation.navigate('Paywall', { source: 'quota', access });
       return;
     }
     const requestSeq = ++requestSeqRef.current;
@@ -197,8 +202,8 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
         : exercise;
       busyRef.current = false;
       setBusy(false);
+      pendingAfterCloseRef.current = () => onGenerated(enriched);
       onClose();
-      onGenerated(enriched);
     } catch (error) {
       if (!mountedRef.current || !visibleRef.current || requestSeqRef.current !== requestSeq) return;
       busyRef.current = false;
@@ -212,9 +217,11 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
           return;
         }
         const gateAccess = gate.access ?? access;
+        pendingAfterCloseRef.current = () => {
+          beginAppTransition();
+          navigation.navigate('Paywall', { source: 'quota', ...(gateAccess ? { access: gateAccess } : {}) });
+        };
         onClose();
-        beginAppTransition();
-        navigation.navigate('Paywall', { source: 'quota', ...(gateAccess ? { access: gateAccess } : {}) });
         return;
       }
       setErrorText(friendlyAiPracticeError(error));
@@ -235,6 +242,11 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
           setErrorText(null);
           onClose();
         }
+      }}
+      onAfterClose={() => {
+        const action = pendingAfterCloseRef.current;
+        pendingAfterCloseRef.current = null;
+        action?.();
       }}
       maxHeight="88%"
     >
@@ -440,14 +452,12 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
             </View>
 
             {errorText ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{errorText}</Text>
-              </View>
+              <InlineNotice tone="error" compact message={errorText} />
             ) : null}
 
             <PressableScale
               accessibilityRole="button"
-              accessibilityLabel={quotaExhausted ? 'Vezi planurile Profu Pro și Max' : 'Generează exercițiul cu Profu AI'}
+              accessibilityLabel={quotaExhausted ? 'Vezi planurile Profu’ Pro și Max' : 'Generează exercițiul cu Profu’ AI'}
               pressedScale={0.97}
               haptic="medium"
               onPress={() => void handleGenerate()}
@@ -614,20 +624,6 @@ const styles = StyleSheet.create({
   },
   diffHintTextActive: {
     color: colors.violetDeep,
-  },
-  errorBox: {
-    borderRadius: 16,
-    backgroundColor: colors.roseSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 87, 109, 0.25)',
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-  },
-  errorText: {
-    fontFamily: fonts.bodyMedium,
-    color: colors.berryDeep,
-    fontSize: 12.5,
-    lineHeight: 17.5,
   },
   busyStage: {
     alignItems: 'center',

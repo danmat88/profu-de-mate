@@ -13,6 +13,7 @@ import Animated, {
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { cropCapturedImage, rotateCapturedImage } from '../services/imagePipeline';
@@ -20,6 +21,7 @@ import { deleteCapturedImageFiles, isManagedTemporaryImage } from '../services/t
 import { getPreparedPendingAnalysis } from '../../analysis/services/pendingAnalysis';
 import { colors, fonts, radii } from '../../../shared/theme';
 import type { CapturedImage, CaptureSource, FlowMode } from '../../../shared/types';
+import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import { CachedInsetRelief, CachedOutsetShadow, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { IconButton } from '../../../shared/ui/IconButton';
@@ -181,6 +183,19 @@ export function ImageCropEditor({
   const imageRect = useMemo(() => getImageRect(workspace, workingImage), [workspace, workingImage]);
   const isCheck = mode === 'check';
   const visibleError = error ?? actionError;
+  const { toast: errorToast, showToast: showErrorToast, hideToast: hideErrorToast } = useActionToast();
+
+  useEffect(() => {
+    if (!visibleError) {
+      hideErrorToast();
+      return;
+    }
+    showErrorToast({
+      message: visibleError,
+      tone: 'error',
+      durationMs: 3600,
+    });
+  }, [hideErrorToast, showErrorToast, visibleError]);
 
   const cropX = useSharedValue(0);
   const cropY = useSharedValue(0);
@@ -966,25 +981,14 @@ export function ImageCropEditor({
             </View>
           ) : null}
 
-          {visibleError ? (
-            <View pointerEvents="none" style={styles.workspaceErrorHost}>
-              <View accessibilityRole="alert" style={styles.workspaceErrorWrap}>
-                <CachedOutsetShadow borderRadius={16} shadow={LIQUID_SHADOWS.roseSoftOutset} padTop={10} padX={14} padBottom={18} />
-                <View style={styles.workspaceError}>
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={['#FF6C84', '#E13458']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <CachedInsetRelief borderRadius={16} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
-                  <View style={styles.workspaceHintDotError} />
-                  <Text maxFontSizeMultiplier={1.2} style={styles.workspaceErrorText}>{visibleError}</Text>
-                </View>
-              </View>
-            </View>
-          ) : null}
+          <ActionToast
+            toast={errorToast}
+            bottomOffset={12}
+            onDismiss={() => {
+              hideErrorToast();
+              setError(null);
+            }}
+          />
         </View>
 
         {/* Seamless Frosted Royal-Glass Bottom Bar */}
@@ -1329,35 +1333,6 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: colors.ink,
   },
-  workspaceErrorHost: {
-    position: 'absolute',
-    zIndex: 20,
-    left: 16,
-    right: 16,
-    bottom: 12,
-    alignItems: 'center',
-  },
-  workspaceErrorWrap: {
-    width: '100%',
-    maxWidth: 400,
-    position: 'relative',
-  },
-  workspaceError: {
-    minHeight: 38,
-    borderRadius: 16,
-    borderWidth: 1.1,
-    borderColor: 'rgba(255, 255, 255, 0.34)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  workspaceHintDotError: { width: 7.5, height: 7.5, borderRadius: 4, backgroundColor: '#FFFFFF', flexShrink: 0, zIndex: 2 },
-  workspaceErrorText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 12, lineHeight: 15.5, textAlign: 'center', zIndex: 2 },
 
   // Cohesive Frosted Royal-Glass Bottom Controls
   bottomBar: {

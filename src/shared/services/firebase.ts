@@ -7,6 +7,13 @@ import {
 } from '@react-native-firebase/app-check';
 import { getAuth, getIdToken, signInAnonymously, signOut, type User } from '@react-native-firebase/auth';
 import { authSessionIdentityKey } from './authSessionIdentity';
+import {
+  createOfflineError,
+  isLikelyOffline,
+  isOfflineError,
+  reportNetworkFailure,
+  reportNetworkSuccess,
+} from './connectivity';
 import { isTerminalAuthSessionError, isUnauthenticatedCallableError } from './firebaseAuthRecovery';
 import { invalidateSessionOperations, SessionChangedError } from './sessionGuard';
 import { withDeadline } from '../utils/latestTask';
@@ -154,6 +161,7 @@ async function verifyServerAuthSession(user: User): Promise<User> {
 
   const promise = withDeadline(getIdToken(user, true), AUTH_OPERATION_TIMEOUT_MS, 'Verificarea sesiunii a expirat.')
     .then(() => {
+      reportNetworkSuccess();
       assertInitializationCurrent(generation);
       const active = getAuth(getApp()).currentUser;
       return authSessionIdentityKey(active) === sessionKey ? user : currentOrAnonymousUser();
@@ -161,6 +169,9 @@ async function verifyServerAuthSession(user: User): Promise<User> {
     .catch((error: unknown) => {
       if (authVerification?.sessionKey === sessionKey) authVerification = null;
       assertInitializationCurrent(generation);
+      if (isOfflineError(error)) {
+        reportNetworkFailure(error);
+      }
       if (!isTerminalAuthSessionError(error)) {
         // A temporary network / Play Services failure must not poison the
         // process-wide verification cache. The next protected request gets a
@@ -197,13 +208,23 @@ async function ensureAppCheckReady(appCheck: AppCheck): Promise<void> {
         APP_CHECK_ATTEMPT_TIMEOUT_MS,
         'Verificarea App Check a expirat.',
       );
-      if (isJwt(token)) return;
+      if (isJwt(token)) {
+        reportNetworkSuccess();
+        return;
+      }
       lastError = new Error('Firebase App Check returned a malformed token.');
     } catch (error) {
       lastError = error;
+      if (isOfflineError(error)) {
+        reportNetworkFailure(error);
+        throw createOfflineError();
+      }
     }
   }
 
+  if (isLikelyOffline() || isOfflineError(lastError)) {
+    throw createOfflineError();
+  }
   const error = new Error('Firebase App Check could not establish a verified session.', { cause: lastError });
   Object.assign(error, { code: 'app-check/not-ready' });
   throw error;

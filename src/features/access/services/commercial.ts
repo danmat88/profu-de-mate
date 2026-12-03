@@ -14,6 +14,14 @@ import { getFunctions, httpsCallable } from '@react-native-firebase/functions';
 import * as SecureStore from 'expo-secure-store';
 import type { CommercialAccess } from '../../../shared/types';
 import { clearCachedCommercialAccess, writeCachedCommercialAccess } from './commercialAccessCache';
+import {
+  createOfflineError,
+  isLikelyOffline,
+  isOfflineError,
+  probeConnectivity,
+  reportNetworkFailure,
+  reportNetworkSuccess,
+} from '../../../shared/services/connectivity';
 import { createWelcomeIntegrityProof } from '../../../shared/services/deviceIntegrity';
 import {
   firebaseUserSessionKey,
@@ -365,8 +373,10 @@ async function requestCommercialAccess(allowSessionRecovery: boolean): Promise<C
       ? await recoverFirebaseSessionAfterCallableFailure(error, requestedSessionKey)
       : null;
     if (replacement) return requestCommercialAccess(false);
+    reportNetworkFailure(error);
     throw error;
   }
+  reportNetworkSuccess();
   const activeSessionKey = firebaseUserSessionKey(getAuth(getApp()).currentUser);
   const responseAt = Date.now();
   if (activeSessionKey !== requestedSessionKey) throw new StaleCommercialSessionError();
@@ -417,17 +427,44 @@ export function isTemporaryCommercialLimit(reason: string): boolean {
   return reason === 'burst_limited' || reason === 'service_capacity';
 }
 
+function fallbackCommercialGateMessage(reason: string): string {
+  switch (reason) {
+    case 'guest_exhausted':
+    case 'free_daily_exhausted':
+    case 'premium_daily_exhausted':
+    case 'max_daily_exhausted':
+      return 'Ai ajuns la limita de acțiuni AI pentru azi.';
+    case 'burst_limited':
+      return 'Prea multe cereri într-un timp scurt. Așteaptă câteva momente și încearcă din nou.';
+    case 'service_capacity':
+      return 'Profu’ procesează foarte multe cereri acum. Încearcă din nou peste câteva momente.';
+    case 'device_verification_unavailable':
+      return 'Nu am putut verifica dispozitivul momentan. Conectează-te cu Google pentru accesul gratuit zilnic.';
+    default:
+      return 'Accesul pentru această acțiune AI nu este disponibil momentan.';
+  }
+}
+
 export function commercialGateFromError(error: unknown): CommercialGateError | null {
   if (error instanceof CommercialGateError) return error;
   const parsed = detailsFromError(error);
   if (!parsed) return null;
-  const message = error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
-    ? (error as { message: string }).message
-    : 'Accesul pentru această problemă nu este disponibil.';
+  const rawMessage = error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+    ? (error as { message: string }).message.replace(/^\[[^\]]+\]\s*/, '').trim()
+    : '';
+  // Guard against raw uppercase Firebase/gRPC codes or untranslated English strings.
+  const looksLikeRawSdkCode = !rawMessage
+    || /^[A-Z0-9_\s-]+$/.test(rawMessage)
+    || /\b(resource exhausted|permission denied|unauthenticated|failed precondition|deadline exceeded|unavailable)\b/i.test(rawMessage);
+  const message = looksLikeRawSdkCode ? fallbackCommercialGateMessage(parsed.reason) : rawMessage;
   return new CommercialGateError(message, parsed.reason, parsed.access);
 }
 
 export async function preflightAnalysisAccess(requestId: string): Promise<CommercialAccess> {
+  if (isLikelyOffline()) {
+    const onlineNow = await probeConnectivity({ force: true, timeoutMs: 1_800 });
+    if (!onlineNow) throw createOfflineError();
+  }
   const session = captureSession();
   let access = await getCommercialAccess();
   assertSessionActive(session);
@@ -438,7 +475,11 @@ export async function preflightAnalysisAccess(requestId: string): Promise<Commer
     let proof: Awaited<ReturnType<typeof createWelcomeIntegrityProof>>;
     try {
       proof = await createWelcomeIntegrityProof(user.uid, requestId);
-    } catch {
+    } catch (proofError) {
+      if (isOfflineError(proofError) || isLikelyOffline()) {
+        reportNetworkFailure(proofError);
+        throw createOfflineError();
+      }
       throw new CommercialGateError(
         'Nu am putut verifica în siguranță problemele de bun-venit. Conectează-te cu Google pentru accesul gratuit zilnic.',
         'device_verification_unavailable',

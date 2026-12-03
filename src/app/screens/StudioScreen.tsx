@@ -22,15 +22,24 @@ import {
   getCachedFavoriteLessons,
   subscribeFavoriteLessonsCache,
 } from '../../features/lessons/services/lessons';
-import { getActiveStreakDays, usePracticeState } from '../../features/practice/services/practiceStorage';
+import { StreakInfoSheet } from '../../features/practice/components/StreakInfoSheet';
+import {
+  checkAndApplyStreakShield,
+  getActiveStreakDays,
+  getDailyXp,
+  isStreakCompletedToday,
+  usePracticeState,
+} from '../../features/practice/services/practiceStorage';
 import { StudyTrackSheet } from '../../features/study/components/StudyTrackSheet';
 import { StudyHubScreen } from '../../features/study/screens/StudyHubScreen';
 import { setStudyTrack, useStudyProfile } from '../../features/study/services/studyStorage';
 import { getStudyTrackMeta, type StudyTrackId } from '../../features/study/types';
+import { beginAppTransition } from '../../shared/context/TransitionMotionContext';
 import { useActionToast } from '../../shared/hooks/useActionToast';
 import { useKeyboardHeight } from '../../shared/hooks/useKeyboardHeight';
 import { useReducedMotion } from '../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../shared/hooks/useResponsiveLayout';
+import { useTodayDateKey } from '../../shared/hooks/useTodayDateKey';
 import { computeHeroGeometry } from '../../shared/layout/heroGeometry';
 import * as Haptics from '../../shared/services/haptics';
 import {
@@ -54,9 +63,10 @@ const TAB_ORDER: Record<StudioTabId, 0 | 1 | 2> = {
 };
 
 // Tracks whether the one-shot LaunchSplash curtain handoff already completed in
-// this JS process so post-deletion navigation.reset remounts animate onboarding
-// cleanly instead of replaying a fake Splash curtain without the flying owl.
+// this JS process so post-deletion or navigation.reset remounts never replay a
+// fake 920ms full-screen Splash curtain without the flying owl.
 let coldLaunchHandoffCompleted = false;
+let coldHomeRevealPlayed = false;
 
 const MemoHomePane = memo(function MemoHomePane({
   active,
@@ -67,11 +77,16 @@ const MemoHomePane = memo(function MemoHomePane({
   studyTrackLabel,
   studyTrackChosen,
   streakDays,
+  streakDoneToday,
+  dailyXp,
+  shieldsAvailable,
+  isEveningAtRisk,
   wrongCount,
   pausedExam,
   captureActionRef,
   onOpenStudy,
   onChooseStudyTrack,
+  onOpenStreak,
   onOpenNotebookTab,
 }: {
   active: boolean;
@@ -82,11 +97,16 @@ const MemoHomePane = memo(function MemoHomePane({
   studyTrackLabel: string;
   studyTrackChosen: boolean;
   streakDays: number;
+  streakDoneToday: boolean;
+  dailyXp: number;
+  shieldsAvailable: number;
+  isEveningAtRisk: boolean;
   wrongCount: number;
   pausedExam: HomePausedExamBanner | null;
   captureActionRef: MutableRefObject<(() => void) | null>;
   onOpenStudy: () => void;
   onChooseStudyTrack: () => void;
+  onOpenStreak: () => void;
   onOpenNotebookTab: () => void;
 }) {
   return (
@@ -100,11 +120,16 @@ const MemoHomePane = memo(function MemoHomePane({
       studyTrackLabel={studyTrackLabel}
       studyTrackChosen={studyTrackChosen}
       streakDays={streakDays}
+      streakDoneToday={streakDoneToday}
+      dailyXp={dailyXp}
+      shieldsAvailable={shieldsAvailable}
+      isEveningAtRisk={isEveningAtRisk}
       wrongCount={wrongCount}
       pausedExam={pausedExam}
       captureActionRef={captureActionRef}
       onOpenStudy={onOpenStudy}
       onChooseStudyTrack={onChooseStudyTrack}
+      onOpenStreak={onOpenStreak}
       onOpenNotebookTab={onOpenNotebookTab}
     />
   );
@@ -144,9 +169,10 @@ export function StudioScreen() {
   const dockClearance = 86 + Math.max(insets.bottom, 16);
   const reducedMotion = useReducedMotion();
   const motionReady = useContext(HomeMotionReadyContext);
-  const { authSessionKey, access, refresh: refreshAccess } = useCommercial();
-  const hasAccessRef = useRef(Boolean(access));
-  hasAccessRef.current = Boolean(access);
+  const { authSessionKey, access, status: commercialStatus, refresh: refreshAccess } = useCommercial();
+  const homeSurfaceReady = Boolean(access) || commercialStatus === 'unavailable';
+  const hasAccessRef = useRef(homeSurfaceReady);
+  hasAccessRef.current = homeSurfaceReady;
   const [screenFocused, setScreenFocused] = useState(true);
   const screenFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenFocusedRef = useRef(true);
@@ -167,6 +193,9 @@ export function StudioScreen() {
   const [statusBarReady, setStatusBarReady] = useState(reducedMotion);
   const [homeTrackSheetOpen, setHomeTrackSheetOpen] = useState(false);
   const [homeTrackSheetEverOpened, setHomeTrackSheetEverOpened] = useState(false);
+  const [homeStreakSheetOpen, setHomeStreakSheetOpen] = useState(false);
+  const [homeStreakSheetEverOpened, setHomeStreakSheetEverOpened] = useState(false);
+  const { todayKey, isEvening } = useTodayDateKey();
   const [ageConsentConfirmed, setAgeConsentConfirmed] = useState<boolean>(
     () => hasConfirmedAgeEligibility(),
   );
@@ -183,11 +212,17 @@ export function StudioScreen() {
   const [onboardingFromReset, setOnboardingFromReset] = useState(
     () => !hasConfirmedAgeEligibility() && coldLaunchHandoffCompleted,
   );
+  const [playColdHomeSplashCurtain] = useState(
+    () => hasConfirmedAgeEligibility() && !coldHomeRevealPlayed,
+  );
   const initialAgeConfirmedRef = useRef(ageConsentConfirmed);
 
   useEffect(() => {
     if (ageConsentConfirmed || motionReady) {
       coldLaunchHandoffCompleted = true;
+    }
+    if (ageConsentConfirmed && motionReady) {
+      coldHomeRevealPlayed = true;
     }
   }, [ageConsentConfirmed, motionReady]);
   const { toast, showToast } = useActionToast();
@@ -291,13 +326,13 @@ export function StudioScreen() {
     }
     const nextSavedCount = getCachedFavoriteLessons()?.length ?? 0;
     setSavedLessonsCount((prev) => (prev === nextSavedCount ? prev : nextSavedCount));
-    // Defer idle motion focus/blur flips past the transition frame so leaving or
-    // returning to Home never wakes looping animations mid-slide.
+    // Defer idle motion focus/blur flips past the ~340-390ms stack spring so
+    // leaving or returning to Home never wakes looping animations mid-slide.
     screenFocusTimerRef.current = setTimeout(() => {
       screenFocusTimerRef.current = null;
       if (!screenFocusedRef.current) return;
       setScreenFocused(true);
-    }, 230);
+    }, 370);
 
     const confirmed = hasConfirmedAgeEligibility();
     setAgeConsentConfirmed((prev) => (prev === confirmed ? prev : confirmed));
@@ -325,7 +360,7 @@ export function StudioScreen() {
       screenFocusTimerRef.current = setTimeout(() => {
         screenFocusTimerRef.current = null;
         if (!screenFocusedRef.current) setScreenFocused(false);
-      }, 260);
+      }, 390);
     };
   }, [clearCurtainHandoff, curtainDissolve, railPosition]));
 
@@ -349,8 +384,12 @@ export function StudioScreen() {
     let cancelled = false;
     const anim = Animated.spring(railPosition, {
       toValue: target,
-      tension: 215,
-      friction: 25,
+      stiffness: 760,
+      damping: 52,
+      mass: 0.9,
+      overshootClamping: true,
+      restDisplacementThreshold: 0.002,
+      restSpeedThreshold: 0.02,
       useNativeDriver: true,
     });
     anim.start(({ finished }) => {
@@ -361,7 +400,7 @@ export function StudioScreen() {
 
     const settleGuard = setTimeout(() => {
       if (!cancelled) setSettledTab(activeTab);
-    }, 290);
+    }, 340);
 
     return () => {
       cancelled = true;
@@ -399,6 +438,21 @@ export function StudioScreen() {
     setHomeTrackSheetEverOpened(true);
     setHomeTrackSheetOpen(true);
   }, []);
+  const openHomeStreakSheet = useCallback(() => {
+    Haptics.selection();
+    setHomeStreakSheetEverOpened(true);
+    setHomeStreakSheetOpen(true);
+  }, []);
+  const startPracticeFromStreak = useCallback(() => {
+    beginAppTransition();
+    navigation.navigate('PracticeSession', { mode: practiceState.wrongQuestionIds.length > 0 ? 'mistakes' : 'quick' });
+  }, [navigation, practiceState.wrongQuestionIds.length]);
+
+  // Auto-protect active streak with an earned Streak Shield on startup or midnight rollover.
+  useEffect(() => {
+    if (!ageConsentConfirmed) return;
+    checkAndApplyStreakShield(todayKey);
+  }, [ageConsentConfirmed, todayKey]);
   const handleSelectHomeTrack = useCallback((next: StudyTrackId) => {
     setStudyTrack(next);
     const meta = getStudyTrackMeta(next);
@@ -412,6 +466,7 @@ export function StudioScreen() {
     }
     const pending = getPreparedPendingAnalysis();
     if (pending) {
+      beginAppTransition();
       if (pending.schemaVersion === 3) navigation.navigate('MathProcessing', { ...pending, origin: 'home' });
       else navigation.navigate('Processing', { ...pending, origin: 'home' });
       return;
@@ -495,6 +550,7 @@ export function StudioScreen() {
     curtainTimersRef.current.push(mountTimer);
   }, [clearCurtainHandoff, curtainDissolve, reducedMotion]);
   const handleOpenLegalFromConsent = useCallback(() => {
+    beginAppTransition();
     navigation.navigate('Legal');
   }, [navigation]);
 
@@ -544,7 +600,11 @@ export function StudioScreen() {
   const notebookBadgeCount = savedLessonsCount
     + profile.favoriteFormulaIds.length
     + practiceState.wrongQuestionIds.length;
-  const streakDays = getActiveStreakDays(practiceState);
+  const streakDays = getActiveStreakDays(practiceState, todayKey);
+  const streakDoneToday = isStreakCompletedToday(practiceState, todayKey);
+  const dailyXp = getDailyXp(practiceState, todayKey);
+  const shieldsAvailable = practiceState.shieldsAvailable;
+  const isEveningAtRisk = isEvening && streakDays > 0 && !streakDoneToday;
   const wrongCount = practiceState.wrongQuestionIds.length;
   const trackShortLabel = getStudyTrackMeta(profile.track).shortLabel;
   const hasStudyAlerts = wrongCount > 0 || Boolean(pausedExam);
@@ -563,7 +623,7 @@ export function StudioScreen() {
           <HomeMotionReadyContext.Provider value={effectiveHomeMotionReady}>
             <View style={styles.root}>
               <ComicBackdrop />
-              {ageConsentConfirmed && statusBarReady && screenFocused && activeTab === 'solve' && !access ? (
+              {ageConsentConfirmed && statusBarReady && screenFocused && activeTab === 'solve' && !homeSurfaceReady ? (
                 <StatusBar style="dark" />
               ) : null}
               <View style={styles.contentStage}>
@@ -580,17 +640,22 @@ export function StudioScreen() {
                     <MemoHomePane
                       active={ageConsentConfirmed && screenFocused && settledTab === 'solve' && activeTab === 'solve'}
                       animateSkyDome={false}
-                      splashCurtain={Boolean(access)}
+                      splashCurtain={(playColdHomeSplashCurtain || openedFromOnboarding) && homeSurfaceReady}
                       fromOnboardingCurtain={openedFromOnboarding}
                       bottomClearance={dockClearance + 8}
                       studyTrackLabel={trackShortLabel}
                       studyTrackChosen={profile.hasChosenTrack}
                       streakDays={streakDays}
+                      streakDoneToday={streakDoneToday}
+                      dailyXp={dailyXp}
+                      shieldsAvailable={shieldsAvailable}
+                      isEveningAtRisk={isEveningAtRisk}
                       wrongCount={wrongCount}
                       pausedExam={pausedExam}
                       captureActionRef={captureActionRef}
                       onOpenStudy={openStudyTab}
                       onChooseStudyTrack={openHomeTrackPicker}
+                      onOpenStreak={openHomeStreakSheet}
                       onOpenNotebookTab={openNotebookTab}
                     />
                   </View>
@@ -630,8 +695,8 @@ export function StudioScreen() {
                   activeTab={activeTab}
                   ready={effectiveHomeMotionReady}
                   active={ageConsentConfirmed && screenFocused}
-                  enterDelay={openedFromOnboarding ? 320 : 440}
-                  enterDuration={520}
+                  enterDelay={openedFromOnboarding ? 320 : playColdHomeSplashCurtain ? 440 : 0}
+                  enterDuration={openedFromOnboarding || playColdHomeSplashCurtain ? 520 : 0}
                   notebookBadgeCount={notebookBadgeCount}
                   studyDot={hasStudyAlerts}
                   onSelect={selectTab}
@@ -645,6 +710,15 @@ export function StudioScreen() {
                   selectedTrack={profile.hasChosenTrack ? profile.track : null}
                   onSelect={handleSelectHomeTrack}
                   onClose={() => setHomeTrackSheetOpen(false)}
+                />
+              ) : null}
+
+              {homeStreakSheetEverOpened ? (
+                <StreakInfoSheet
+                  visible={homeStreakSheetOpen}
+                  practiceState={practiceState}
+                  onClose={() => setHomeStreakSheetOpen(false)}
+                  onStartQuickPractice={startPracticeFromStreak}
                 />
               ) : null}
 

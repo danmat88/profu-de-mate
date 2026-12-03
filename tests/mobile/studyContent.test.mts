@@ -867,7 +867,7 @@ test('AI study actions lock all concurrent user interaction and soft-keyboard sc
 });
 
 test('Streak milestones, StatusBar root lock, and delayed AI cancel stay intact', async () => {
-  assert.deepEqual(STREAK_MILESTONES.map((m) => m.days), [3, 7, 14, 30]);
+  assert.deepEqual(STREAK_MILESTONES.map((m) => m.days), [3, 7, 14, 30, 60, 100]);
 
   const zero = computeStreakMilestoneProgress(0);
   assert.equal(zero.unlockedCount, 0);
@@ -889,12 +889,12 @@ test('Streak milestones, StatusBar root lock, and delayed AI cancel stay intact'
   assert.equal(day7.milestones[1]?.unlocked, true);
   assert.equal(day7.milestones[2]?.isNextTarget, true);
 
-  const day35 = computeStreakMilestoneProgress(35);
-  assert.equal(day35.unlockedCount, 4);
-  assert.equal(day35.nextMilestone, null);
-  assert.equal(day35.daysRemaining, 0);
-  assert.equal(day35.progressRatio, 1);
-  assert.equal(day35.milestones.every((m) => m.unlocked), true);
+  const day105 = computeStreakMilestoneProgress(105);
+  assert.equal(day105.unlockedCount, 6);
+  assert.equal(day105.nextMilestone, null);
+  assert.equal(day105.daysRemaining, 0);
+  assert.equal(day105.progressRatio, 1);
+  assert.equal(day105.milestones.every((m) => m.unlocked), true);
 
   // Root App StatusBar must stay light so closing/popping screens never flashes dark icons.
   const appSource = await readFile(path.resolve('src/app/App.tsx'), 'utf8');

@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { getApp } from '@react-native-firebase/app';
 import { getAuth, onIdTokenChanged, type User } from '@react-native-firebase/auth';
 import { AppState } from 'react-native';
+import { isLikelyOffline, subscribeReconnect } from '../../../shared/services/connectivity';
+import { emitAppToast } from '../../../shared/services/toastBus';
 import type { CommercialAccess, CommercialStatus } from '../../../shared/types';
 import {
   connectWithGoogle,
@@ -206,12 +208,12 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
   useEffect(() => {
     const monitor = createCommercialExpiryMonitor({
       getAccess: () => accessRef.current,
-      canRefresh: () => !identityTransitionActive.current && AppState.currentState === 'active',
+      canRefresh: () => !identityTransitionActive.current && AppState.currentState === 'active' && !isLikelyOffline(),
       invalidateExpiredAccess: () => {
         accessRef.current = null;
         lastSuccessfulRefreshAt.current = 0;
         setAccess(null);
-        setStatus('resolving');
+        setStatus(isLikelyOffline() ? 'unavailable' : 'resolving');
       },
       refresh,
     });
@@ -222,6 +224,22 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
       if (expiryMonitor.current === monitor) expiryMonitor.current = null;
     };
   }, [refresh]);
+
+  useEffect(() => subscribeReconnect(() => {
+    if (identityTransitionActive.current) return;
+    resetFirebaseInitialization();
+    retryStudyProgressSyncIfNeeded();
+    void refresh().then((next) => {
+      if (next) {
+        emitAppToast({
+          message: 'Conexiunea a revenit',
+          subtitle: 'Accesul și progresul sunt actualizate.',
+          tone: 'lime',
+          durationMs: 2_600,
+        });
+      }
+    });
+  }), [refresh]);
 
   useEffect(() => onIdTokenChanged(getAuth(getApp()), (user) => {
     const nextSessionKey = firebaseUserSessionKey(user);

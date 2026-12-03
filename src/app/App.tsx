@@ -20,6 +20,8 @@ import {
   endAppTransition,
   TransitionMotionProvider,
 } from '../shared/context/TransitionMotionContext';
+import { ToastProvider } from '../shared/context/ToastContext';
+import { useConnectivityMonitor } from '../shared/hooks/useConnectivity';
 import { useReducedMotion } from '../shared/hooks/useReducedMotion';
 import {
   PROFU_SPRING_CLOSE,
@@ -51,11 +53,12 @@ import { PracticeSessionScreen } from '../features/practice/screens/PracticeSess
 import { PracticeSummaryScreen } from '../features/practice/screens/PracticeSummaryScreen';
 import { SummaryScreen } from '../features/lessons/screens/SummaryScreen';
 import { StudioScreen } from './screens/StudioScreen';
+import { reportNetworkFailure } from '../shared/services/connectivity';
 import { recordDiagnosticError } from '../shared/services/diagnostics';
 import { clearCachedCommercialAccess } from '../features/access/services/commercialAccessCache';
 import { resetCommercialAccessRequest } from '../features/access/services/commercial';
 import { resetPurchasesForSignedOutUser } from '../features/access/services/purchases';
-import { discardPendingAnalysis, getPreparedPendingAnalysis } from '../features/analysis/services/pendingAnalysis';
+import { discardPendingAnalysis, getPreparedPendingAnalysis, preparePendingAnalysisOnStartup } from '../features/analysis/services/pendingAnalysis';
 import { clearExamLocalState } from '../features/exams/services/examStorage';
 import { clearFavoriteLessonsCache } from '../features/lessons/services/lessons';
 import { clearMathDrafts } from '../features/math/services/mathDraft';
@@ -99,7 +102,11 @@ registerTerminalSessionCleanup(() => {
 });
 
 type AppStartup = (StartupSnapshot & { offline: false }) | {
-  offline: true; initialAccess: null; pendingAnalysis: null; verifiedAt: 0; sessionKey: string;
+  offline: true;
+  initialAccess: StartupSnapshot['initialAccess'] | null;
+  pendingAnalysis: StartupSnapshot['pendingAnalysis'];
+  verifiedAt: 0;
+  sessionKey: string;
 };
 
 function SystemBarChrome({
@@ -144,16 +151,15 @@ function SystemBarChrome({
 const AppExperience = memo(function AppExperience({ startup, interactive, revealReady, onReady }: { startup: AppStartup; interactive: boolean; revealReady: boolean; onReady: () => void }) {
   const { pendingAnalysis } = startup;
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
-  const allowOfflineNotebook = startup.offline && hasConfirmedAgeEligibility();
-  const initialRoute: keyof RootStackParamList = allowOfflineNotebook ? 'Notebook' : pendingAnalysis?.schemaVersion === 3 ? 'MathProcessing' : pendingAnalysis ? 'Processing' : 'Home';
+  const initialRoute: keyof RootStackParamList = !startup.offline && pendingAnalysis?.schemaVersion === 3
+    ? 'MathProcessing'
+    : !startup.offline && pendingAnalysis
+      ? 'Processing'
+      : 'Home';
   const reducedMotion = useReducedMotion();
   const { authSessionKey } = useCommercial();
   const previousSessionKey = useRef(authSessionKey);
-  const activePending = pendingAnalysis && getPreparedPendingAnalysis()?.requestId === pendingAnalysis.requestId ? pendingAnalysis : null;
-  const initialState = useMemo(
-    () => (allowOfflineNotebook ? { index: 1, routes: [{ name: 'Home' as const }, { name: 'Notebook' as const }] } : undefined),
-    [allowOfflineNotebook],
-  );
+  const activePending = !startup.offline && pendingAnalysis && getPreparedPendingAnalysis()?.requestId === pendingAnalysis.requestId ? pendingAnalysis : null;
   const defaultScreenOptions = useMemo<StackNavigationOptions>(() => ({
     headerShown: false,
     freezeOnBlur: true,
@@ -188,6 +194,9 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
   const reviewScreenOptions = useMemo<StackNavigationOptions>(() => ({
     cardStyle: { backgroundColor: '#12082E' },
   }), []);
+  const homeScreenOptions = useMemo<StackNavigationOptions>(() => ({
+    cardOverlayEnabled: false,
+  }), []);
   const replacePushOptions = useMemo<StackNavigationOptions>(() => ({
     animationTypeForReplace: 'push',
   }), []);
@@ -220,14 +229,20 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
       currentRoute,
     );
     if (nextState) {
-      // Preserve the active top route key when the same screen (e.g. Paywall
-      // during 1-tap connect-then-buy) remains on top so React Navigation strips
-      // account-owned screens underneath without unmounting the running flow.
-      const preservedRoutes = nextState.routes.map((route, idx) => (
-        idx === nextState.index && topRouteObj && route.name === topRouteObj.name
-          ? { ...route, key: topRouteObj.key }
-          : route
-      ));
+      // Preserve both the active top route key (e.g. Paywall during 1-tap
+      // connect-then-buy) and the warm Home root route key so StudioScreen
+      // stays mounted without replaying cold-launch state.
+      const existingHomeRoute = routes.find((route) => route.name === 'Home');
+      const preservedRoutes = nextState.routes.map((route, idx) => {
+        if (idx === nextState.index && topRouteObj && route.name === topRouteObj.name) {
+          return { ...route, key: topRouteObj.key };
+        }
+        if (idx === 0 && route.name === 'Home' && existingHomeRoute) {
+          return { ...route, key: existingHomeRoute.key };
+        }
+        return route;
+      });
+      beginAppTransition();
       navigationRef.resetRoot({ ...nextState, routes: preservedRoutes });
     }
   }, [authSessionKey, navReady, navigationRef]);
@@ -243,7 +258,6 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
         <HomeMotionReadyContext.Provider value={revealReady}>
         <NavigationContainer
             ref={navigationRef}
-            initialState={initialState}
             theme={NAVIGATION_THEME}
             onReady={handleNavigationReady}
           >
@@ -253,7 +267,7 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
               screenOptions={defaultScreenOptions}
               screenListeners={stackScreenListeners}
             >
-              <Stack.Screen name="Home" component={StudioScreen} />
+              <Stack.Screen name="Home" component={StudioScreen} options={homeScreenOptions} />
               <Stack.Screen name="Formulas" component={FormulasScreen} />
               <Stack.Screen name="FormulaDetail" component={FormulaDetailScreen} />
               <Stack.Screen name="ExamGuide" component={ExamGuideScreen} />
@@ -283,6 +297,7 @@ const AppExperience = memo(function AppExperience({ startup, interactive, reveal
 });
 
 function AppRoot() {
+  useConnectivityMonitor();
   const [startup, setStartup] = useState<AppStartup>();
   const [visualsReady, setVisualsReady] = useState(false);
   const [splashIntroDone, setSplashIntroDone] = useState(false);
@@ -292,7 +307,6 @@ function AppRoot() {
   const [failure, setFailure] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const [retrying, setRetrying] = useState(false);
-  const [openingNotebook, setOpeningNotebook] = useState(false);
   const reducedMotion = useReducedMotion();
   const markSplashIntroDone = useCallback(() => setSplashIntroDone(true), []);
   const markNavigationReady = useCallback(() => setNavigationReady(true), []);
@@ -322,9 +336,40 @@ function AppRoot() {
       setFailure(null);
       setRetrying(false);
       setStartup({ ...snapshot, offline: false });
-    }).catch((error: unknown) => {
+    }).catch(async (error: unknown) => {
       recordDiagnosticError('startup_bootstrap', error);
       if (!active) return;
+      const resourceFailure = error instanceof StartupError && error.stage === 'visuals';
+      if (!resourceFailure) {
+        // Offline-first fallback: enter the full Studio shell cleanly instead of
+        // bricking the app on ReadinessScreen, showing honest Offline Mode.
+        reportNetworkFailure(error);
+        try {
+          await preloadCriticalAppAssets();
+          if (!active) return;
+          const session = currentStartupSession();
+          const pending = session ? await preparePendingAnalysisOnStartup().catch(() => null) : null;
+          if (!active) return;
+          const ownedPending = pending && session && pending.userId === session.userId ? pending : null;
+          setVisualsReady(true);
+          setFailure(null);
+          setRetrying(false);
+          setStartup({
+            offline: true,
+            initialAccess: null,
+            pendingAnalysis: ownedPending,
+            verifiedAt: 0,
+            sessionKey: session?.key ?? 'offline-guest',
+          });
+          return;
+        } catch (assetError) {
+          recordDiagnosticError('startup_assets', assetError);
+          if (!active) return;
+          setFailure(new StartupError('visuals', assetError));
+          setRetrying(false);
+          return;
+        }
+      }
       const elapsed = Date.now() - startedAt;
       const delay = attempt > 0 ? Math.max(0, 350 - elapsed) : 0;
       if (delay > 0) {
@@ -351,41 +396,19 @@ function AppRoot() {
   useEffect(() => startImmersiveNavigationBarGuard(), []);
 
   const retryStartup = () => {
-    if (retrying || openingNotebook) return;
+    if (retrying) return;
     resetFirebaseInitialization();
     resetCommercialAccessRequest();
     setRetrying(true);
     setAttempt(value => value + 1);
   };
 
-  const openNotebookOffline = async () => {
-    if (openingNotebook || retrying) return;
-    setOpeningNotebook(true);
-    try {
-      await preloadCriticalAppAssets();
-      const session = currentStartupSession();
-      if (!session || !hasConfirmedAgeEligibility()) return;
-      setVisualsReady(true);
-      setSplashIntroDone(false);
-      setNavigationReady(false);
-      setHomeRevealReady(false);
-      setShowLaunchSplash(true);
-      setStartup({ offline: true, initialAccess: null, pendingAnalysis: null, verifiedAt: 0, sessionKey: session.key });
-      setFailure(null);
-    } catch (error) {
-      recordDiagnosticError('startup_assets', error);
-      setFailure(new StartupError('visuals', error));
-    } finally { setOpeningNotebook(false); }
-  };
-
   if (failure && !startup) {
-    const resourceFailure = failure instanceof StartupError && failure.stage === 'visuals';
     return <ReadinessScreen
-      busy={openingNotebook || retrying}
-      title={resourceFailure ? 'Aplicația nu este încă pregătită' : 'Nu putem verifica accesul'}
-      message={resourceFailure ? 'Unele resurse ale aplicației nu s-au putut încărca. Încearcă din nou.' : 'Verifică conexiunea și reîncearcă. Vom deschide ecranul principal după confirmarea contului și a limitei de azi.'}
+      busy={retrying}
+      title="Aplicația nu este încă pregătită"
+      message="Unele resurse ale aplicației nu s-au putut încărca. Încearcă din nou."
       onRetry={retryStartup}
-      onNotebook={currentStartupSession() && hasConfirmedAgeEligibility() ? () => void openNotebookOffline() : undefined}
     />;
   }
 
@@ -399,7 +422,7 @@ function AppRoot() {
           onReady={markNavigationReady}
         />
       </CommercialProvider> : null}
-      {showLaunchSplash ? <LaunchSplash ready={Boolean(startup) && navigationReady} visualsReady={visualsReady} onboardingPending={!hasConfirmedAgeEligibility()} homeCurtainHandoff={(!hasConfirmedAgeEligibility() || Boolean(startup?.initialAccess)) && !startup?.pendingAnalysis} startupReady={Boolean(startup)} reducedMotion={reducedMotion} onIntroSettled={markSplashIntroDone} onRevealStart={startHomeReveal} onFinish={finishLaunch} /> : null}
+      {showLaunchSplash ? <LaunchSplash ready={Boolean(startup) && navigationReady} visualsReady={visualsReady} onboardingPending={!hasConfirmedAgeEligibility()} homeCurtainHandoff={(!hasConfirmedAgeEligibility() || Boolean(startup?.initialAccess) || Boolean(startup?.offline)) && (!startup?.pendingAnalysis || Boolean(startup?.offline))} startupReady={Boolean(startup)} reducedMotion={reducedMotion} onIntroSettled={markSplashIntroDone} onRevealStart={startHomeReveal} onFinish={finishLaunch} /> : null}
     </View>
   );
 }
@@ -419,7 +442,9 @@ export default function App() {
           recordDiagnosticError('app_render', error);
         }}>
           <TransitionMotionProvider>
-            <AppRoot />
+            <ToastProvider>
+              <AppRoot />
+            </ToastProvider>
           </TransitionMotionProvider>
         </AppErrorBoundary>
       </StableSafeAreaProvider>

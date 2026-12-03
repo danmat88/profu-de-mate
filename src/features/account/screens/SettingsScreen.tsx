@@ -9,16 +9,20 @@ import { Animated, BackHandler, Linking, Pressable, ScrollView, StyleSheet, View
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { legalDocument } from '../../../shared/config/legal';
 import { beginAppTransition, useTransitionMotion } from '../../../shared/context/TransitionMotionContext';
+import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import { SILKY_EASE_OUT } from '../../../shared/motion/nativeMotion';
 import { getAppVersionLabel } from '../../../shared/services/appInfo';
+import { isLikelyOffline } from '../../../shared/services/connectivity';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../shared/types';
+import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
+import { BusyDockOverlay } from '../../../shared/ui/BusyDockOverlay';
 import {
   CachedInsetRelief,
   CachedOutsetShadow,
@@ -31,6 +35,7 @@ import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
 import { DeferredReveal } from '../../../shared/ui/DeferredReveal';
 import { ComicSwitch } from '../../../shared/ui/ComicSwitch';
 import { IconButton } from '../../../shared/ui/IconButton';
+import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
@@ -238,7 +243,7 @@ export function SettingsScreen({ navigation }: Props) {
   const [disconnectingGoogle, setDisconnectingGoogle] = useState(false);
   const [logoutFinishedInSheet, setLogoutFinishedInSheet] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<{ label: string; tone: 'connected' | 'disconnected' } | null>(null);
+  const { toast, showToast, hideToast } = useActionToast();
   const {
     access,
     identity,
@@ -256,9 +261,10 @@ export function SettingsScreen({ navigation }: Props) {
   const hasGoogleAccount = (access?.identity ?? identity) === 'google';
   const identityPulse = useRef(new Animated.Value(1)).current;
   const previousGoogleState = useRef(hasGoogleAccount);
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noticeDelayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingLogoutNotice = useRef(false);
+  const pendingDeleteResetRef = useRef(false);
+  const [deleteSheetVisible, setDeleteSheetVisible] = useState(false);
 
   useEffect(() => {
     if (previousGoogleState.current === hasGoogleAccount) return undefined;
@@ -281,16 +287,23 @@ export function SettingsScreen({ navigation }: Props) {
   }, [hasGoogleAccount, identityPulse, reducedMotion]);
 
   useEffect(() => () => {
-    if (noticeTimer.current) clearTimeout(noticeTimer.current);
     if (noticeDelayTimer.current) clearTimeout(noticeDelayTimer.current);
   }, []);
 
-  const showStatusNotice = (label: string, tone: 'connected' | 'disconnected', delayMs = 0) => {
-    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+  const showStatusNotice = (
+    message: string,
+    tone: 'lime' | 'cyan' | 'neutral',
+    delayMs = 0,
+    subtitle?: string,
+  ) => {
     if (noticeDelayTimer.current) clearTimeout(noticeDelayTimer.current);
     const present = () => {
-      setStatusNotice({ label, tone });
-      noticeTimer.current = setTimeout(() => setStatusNotice(null), 2_800);
+      showToast({
+        message,
+        subtitle,
+        tone,
+        durationMs: 2_800,
+      });
     };
     if (delayMs > 0 && !reducedMotion) {
       noticeDelayTimer.current = setTimeout(present, delayMs);
@@ -358,17 +371,17 @@ export function SettingsScreen({ navigation }: Props) {
     connectLocked.current = true;
     setConnectingGoogle(true);
     setAccountError(null);
-    setStatusNotice(null);
+    hideToast();
     try {
       const next = await connectGoogle();
       if (next?.identity === 'google' || isCurrentUserGoogle()) {
         Haptics.notification(Haptics.NotificationFeedbackType.Success);
-        showStatusNotice('Contul Google este conectat.', 'connected', 200);
+        showStatusNotice('Contul Google este conectat.', 'lime', 200);
       }
     } catch (error) {
       if (isGoogleSignInCancelledError(error)) return;
       recordDiagnosticError('google_connect', error);
-      setAccountError(friendlyGoogleConnectError(error));
+      setAccountError(friendlyGoogleConnectError(error, { offline: isLikelyOffline() }));
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     } finally {
       connectLocked.current = false;
@@ -426,7 +439,7 @@ export function SettingsScreen({ navigation }: Props) {
     logoutLocked.current = true;
     setDisconnectingGoogle(true);
     setAccountError(null);
-    setStatusNotice(null);
+    hideToast();
     try {
       await disconnectGoogle();
       pendingLogoutNotice.current = true;
@@ -591,7 +604,7 @@ export function SettingsScreen({ navigation }: Props) {
           </View>
 
           {accountError ? (
-            <Text accessibilityRole="alert" style={styles.accountError}>{accountError}</Text>
+            <InlineNotice tone="error" message={accountError} />
           ) : null}
 
           <View pointerEvents={accountBusy ? 'none' : 'auto'} style={styles.sectionBlock}>
@@ -710,7 +723,7 @@ export function SettingsScreen({ navigation }: Props) {
                   if (isInteractionLocked()) return;
                   Haptics.selection();
                   void Linking.openURL(`mailto:${legalDocument.supportEmail}?subject=${encodeURIComponent('Suport Profu’ de mate')}`).catch(() => {
-                    showStatusNotice(`Scrie-ne la ${legalDocument.supportEmail}`, 'disconnected');
+                    showStatusNotice('Nu am găsit o aplicație de e-mail', 'cyan', 0, `Scrie-ne la ${legalDocument.supportEmail}`);
                   });
                 }}
                 style={({ pressed }) => [styles.row, styles.rowBorder, pressed && styles.rowPressed]}
@@ -746,56 +759,37 @@ export function SettingsScreen({ navigation }: Props) {
         </View>
       </ScrollView>
 
-      {showBusyPill ? (
-        <View pointerEvents="auto" style={styles.lockOverlay}>
-          <View
-            accessibilityLiveRegion="polite"
-            style={[styles.floatingDock, { bottom: Math.max(insets.bottom, 14) + 12 }]}
-          >
-            <View style={styles.cardWrap}>
-              <CachedOutsetShadow borderRadius={radii.pill} shadow={LIQUID_SHADOWS.darkOutset} padTop={4} padX={8} padBottom={12} />
-              <View style={styles.busyPill}>
-                <PlayfulLoader micro inverse />
-                <Text style={styles.busyPillText}>{busyStatusLabel}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-      ) : null}
+      <BusyDockOverlay
+        visible={showBusyPill}
+        label={busyStatusLabel}
+        bottomOffset={Math.max(insets.bottom, 14) + 12}
+      />
 
-      {!showBusyPill && statusNotice ? (
-        <View
-          pointerEvents="none"
-          accessibilityLiveRegion="polite"
-          style={[styles.floatingDock, { bottom: Math.max(insets.bottom, 14) + 12 }]}
-        >
-          <View style={styles.cardWrap}>
-            <CachedOutsetShadow
-              borderRadius={radii.pill}
-              shadow={statusNotice.tone === 'disconnected' ? LIQUID_SHADOWS.cyanSoftOutset : LIQUID_SHADOWS.limeOutset}
-              padTop={4}
-              padX={8}
-              padBottom={12}
-            />
-            <View style={[styles.noticePill, statusNotice.tone === 'disconnected' && styles.noticePillCyan]}>
-              <View style={styles.noticeBadge}>
-                <MiniGlyph name="check" size={13} color={colors.ink} />
-              </View>
-              <Text style={styles.noticePillText}>{statusNotice.label}</Text>
-            </View>
-          </View>
-        </View>
-      ) : null}
+      <ActionToast
+        toast={showBusyPill ? null : toast}
+        bottomOffset={Math.max(insets.bottom, 14) + 12}
+        onDismiss={hideToast}
+      />
 
       <ComicSheetModal
-        visible={confirmDelete || deleteComplete}
+        visible={(confirmDelete || deleteComplete) && !deleteSheetVisible}
         busy={deleteSheetBusy}
         dismissable={!deleteComplete}
         alertRole={deleteComplete}
         onClose={() => {
           if (!deleteComplete) setConfirmDelete(false);
         }}
-        onAfterClose={() => setDeleteFinishedInSheet(false)}
+        onAfterClose={() => {
+          setDeleteFinishedInSheet(false);
+          if (pendingDeleteResetRef.current) {
+            pendingDeleteResetRef.current = false;
+            setConfirmDelete(false);
+            setDeleteComplete(false);
+            setDeleteSheetVisible(false);
+            beginAppTransition();
+            navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+          }
+        }}
       >
         <ScrollView
           bounces={false}
@@ -806,8 +800,8 @@ export function SettingsScreen({ navigation }: Props) {
           {deleteComplete ? (
             <>
               <View style={styles.sheetMascotStage}>
-                <SpotlightAura size={96} tone="lime" active={deleteComplete} />
-                <Mascot pose="cheer" size={86} active={deleteComplete} />
+                <SpotlightAura size={96} tone="lime" active={deleteComplete && !deleteSheetVisible} />
+                <Mascot pose="cheer" size={86} active={deleteComplete && !deleteSheetVisible} />
               </View>
               <Chip label="ȘTERGERE ÎNCHEIATĂ" tone="lime" />
               <Text style={styles.confirmTitle}>Datele tale au fost șterse.</Text>
@@ -821,10 +815,8 @@ export function SettingsScreen({ navigation }: Props) {
                 pressedScale={0.97}
                 haptic="medium"
                 onPress={() => {
-                  setConfirmDelete(false);
-                  setDeleteComplete(false);
-                  beginAppTransition();
-                  navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+                  pendingDeleteResetRef.current = true;
+                  setDeleteSheetVisible(true);
                 }}
                 style={styles.confirmActionWrap}
                 backdrop={
@@ -858,7 +850,9 @@ export function SettingsScreen({ navigation }: Props) {
               <Chip label="ACȚIUNE DEFINITIVĂ" tone="roseSoft" />
               <Text style={styles.confirmTitle}>{deletionConfirmTitle}</Text>
               <Text style={styles.confirmText}>{deletionConfirmText}</Text>
-              {deleteError ? <Text accessibilityRole="alert" style={styles.confirmError}>{deleteError}</Text> : null}
+              {deleteError ? (
+                <InlineNotice tone="error" message={deleteError} compact style={styles.confirmErrorNotice} />
+              ) : null}
               <PressableScale
                 accessibilityRole="button"
                 disabled={deleteSheetBusy}
@@ -903,7 +897,7 @@ export function SettingsScreen({ navigation }: Props) {
           setLogoutFinishedInSheet(false);
           if (pendingLogoutNotice.current) {
             pendingLogoutNotice.current = false;
-            showStatusNotice('Te-ai deconectat din contul Google.', 'disconnected', 60);
+            showStatusNotice('Te-ai deconectat din contul Google.', 'cyan', 60);
           }
         }}
       >
@@ -961,7 +955,7 @@ export function SettingsScreen({ navigation }: Props) {
           onSelect={(nextTrack) => {
             setStudyTrack(nextTrack);
             setTrackSheetVisible(false);
-            showStatusNotice(`Nivel activ: ${getStudyTrackMeta(nextTrack).shortLabel}`, 'connected');
+            showStatusNotice(`Nivel activ: ${getStudyTrackMeta(nextTrack).label}`, 'lime');
           }}
           onClose={() => setTrackSheetVisible(false)}
         />
@@ -1049,51 +1043,6 @@ const styles = StyleSheet.create({
   contentInner: { width: '100%', alignSelf: 'center', gap: 13 },
   accountGroup: { gap: 12 },
   sectionBlock: { gap: 8 },
-  lockOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 40 },
-  floatingDock: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    alignItems: 'center',
-    zIndex: 45,
-  },
-  busyPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    maxWidth: '100%',
-    minHeight: 46,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(216, 255, 62, 0.35)',
-    backgroundColor: colors.ink,
-  },
-  busyPillText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 13.5, lineHeight: 18 },
-  noticePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    maxWidth: '100%',
-    minHeight: 44,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(86, 120, 0, 0.2)',
-    backgroundColor: colors.lime,
-  },
-  noticePillCyan: { backgroundColor: colors.cyanSoft, borderColor: '#B2EAF0' },
-  noticeBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.paper,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  noticePillText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.ink, fontSize: 13, lineHeight: 17 },
   identityCard: {
     minHeight: 152,
     borderRadius: 28,
@@ -1126,18 +1075,6 @@ const styles = StyleSheet.create({
   identityCopy: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   identityTitle: { fontFamily: fonts.displaySemi, color: colors.ink, fontSize: 18, lineHeight: 22, marginTop: 6 },
   identityText: { fontFamily: fonts.body, color: colors.inkSoft, fontSize: 13, lineHeight: 18.5, marginTop: 3 },
-  accountError: {
-    borderRadius: 18,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 87, 109, 0.3)',
-    backgroundColor: colors.roseSoft,
-    padding: 12,
-    fontFamily: fonts.bodyBold,
-    color: '#9E2135',
-    fontSize: 12.5,
-    lineHeight: 17,
-    textAlign: 'center',
-  },
   accountRetry: {
     minHeight: 46,
     borderRadius: radii.pill,
@@ -1208,7 +1145,7 @@ const styles = StyleSheet.create({
   sheetMascotStage: { width: 106, height: 100, alignItems: 'center', justifyContent: 'center', marginBottom: 6, position: 'relative' },
   confirmTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 25, lineHeight: 29, textAlign: 'center', marginTop: 10 },
   confirmText: { maxWidth: 340, fontFamily: fonts.body, color: colors.inkSoft, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6 },
-  confirmError: { fontFamily: fonts.bodyBold, color: colors.rose, fontSize: 12.5, lineHeight: 17, textAlign: 'center', marginTop: 8 },
+  confirmErrorNotice: { width: '100%', marginTop: 12 },
   confirmActionWrap: { width: '100%', marginTop: 16 },
   confirmDelete: {
     width: '100%',

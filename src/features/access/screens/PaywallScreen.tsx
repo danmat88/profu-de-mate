@@ -20,6 +20,7 @@ import { beginAppTransition, useTransitionMotion } from '../../../shared/context
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import { createLatestTask, type TaskState } from '../../../shared/utils/latestTask';
+import { isLikelyOffline, probeConnectivity } from '../../../shared/services/connectivity';
 import { assertSessionActive, captureSession } from '../../../shared/services/sessionGuard';
 import { isCommercialAccessExpired } from '../services/commercialRefreshPolicy';
 import { friendlyGoogleConnectError, isGoogleSignInCancelledError } from '../services/googleAuthErrors';
@@ -29,17 +30,7 @@ type Props = StackScreenProps<RootStackParamList, 'Paywall'>;
 function friendlyPurchaseError(error: unknown): string {
   const mapped = purchaseErrorCopy(error);
   if (mapped) return mapped;
-  const message = error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
-    ? (error as { message: string }).message
-    : '';
-  if (message.includes('configurat')
-    || message.includes('disponibil')
-    || message.includes('întârzie')
-    || message.includes('finalizează deja')
-    || message.includes('nu este încă verificat')
-    || message.includes('a înregistrat plata')
-    || message.includes('Plata a fost înregistrată')) return message;
-  return 'Nu am putut finaliza acțiunea. Verifică internetul și încearcă din nou.';
+  return 'Nu am putut finaliza acțiunea. Verifică conexiunea la internet și încearcă din nou.';
 }
 
 export function PaywallScreen({ navigation, route }: Props) {
@@ -155,6 +146,12 @@ export function PaywallScreen({ navigation, route }: Props) {
     if (activeBusy || selectedTab === 'start' || !isPurchasesConfigured()) return;
     const targetTier: PaidPlanTier = selectedTab;
     setError(null);
+    if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+      if (mountedRef.current) {
+        setError('Nu există conexiune la internet. Verifică conexiunea și încearcă din nou.');
+      }
+      return;
+    }
 
     let effectiveAccess: CommercialAccess | null = access;
     let planToBuy = tierPackages[selectedPlan];
@@ -166,6 +163,7 @@ export function PaywallScreen({ navigation, route }: Props) {
         const connectedAccess = await connectGoogle();
         if (!mountedRef.current) return;
         if (!connectedAccess || connectedAccess.identity !== 'google') {
+          setError('Nu am putut confirma contul Google. Verifică conexiunea la internet și încearcă din nou.');
           setBusy(null);
           return;
         }
@@ -182,7 +180,7 @@ export function PaywallScreen({ navigation, route }: Props) {
       } catch (connectError) {
         if (!mountedRef.current) return;
         if (!isGoogleSignInCancelledError(connectError)) {
-          setError(friendlyGoogleConnectError(connectError));
+          setError(friendlyGoogleConnectError(connectError, { offline: isLikelyOffline() }));
         }
         setBusy(null);
         return;
@@ -235,6 +233,12 @@ export function PaywallScreen({ navigation, route }: Props) {
   const restore = async () => {
     if (activeBusy) return;
     setError(null);
+    if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+      if (mountedRef.current) {
+        setError('Nu există conexiune la internet. Verifică conexiunea și încearcă din nou.');
+      }
+      return;
+    }
     let effectivePurchaseUserId = purchaseUserId;
     if (!googleLinked) {
       setAllowRouteAccessFallback(false);
@@ -242,7 +246,10 @@ export function PaywallScreen({ navigation, route }: Props) {
       try {
         const connectedAccess = await connectGoogle();
         if (!mountedRef.current) return;
-        if (!connectedAccess || connectedAccess.identity !== 'google') return;
+        if (!connectedAccess || connectedAccess.identity !== 'google') {
+          setError('Nu am putut confirma contul Google. Verifică conexiunea la internet și încearcă din nou.');
+          return;
+        }
         effectivePurchaseUserId = connectedAccess.purchaseUserId;
         if (connectedAccess.premium.active) {
           setSuccessLimit(connectedAccess.limit);
@@ -253,7 +260,7 @@ export function PaywallScreen({ navigation, route }: Props) {
       } catch (connectError) {
         if (!mountedRef.current) return;
         if (!isGoogleSignInCancelledError(connectError)) {
-          setError(friendlyGoogleConnectError(connectError));
+          setError(friendlyGoogleConnectError(connectError, { offline: isLikelyOffline() }));
         }
         return;
       } finally {
@@ -290,7 +297,7 @@ export function PaywallScreen({ navigation, route }: Props) {
     setError(null);
     const playSubscriptionsUrl = 'https://play.google.com/store/account/subscriptions';
     try {
-      const url = isPurchasesConfigured()
+      const url = isPurchasesConfigured() && !isLikelyOffline()
         ? (await getSubscriptionManagementUrl({ purchaseUserId }).catch(() => null)) || playSubscriptionsUrl
         : playSubscriptionsUrl;
       if (!mountedRef.current) return;

@@ -2,7 +2,7 @@ import { useIsFocused } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Image, Modal, Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Easing, Image, Share, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -30,6 +30,7 @@ import {
   LIQUID_SHADOWS,
 } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
+import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
 import { ComicButton } from '../../../shared/ui/ComicButton';
 import { ComicTabBar, type ComicTabOption } from '../../../shared/ui/ComicTabBar';
 import { FavoriteStarButton } from '../../../shared/ui/FavoriteStarButton';
@@ -40,6 +41,7 @@ import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { ProgressDots } from '../../../shared/ui/ProgressDots';
 import { Text } from '../../../shared/ui/Typography';
+import { resetPreservingHome, returnHomePreservingStack } from '../../../shared/utils/stackReset';
 import { useCommercial } from '../../access/context/CommercialContext';
 import { deleteTemporaryCapturedImages } from '../../capture/services/temporaryImages';
 import { FeedbackSheet } from '../../feedback/components/FeedbackSheet';
@@ -92,28 +94,22 @@ function verdictChipMeta(verdict: AnalysisVerdict, isCheck: boolean): { label: s
   return { label: '! De corectat', bg: colors.roseSoft, color: '#991F33' };
 }
 
-/** Lazily mounted alternate explanation sheet so Frame 0 carries zero hidden sheet worklets. */
+/** Lazily mounted alternate explanation sheet built on the unified ComicBottomSheet. */
 function LessonAlternateModal({
   stepNumber,
   alternative,
   readingScale,
-  bottomSpace,
   reducedMotion,
   onClosed,
 }: {
   stepNumber: number;
   alternative: RichContent;
   readingScale: MathReadingScale;
-  bottomSpace: number;
   reducedMotion: boolean;
   onClosed: () => void;
 }) {
-  const reveal = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-  const openStartedRef = useRef(false);
-  const openFrameRef = useRef<number | null>(null);
-  const openFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closingRef = useRef(false);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [visible, setVisible] = useState(true);
+  const requestClose = useCallback(() => setVisible(false), []);
 
   const alternateDocument = useMemo<MathDocumentDefinition>(() => ({
     accessibilityLabel: `O altă explicație. ${contentToAccessibleText(alternative)}`,
@@ -121,193 +117,69 @@ function LessonAlternateModal({
     sections: [{ kind: 'content', content: alternative }],
   }), [alternative]);
 
-  const launchOpen = useCallback(() => {
-    if (openStartedRef.current || closingRef.current) return;
-    openStartedRef.current = true;
-    if (openFallbackRef.current) {
-      clearTimeout(openFallbackRef.current);
-      openFallbackRef.current = null;
-    }
-    if (reducedMotion) {
-      reveal.setValue(1);
-      return;
-    }
-    const startSpring = () => {
-      if (closingRef.current) return;
-      Animated.spring(reveal, {
-        toValue: 1,
-        stiffness: 680,
-        damping: 48,
-        mass: 0.9,
-        overshootClamping: true,
-        restDisplacementThreshold: 0.002,
-        restSpeedThreshold: 0.02,
-        useNativeDriver: true,
-      }).start();
-    };
-    if (typeof requestAnimationFrame === 'function') {
-      openFrameRef.current = requestAnimationFrame(() => {
-        openFrameRef.current = null;
-        startSpring();
-      });
-    } else {
-      startSpring();
-    }
-  }, [reducedMotion, reveal]);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      reveal.setValue(1);
-      openStartedRef.current = true;
-    } else {
-      openFallbackRef.current = setTimeout(() => {
-        openFallbackRef.current = null;
-        launchOpen();
-      }, 48);
-    }
-    return () => {
-      if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(openFrameRef.current);
-      }
-      if (openFallbackRef.current) clearTimeout(openFallbackRef.current);
-      if (closeTimer.current) clearTimeout(closeTimer.current);
-      reveal.stopAnimation();
-    };
-  }, [launchOpen, reducedMotion, reveal]);
-
-  const requestClose = useCallback(() => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(openFrameRef.current);
-      openFrameRef.current = null;
-    }
-    if (openFallbackRef.current) {
-      clearTimeout(openFallbackRef.current);
-      openFallbackRef.current = null;
-    }
-    if (reducedMotion) {
-      reveal.setValue(0);
-      onClosed();
-      return;
-    }
-    let finishedOnce = false;
-    const finish = () => {
-      if (finishedOnce) return;
-      finishedOnce = true;
-      if (closeTimer.current) {
-        clearTimeout(closeTimer.current);
-        closeTimer.current = null;
-      }
-      onClosed();
-    };
-    reveal.stopAnimation();
-    Animated.spring(reveal, {
-      toValue: 0,
-      stiffness: 820,
-      damping: 54,
-      mass: 0.85,
-      overshootClamping: true,
-      restDisplacementThreshold: 0.006,
-      restSpeedThreshold: 0.04,
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) finish();
-    });
-    closeTimer.current = setTimeout(finish, 260);
-  }, [onClosed, reducedMotion, reveal]);
-
-  const { height: windowHeight } = useWindowDimensions();
-  const sheetOffscreenY = Math.max(520, Math.round(windowHeight * 0.92));
-  const scrimOpacity = reveal.interpolate({ inputRange: [0, 0.72, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
-  const sheetOpacity = reveal.interpolate({ inputRange: [0, 0.04, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
-  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [sheetOffscreenY, 0], extrapolate: 'clamp' });
-  const sheetScale = reveal.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1], extrapolate: 'clamp' });
-
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onShow={launchOpen}
-      onRequestClose={requestClose}
+    <ComicBottomSheet
+      visible={visible}
+      tone="paper"
+      maxHeight="84%"
+      sheetStyle={styles.sheet}
+      onClose={requestClose}
+      onAfterClose={onClosed}
     >
-      <View style={styles.modalLayer}>
-        <Animated.View pointerEvents="none" style={[styles.scrim, { opacity: scrimOpacity }]} />
-        <Pressable accessible={false} onPress={requestClose} style={StyleSheet.absoluteFill} />
-        <Animated.View
-          accessibilityViewIsModal
-          style={[
-            styles.sheet,
-            { paddingBottom: bottomSpace + 14, opacity: sheetOpacity, transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }] },
-          ]}
-        >
+      <View style={styles.sheetBannerWrap}>
+        <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={5} padX={10} padBottom={14} />
+        <View style={styles.sheetBanner}>
           <LinearGradient
-            colors={['#FFFFFF', '#F7F3FF']}
+            pointerEvents="none"
+            colors={['#FFFFFF', '#FAF6FF']}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
-            style={styles.sheetGradient}
+            style={styles.fill}
           />
-          <CachedInsetRelief borderRadius={32} bottomFlat shadow={LIQUID_SHADOWS.sheetInset} />
-          <View style={styles.sheetHandle} />
-          <View style={styles.sheetBannerWrap}>
-            <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={5} padX={10} padBottom={14} />
-            <View style={styles.sheetBanner}>
-              <LinearGradient
-                pointerEvents="none"
-                colors={['#FFFFFF', '#FAF6FF']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={styles.fill}
-              />
-              <CachedInsetRelief borderRadius={22} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
-              <View style={styles.sheetMascotBadge}>
-                <CachedSurface
-                  borderRadius={16}
-                  backgroundColor="#F3ECFF"
-                  shadow={LIQUID_SHADOWS.orbSurface}
-                  borderWidth={1.1}
-                  borderColor="#FFFFFF"
-                  padTop={4}
-                  padX={6}
-                  padBottom={8}
-                />
-                <View style={styles.frontLayer}>
-                  <Mascot pose="point" size={50} active />
-                </View>
-              </View>
-              <View style={styles.sheetCopy}>
-                <View style={styles.sheetTagRow}>
-                  <View collapsable={false} style={styles.sheetLimeStamp}>
-                    <Text style={styles.sheetLimeStampText}>PASUL {stepNumber} · ALTFEL</Text>
-                  </View>
-                </View>
-                <Text style={styles.sheetTitle}>Profu’ explică mai simplu</Text>
-              </View>
-              <View style={styles.frontLayer}>
-                <IconButton label="Închide explicația" onPress={requestClose} size={40}>
-                  <MiniGlyph name="close" size={19} color={colors.ink} />
-                </IconButton>
-              </View>
+          <CachedInsetRelief borderRadius={22} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+          <View style={styles.sheetMascotBadge}>
+            <CachedSurface
+              borderRadius={16}
+              backgroundColor="#F3ECFF"
+              shadow={LIQUID_SHADOWS.orbSurface}
+              borderWidth={1.1}
+              borderColor="#FFFFFF"
+              padTop={4}
+              padX={6}
+              padBottom={8}
+            />
+            <View style={styles.frontLayer}>
+              <Mascot pose="point" size={50} active={visible && !reducedMotion} />
             </View>
           </View>
-          <View style={styles.sheetPaperWrap}>
-            <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={8} padBottom={12} />
-            <View style={styles.sheetPaper}>
-              <CachedInsetRelief borderRadius={24} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={2} />
-              <MathDocumentView definition={alternateDocument} readingScale={readingScale} style={styles.sheetDocument} testID="alternate-math-document" />
+          <View style={styles.sheetCopy}>
+            <View style={styles.sheetTagRow}>
+              <View collapsable={false} style={styles.sheetLimeStamp}>
+                <Text style={styles.sheetLimeStampText}>PASUL {stepNumber} · ALTFEL</Text>
+              </View>
             </View>
+            <Text style={styles.sheetTitle}>Profu’ explică mai simplu</Text>
           </View>
-          <ComicButton compact title="Am înțeles!" trailingIcon="check" tone="lime" onPress={requestClose} />
-        </Animated.View>
+          <View style={styles.frontLayer}>
+            <IconButton label="Închide explicația" onPress={requestClose} size={40}>
+              <MiniGlyph name="close" size={19} color={colors.ink} />
+            </IconButton>
+          </View>
+        </View>
       </View>
-    </Modal>
+      <View style={styles.sheetPaperWrap}>
+        <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={8} padBottom={12} />
+        <View style={styles.sheetPaper}>
+          <CachedInsetRelief borderRadius={24} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={2} />
+          <MathDocumentView definition={alternateDocument} readingScale={readingScale} style={styles.sheetDocument} testID="alternate-math-document" />
+        </View>
+      </View>
+      <ComicButton compact title="Am înțeles!" trailingIcon="check" tone="lime" onPress={requestClose} />
+    </ComicBottomSheet>
   );
 }
 
-/** Lazily mounted full problem sheet so Frame 0 avoids hidden document and tab worklets. */
+/** Lazily mounted full problem sheet built on the unified ComicBottomSheet. */
 function LessonProblemModal({
   title,
   topic,
@@ -317,7 +189,6 @@ function LessonProblemModal({
   problemAccessible,
   readingScale,
   sourceImage,
-  bottomSpace,
   reducedMotion,
   onShare,
   onClosed,
@@ -330,19 +201,14 @@ function LessonProblemModal({
   problemAccessible: string;
   readingScale: MathReadingScale;
   sourceImage?: CapturedImage;
-  bottomSpace: number;
   reducedMotion: boolean;
   onShare: () => void;
   onClosed: () => void;
 }) {
+  const [visible, setVisible] = useState(true);
   const [problemView, setProblemView] = useState<ProblemView>('statement');
-  const reveal = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const tabProgress = useRef(new Animated.Value(0)).current;
-  const openStartedRef = useRef(false);
-  const openFrameRef = useRef<number | null>(null);
-  const openFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closingRef = useRef(false);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestClose = useCallback(() => setVisible(false), []);
 
   const problemDocument = useMemo<MathDocumentDefinition>(() => ({
     accessibilityLabel: `Enunțul complet. ${problemAccessible}`,
@@ -350,102 +216,9 @@ function LessonProblemModal({
     sections: [{ kind: 'content', content: problem }],
   }), [problem, problemAccessible]);
 
-  const launchOpen = useCallback(() => {
-    if (openStartedRef.current || closingRef.current) return;
-    openStartedRef.current = true;
-    if (openFallbackRef.current) {
-      clearTimeout(openFallbackRef.current);
-      openFallbackRef.current = null;
-    }
-    if (reducedMotion) {
-      reveal.setValue(1);
-      return;
-    }
-    const startSpring = () => {
-      if (closingRef.current) return;
-      Animated.spring(reveal, {
-        toValue: 1,
-        stiffness: 680,
-        damping: 48,
-        mass: 0.9,
-        overshootClamping: true,
-        restDisplacementThreshold: 0.002,
-        restSpeedThreshold: 0.02,
-        useNativeDriver: true,
-      }).start();
-    };
-    if (typeof requestAnimationFrame === 'function') {
-      openFrameRef.current = requestAnimationFrame(() => {
-        openFrameRef.current = null;
-        startSpring();
-      });
-    } else {
-      startSpring();
-    }
-  }, [reducedMotion, reveal]);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      reveal.setValue(1);
-      openStartedRef.current = true;
-    } else {
-      openFallbackRef.current = setTimeout(() => {
-        openFallbackRef.current = null;
-        launchOpen();
-      }, 48);
-    }
-    return () => {
-      if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(openFrameRef.current);
-      }
-      if (openFallbackRef.current) clearTimeout(openFallbackRef.current);
-      if (closeTimer.current) clearTimeout(closeTimer.current);
-      reveal.stopAnimation();
-      tabProgress.stopAnimation();
-    };
-  }, [launchOpen, reducedMotion, reveal, tabProgress]);
-
-  const requestClose = useCallback(() => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    if (openFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(openFrameRef.current);
-      openFrameRef.current = null;
-    }
-    if (openFallbackRef.current) {
-      clearTimeout(openFallbackRef.current);
-      openFallbackRef.current = null;
-    }
-    if (reducedMotion) {
-      reveal.setValue(0);
-      onClosed();
-      return;
-    }
-    let finishedOnce = false;
-    const finish = () => {
-      if (finishedOnce) return;
-      finishedOnce = true;
-      if (closeTimer.current) {
-        clearTimeout(closeTimer.current);
-        closeTimer.current = null;
-      }
-      onClosed();
-    };
-    reveal.stopAnimation();
-    Animated.spring(reveal, {
-      toValue: 0,
-      stiffness: 820,
-      damping: 54,
-      mass: 0.85,
-      overshootClamping: true,
-      restDisplacementThreshold: 0.006,
-      restSpeedThreshold: 0.04,
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) finish();
-    });
-    closeTimer.current = setTimeout(finish, 260);
-  }, [onClosed, reducedMotion, reveal]);
+  useEffect(() => () => {
+    tabProgress.stopAnimation();
+  }, [tabProgress]);
 
   const chooseProblemView = (next: ProblemView) => {
     if (next === problemView) return;
@@ -458,190 +231,170 @@ function LessonProblemModal({
     }
     Animated.spring(tabProgress, {
       toValue: target,
-      tension: 255,
-      friction: 23,
+      stiffness: 680,
+      damping: 48,
+      mass: 0.9,
+      overshootClamping: true,
       useNativeDriver: true,
     }).start();
   };
 
-  const { height: windowHeight } = useWindowDimensions();
-  const sheetOffscreenY = Math.max(520, Math.round(windowHeight * 0.92));
-  const scrimOpacity = reveal.interpolate({ inputRange: [0, 0.72, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
-  const sheetOpacity = reveal.interpolate({ inputRange: [0, 0.04, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' });
-  const sheetTranslateY = reveal.interpolate({ inputRange: [0, 1], outputRange: [sheetOffscreenY, 0], extrapolate: 'clamp' });
-  const sheetScale = reveal.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1], extrapolate: 'clamp' });
-  const statementOpacity = tabProgress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  const statementShift = tabProgress.interpolate({ inputRange: [0, 1], outputRange: [0, -18] });
-  const photoOpacity = tabProgress.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
-  const photoShift = tabProgress.interpolate({ inputRange: [0, 1], outputRange: [18, 0] });
+  const statementStyle = useMemo(() => ({
+    opacity: tabProgress.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }),
+    transform: [{ translateX: tabProgress.interpolate({ inputRange: [0, 1], outputRange: [0, -18], extrapolate: 'clamp' }) }],
+  }), [tabProgress]);
+
+  const photoStyle = useMemo(() => ({
+    opacity: tabProgress.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+    transform: [{ translateX: tabProgress.interpolate({ inputRange: [0, 1], outputRange: [18, 0], extrapolate: 'clamp' }) }],
+  }), [tabProgress]);
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onShow={launchOpen}
-      onRequestClose={requestClose}
+    <ComicBottomSheet
+      visible={visible}
+      tone="paper"
+      maxHeight="88%"
+      sheetStyle={styles.problemSheet}
+      onClose={requestClose}
+      onAfterClose={onClosed}
     >
-      <View style={styles.modalLayer}>
-        <Animated.View pointerEvents="none" style={[styles.scrim, { opacity: scrimOpacity }]} />
-        <Pressable accessible={false} onPress={requestClose} style={StyleSheet.absoluteFill} />
-        <Animated.View
-          accessibilityViewIsModal
-          style={[
-            styles.problemSheet,
-            { paddingBottom: bottomSpace + 14, opacity: sheetOpacity, transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }] },
-          ]}
-        >
+      <View style={styles.sheetBannerWrap}>
+        <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={5} padX={10} padBottom={14} />
+        <View style={styles.sheetBanner}>
           <LinearGradient
-            colors={['#FFFFFF', '#F7F3FF']}
+            pointerEvents="none"
+            colors={['#FFFFFF', '#FAF6FF']}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
-            style={styles.sheetGradient}
+            style={styles.fill}
           />
-          <CachedInsetRelief borderRadius={32} bottomFlat shadow={LIQUID_SHADOWS.sheetInset} />
-          <View style={styles.sheetHandle} />
-          <View style={styles.sheetBannerWrap}>
-            <CachedOutsetShadow borderRadius={22} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={5} padX={10} padBottom={14} />
-            <View style={styles.sheetBanner}>
-              <LinearGradient
-                pointerEvents="none"
-                colors={['#FFFFFF', '#FAF6FF']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={styles.fill}
-              />
-              <CachedInsetRelief borderRadius={22} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
-              <View style={[styles.sheetIcon, styles.problemSheetIcon]}>
-                <CachedSurface
-                  borderRadius={15}
-                  backgroundColor="#F1FFCC"
-                  shadow={LIQUID_SHADOWS.orbMintSurface}
-                  borderWidth={1.1}
-                  borderColor="#FFFFFF"
-                  padTop={4}
-                  padX={6}
-                  padBottom={8}
-                />
-                <View style={styles.frontLayer}>
-                  <AppIcon name="notebook" size={30} />
-                </View>
-              </View>
-              <View style={styles.sheetCopy}>
-                <View style={styles.sheetTagRow}>
-                  <View collapsable={false} style={[styles.sheetModePill, isCheck && styles.sheetModePillCheck]}>
-                    <Text style={[styles.sheetModePillText, isCheck && styles.sheetModePillTextCheck]}>{isCheck ? 'VERIFICARE' : 'ENUNȚ COMPLET'}</Text>
-                  </View>
-                  <View collapsable={false} style={styles.sheetTopicPill}>
-                    <Text style={styles.sheetTopicPillText}>{topic} · {stepCount} {stepCount === 1 ? 'pas' : 'pași'}</Text>
-                  </View>
-                </View>
-                <Text style={styles.sheetTitle}>{title}</Text>
-              </View>
-              <View style={styles.frontLayer}>
-                <IconButton label="Închide enunțul" onPress={requestClose} size={40}>
-                  <MiniGlyph name="close" size={19} color={colors.ink} />
-                </IconButton>
-              </View>
-            </View>
-          </View>
-          {sourceImage ? (
-            <ComicTabBar
-              compact
-              options={problemViewTabs}
-              value={problemView}
-              onChange={chooseProblemView}
-              style={styles.problemTabs}
+          <CachedInsetRelief borderRadius={22} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+          <View style={[styles.sheetIcon, styles.problemSheetIcon]}>
+            <CachedSurface
+              borderRadius={15}
+              backgroundColor="#F1FFCC"
+              shadow={LIQUID_SHADOWS.orbMintSurface}
+              borderWidth={1.1}
+              borderColor="#FFFFFF"
+              padTop={4}
+              padX={6}
+              padBottom={8}
             />
-          ) : null}
-          <View style={styles.problemContentWrap}>
-            <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={8} padBottom={12} />
-            <View style={styles.problemContent}>
-              <CachedInsetRelief borderRadius={24} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={2} />
-              <Animated.View
-                pointerEvents={problemView === 'statement' ? 'auto' : 'none'}
-                accessibilityElementsHidden={problemView !== 'statement'}
-                importantForAccessibility={problemView === 'statement' ? 'yes' : 'no-hide-descendants'}
-                style={[styles.problemPane, { opacity: statementOpacity, transform: [{ translateX: statementShift }] }]}
-              >
-                <MathDocumentView definition={problemDocument} readingScale={readingScale} testID="problem-math-document" />
-              </Animated.View>
-              {sourceImage ? (
-                <Animated.View
-                  pointerEvents={problemView === 'photo' ? 'auto' : 'none'}
-                  accessibilityElementsHidden={problemView !== 'photo'}
-                  importantForAccessibility={problemView === 'photo' ? 'yes' : 'no-hide-descendants'}
-                  style={[styles.problemPaneOverlay, { opacity: photoOpacity, transform: [{ translateX: photoShift }] }]}
-                >
-                  <View accessible accessibilityRole="image" accessibilityLabel="Fotografia originală a problemei" style={styles.sourceImageCard}>
-                    <Image accessible={false} source={{ uri: sourceImage.uri }} resizeMode="contain" fadeDuration={0} style={styles.sourceImage} />
-                  </View>
-                </Animated.View>
-              ) : null}
+            <View style={styles.frontLayer}>
+              <AppIcon name="notebook" size={30} />
             </View>
           </View>
-          <View style={styles.problemSheetFooter}>
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel="Distribuie problema și rezolvarea"
-              pressedScale={0.965}
-              haptic="selection"
-              onPress={onShare}
-              style={styles.sheetShareWrap}
-              backdrop={(
-                <CachedOutsetShadow
-                  borderRadius={radii.pill}
-                  shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                  padTop={3}
-                  padX={6}
-                  padBottom={9}
-                />
-              )}
-              contentStyle={styles.sheetShareButton}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['#FFFFFF', '#F3ECFF']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={styles.fill}
-              />
-              <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
-              <Text style={styles.sheetShareText}>↗ Trimite lecția</Text>
-            </PressableScale>
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel="Înapoi la rezolvare"
-              pressedScale={0.965}
-              haptic="light"
-              onPress={requestClose}
-              style={styles.sheetDoneWrap}
-              backdrop={(
-                <CachedOutsetShadow
-                  borderRadius={radii.pill}
-                  shadow={LIQUID_SHADOWS.limeOutset}
-                  padTop={4}
-                  padX={8}
-                  padBottom={11}
-                />
-              )}
-              contentStyle={styles.sheetDoneButton}
-            >
-              <LinearGradient
-                colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
-                start={{ x: 0.08, y: 0 }}
-                end={{ x: 0.92, y: 1 }}
-                style={styles.fill}
-              />
-              <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
-              <Text style={styles.sheetDoneText}>Înapoi la pași</Text>
-            </PressableScale>
+          <View style={styles.sheetCopy}>
+            <View style={styles.sheetTagRow}>
+              <View collapsable={false} style={[styles.sheetModePill, isCheck && styles.sheetModePillCheck]}>
+                <Text style={[styles.sheetModePillText, isCheck && styles.sheetModePillTextCheck]}>{isCheck ? 'VERIFICARE' : 'ENUNȚ COMPLET'}</Text>
+              </View>
+              <View collapsable={false} style={styles.sheetTopicPill}>
+                <Text style={styles.sheetTopicPillText}>{topic} · {stepCount} {stepCount === 1 ? 'pas' : 'pași'}</Text>
+              </View>
+            </View>
+            <Text style={styles.sheetTitle}>{title}</Text>
           </View>
-        </Animated.View>
+          <View style={styles.frontLayer}>
+            <IconButton label="Închide enunțul" onPress={requestClose} size={40}>
+              <MiniGlyph name="close" size={19} color={colors.ink} />
+            </IconButton>
+          </View>
+        </View>
       </View>
-    </Modal>
+      {sourceImage ? (
+        <ComicTabBar
+          compact
+          options={problemViewTabs}
+          value={problemView}
+          onChange={chooseProblemView}
+          style={styles.problemTabs}
+        />
+      ) : null}
+      <View style={styles.problemContentWrap}>
+        <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.cardOutsetSoft} padTop={4} padX={8} padBottom={12} />
+        <View style={styles.problemContent}>
+          <CachedInsetRelief borderRadius={24} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={2} />
+          <Animated.View
+            pointerEvents={problemView === 'statement' ? 'auto' : 'none'}
+            accessibilityElementsHidden={problemView !== 'statement'}
+            importantForAccessibility={problemView === 'statement' ? 'yes' : 'no-hide-descendants'}
+            style={[styles.problemPane, statementStyle]}
+          >
+            <MathDocumentView definition={problemDocument} readingScale={readingScale} testID="problem-math-document" />
+          </Animated.View>
+          {sourceImage ? (
+            <Animated.View
+              pointerEvents={problemView === 'photo' ? 'auto' : 'none'}
+              accessibilityElementsHidden={problemView !== 'photo'}
+              importantForAccessibility={problemView === 'photo' ? 'yes' : 'no-hide-descendants'}
+              style={[styles.problemPaneOverlay, photoStyle]}
+            >
+              <View accessible accessibilityRole="image" accessibilityLabel="Fotografia originală a problemei" style={styles.sourceImageCard}>
+                <Image accessible={false} source={{ uri: sourceImage.uri }} resizeMode="contain" fadeDuration={0} style={styles.sourceImage} />
+              </View>
+            </Animated.View>
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.problemSheetFooter}>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Distribuie problema și rezolvarea"
+          pressedScale={0.965}
+          haptic="none"
+          onPress={onShare}
+          style={styles.sheetShareWrap}
+          backdrop={(
+            <CachedOutsetShadow
+              borderRadius={radii.pill}
+              shadow={LIQUID_SHADOWS.cardOutsetSoft}
+              padTop={3}
+              padX={6}
+              padBottom={9}
+            />
+          )}
+          contentStyle={styles.sheetShareButton}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['#FFFFFF', '#F3ECFF']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.fill}
+          />
+          <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+          <Text style={styles.sheetShareText}>↗ Trimite lecția</Text>
+        </PressableScale>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Înapoi la rezolvare"
+          pressedScale={0.965}
+          haptic="light"
+          onPress={requestClose}
+          style={styles.sheetDoneWrap}
+          backdrop={(
+            <CachedOutsetShadow
+              borderRadius={radii.pill}
+              shadow={LIQUID_SHADOWS.limeOutset}
+              padTop={4}
+              padX={8}
+              padBottom={11}
+            />
+          )}
+          contentStyle={styles.sheetDoneButton}
+        >
+          <LinearGradient
+            colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+            start={{ x: 0.08, y: 0 }}
+            end={{ x: 0.92, y: 1 }}
+            style={styles.fill}
+          />
+          <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
+          <Text style={styles.sheetDoneText}>Înapoi la pași</Text>
+        </PressableScale>
+      </View>
+    </ComicBottomSheet>
   );
 }
 
@@ -808,13 +561,9 @@ export function LessonScreen({ navigation, route }: Props) {
       navigation.replace('Summary', { lesson, lessonId: route.params.lessonId, isFavorite: saved, source: lessonSource });
       return;
     }
-    navigation.reset({
-      index: 1,
-      routes: [
-        { name: 'Home' },
-        { name: 'Summary', params: { lesson, lessonId: route.params.lessonId, isFavorite: saved, source: lessonSource } },
-      ],
-    });
+    resetPreservingHome(navigation, [
+      { name: 'Summary', params: { lesson, lessonId: route.params.lessonId, isFavorite: saved, source: lessonSource } },
+    ]);
   }, [isFromNotebook, lesson, navigation, route.params.lessonId, saved]);
 
   const jumpToStep = useCallback((target: number) => {
@@ -842,8 +591,7 @@ export function LessonScreen({ navigation, route }: Props) {
     }
     beginAppTransition();
     if (isFromNotebook) navigation.goBack();
-    else if (navigation.canGoBack()) navigation.popToTop();
-    else navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+    else returnHomePreservingStack(navigation);
   }, [isFromNotebook, lockPaging, navigation, step]);
 
   useEffect(() => {
@@ -960,9 +708,9 @@ export function LessonScreen({ navigation, route }: Props) {
       setSaved(false);
       showToast({
         message: 'Nu am putut salva în Caiet',
-        subtitle: 'Verifică conexiunea și încearcă din nou.',
-        tone: 'rose',
-        durationMs: 2600,
+        subtitle: 'Verifică conexiunea la internet și încearcă din nou.',
+        tone: 'error',
+        durationMs: 3000,
       });
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     } finally {
@@ -1405,7 +1153,6 @@ export function LessonScreen({ navigation, route }: Props) {
           stepNumber={step + 1}
           alternative={current.alternative}
           readingScale={readingScale}
-          bottomSpace={bottomSpace}
           reducedMotion={reducedMotion}
           onClosed={() => setAlternate(false)}
         />
@@ -1421,7 +1168,6 @@ export function LessonScreen({ navigation, route }: Props) {
           problemAccessible={problemAccessible}
           readingScale={readingScale}
           sourceImage={sourceImage}
-          bottomSpace={bottomSpace}
           reducedMotion={reducedMotion}
           onShare={shareLesson}
           onClosed={() => setProblemOpen(false)}
@@ -1854,50 +1600,14 @@ const styles = StyleSheet.create({
   },
 
   // Bottom sheets
-  modalLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 30, justifyContent: 'flex-end' },
-  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20, 15, 46, 0.48)' },
-  sheetGradient: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-  },
   sheet: {
-    width: '100%',
-    maxWidth: 640,
     height: '82%',
-    alignSelf: 'center',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    borderTopWidth: 1.25,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.94)',
-    backgroundColor: colors.canvas,
     paddingHorizontal: 16,
-    paddingTop: 12,
-    overflow: 'hidden',
   },
   problemSheet: {
-    width: '100%',
-    maxWidth: 640,
     height: '86%',
-    alignSelf: 'center',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    borderTopWidth: 1.25,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.94)',
-    backgroundColor: colors.canvas,
     paddingHorizontal: 16,
-    paddingTop: 12,
-    overflow: 'hidden',
   },
-  sheetHandle: { width: 40, height: 4.5, borderRadius: 999, backgroundColor: '#DBD1F0', alignSelf: 'center', marginBottom: 12 },
   sheetBannerWrap: {
     position: 'relative',
     marginBottom: 12,

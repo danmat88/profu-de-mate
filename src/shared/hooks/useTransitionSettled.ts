@@ -155,9 +155,9 @@ export function useScreenMotionActive(
 
     const unsubFocus = navigation.addListener('focus', () => {
       wantFocusedRef.current = true;
-      // Wait for the closing transition above us to finish before waking idle loops
+      // Wait past the ~320-360ms closing stack spring before waking idle loops
       // so returning to Home / parent screens triggers ZERO mid-transition renders.
-      scheduleFocusWake(240);
+      scheduleFocusWake(370);
     });
 
     const unsubBlur = navigation.addListener('blur', () => {
@@ -167,12 +167,12 @@ export function useScreenMotionActive(
         setFocused(false);
         return;
       }
-      // Defer pausing until the incoming screen finishes covering us (270ms),
-      // avoiding a synchronous Frame-0 re-render of heavy outgoing trees like Home.
+      // Defer pausing past the ~340-390ms incoming push spring so heavy outgoing
+      // trees never stall the slide with a mid-flight re-render.
       focusTimer = setTimeout(() => {
         focusTimer = null;
         if (!wantFocusedRef.current) setFocused(false);
-      }, 270);
+      }, 390);
     });
 
     const unsubBeforeRemove = navigation.addListener('beforeRemove', () => {
@@ -185,7 +185,7 @@ export function useScreenMotionActive(
       focusTimer = setTimeout(() => {
         focusTimer = null;
         if (!wantFocusedRef.current) setFocused(false);
-      }, 230);
+      }, 360);
     });
 
     const unsubEnd = navigation.addListener('transitionEnd', (event) => {

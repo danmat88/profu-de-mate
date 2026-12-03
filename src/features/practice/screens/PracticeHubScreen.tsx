@@ -5,8 +5,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
+import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
+import { useTodayDateKey } from '../../../shared/hooks/useTodayDateKey';
 import { useScreenMotionActive, useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
@@ -15,6 +17,7 @@ import type {
   RootStackParamList,
   StudyFormulaCategoryParam,
 } from '../../../shared/types';
+import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
@@ -33,7 +36,12 @@ import { getStudyTrackMeta, type StudyTrackId } from '../../study/types';
 import { AiPracticeSheet } from '../components/AiPracticeSheet';
 import { StreakInfoSheet } from '../components/StreakInfoSheet';
 import { PRACTICE_BANK } from '../data/practiceBank';
-import { getActiveStreakDays, isStreakCompletedToday, usePracticeState } from '../services/practiceStorage';
+import {
+  getActiveStreakDays,
+  getDailyXp,
+  isStreakCompletedToday,
+  usePracticeState,
+} from '../services/practiceStorage';
 import { computeCategoryStats } from '../utils/practiceEngine';
 
 type Props = StackScreenProps<RootStackParamList, 'PracticeHub'>;
@@ -60,9 +68,12 @@ export function PracticeHubScreen({ navigation }: Props) {
     navLockRef.current = false;
   }, []));
 
+  const { todayKey, isEvening } = useTodayDateKey();
   const trackMeta = getStudyTrackMeta(studyProfile.track);
-  const streakDays = getActiveStreakDays(practiceState);
-  const streakDoneToday = isStreakCompletedToday(practiceState);
+  const streakDays = getActiveStreakDays(practiceState, todayKey);
+  const streakDoneToday = isStreakCompletedToday(practiceState, todayKey);
+  const dailyXp = getDailyXp(practiceState, todayKey);
+  const isEveningAtRisk = isEvening && streakDays > 0 && !streakDoneToday;
 
   const categoryStats = useMemo(
     () => computeCategoryStats(
@@ -107,9 +118,15 @@ export function PracticeHubScreen({ navigation }: Props) {
     setStreakSheetOpen(true);
   };
 
+  const { toast, showToast, hideToast } = useActionToast();
+
   const handleSelectTrack = useCallback((next: StudyTrackId) => {
     setStudyTrack(next);
-  }, []);
+    showToast({
+      message: `Nivel activ: ${getStudyTrackMeta(next).label}`,
+      tone: 'lime',
+    });
+  }, [showToast]);
 
   const startQuickTest = useCallback(() => {
     if (navLockRef.current) return;
@@ -160,7 +177,10 @@ export function PracticeHubScreen({ navigation }: Props) {
           <View style={styles.canopyHeaderRow}>
             <IconButton
               label="Înapoi"
-              onPress={() => navigation.goBack()}
+              onPress={() => {
+                beginAppTransition();
+                navigation.goBack();
+              }}
               size={42}
               backdrop={(
                 <CachedOutsetShadow
@@ -254,8 +274,16 @@ export function PracticeHubScreen({ navigation }: Props) {
                     style={[styles.streakText, !streakDoneToday && styles.streakTextTodo]}
                   >
                     {streakDays > 0
-                      ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} · ${streakDoneToday ? 'azi ✓' : 'fă 1 azi'}`
-                      : 'Începe seria azi'} ›
+                      ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} · ${
+                        streakDoneToday
+                          ? `${dailyXp >= 30 ? '30 XP ✓' : `${dailyXp}/30 XP`}`
+                          : isEveningAtRisk
+                            ? 'Nu pierde azi!'
+                            : `${dailyXp}/30 XP`
+                      }`
+                      : dailyXp > 0
+                        ? `Seria · ${dailyXp}/15 XP`
+                        : 'Începe seria azi'} ›
                   </Text>
                 </Pressable>
                 {accuracyPercent !== null ? (
@@ -625,6 +653,12 @@ export function PracticeHubScreen({ navigation }: Props) {
           onStartQuickPractice={startQuickTest}
         />
       ) : null}
+
+      <ActionToast
+        toast={toast}
+        bottomOffset={Math.max(insets.bottom, 16) + 14}
+        onDismiss={hideToast}
+      />
     </View>
   );
 }

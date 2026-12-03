@@ -8,6 +8,7 @@ import { beginAppTransition } from '../../../shared/context/TransitionMotionCont
 import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
+import { useTodayDateKey } from '../../../shared/hooks/useTodayDateKey';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { RootStackParamList } from '../../../shared/types';
@@ -31,7 +32,12 @@ import { getBestGradeForExam, useExamHistory } from '../../exams/services/examSt
 import { countDraftAnsweredItems, formatExamCountdown } from '../../exams/utils/examDraft';
 import { formatRomanianGrade, getScopeItems, getScopeTitle } from '../../exams/utils/examEngine';
 import { StreakInfoSheet } from '../../practice/components/StreakInfoSheet';
-import { getActiveStreakDays, isStreakCompletedToday, usePracticeState } from '../../practice/services/practiceStorage';
+import {
+  getActiveStreakDays,
+  getDailyXp,
+  isStreakCompletedToday,
+  usePracticeState,
+} from '../../practice/services/practiceStorage';
 import { FormulaCard } from '../components/FormulaCard';
 import { StudyTrackSheet } from '../components/StudyTrackSheet';
 import { FORMULAS_CATALOG } from '../data/formulasCatalog';
@@ -72,8 +78,10 @@ export const StudyHubScreen = memo(function StudyHubScreen({
   const practiceState = usePracticeState();
   const examHistory = useExamHistory();
   const examDraft = useExamDraft();
-  const streakDays = getActiveStreakDays(practiceState);
-  const streakDoneToday = isStreakCompletedToday(practiceState);
+  const { todayKey } = useTodayDateKey();
+  const streakDays = getActiveStreakDays(practiceState, todayKey);
+  const streakDoneToday = isStreakCompletedToday(practiceState, todayKey);
+  const dailyXp = getDailyXp(practiceState, todayKey);
   const wrongCount = practiceState.wrongQuestionIds.length;
 
   const [trackSheetOpen, setTrackSheetOpen] = useState(false);
@@ -331,7 +339,11 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                       !streakDoneToday && styles.headerStreakTextTodo,
                     ]}
                   >
-                    {streakDays > 0 ? `${streakDays}z` : 'Seria'}
+                    {streakDays > 0
+                      ? `${streakDays}z · ${dailyXp} XP`
+                      : dailyXp > 0
+                        ? `${dailyXp}/15 XP`
+                        : 'Seria'}
                   </Text>
                   <View
                     style={[
@@ -1008,7 +1020,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
         />
       ) : null}
 
-      <ActionToast toast={toast} bottomOffset={bottomClearance + 10} />
+      <ActionToast toast={toast} bottomOffset={bottomClearance + 14} />
     </View>
   );
 });

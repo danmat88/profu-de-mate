@@ -55,11 +55,16 @@ function withSdk<T>(operation: () => Promise<T>, options: {
   });
 }
 
+function purchasesError(code: string, message: string): Error & { code: string } {
+  return Object.assign(new Error(message), { code });
+}
+
 function beginBillingOperation(): void {
   if (billingOperationActive) {
-    throw Object.assign(new Error('Google Play finalizează deja o acțiune. Așteaptă confirmarea înainte să încerci din nou.'), {
-      code: 'purchases/operation-in-progress',
-    });
+    throw purchasesError(
+      'purchases/operation-in-progress',
+      'Google Play finalizează deja o acțiune. Așteaptă confirmarea înainte să încerci din nou.',
+    );
   }
   billingOperationActive = true;
 }
@@ -124,7 +129,9 @@ export function isPurchasesConfigured(): boolean {
 async function configureOrIdentifyInsideSdk(userId: string, session: ActiveSession): Promise<boolean> {
   const apiKey = publicApiKey();
   if (!apiKey) return false;
-  if (!/^g_[a-f0-9]{64}$/.test(userId)) throw new Error('Contul tău Google pentru Google Play nu este valid.');
+  if (!/^g_[a-f0-9]{64}$/.test(userId)) {
+    throw purchasesError('purchases/invalid-account', 'Contul tău Google pentru Google Play nu este valid.');
+  }
   assertSessionActive(session);
   if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.DEBUG);
   if (!purchasesSdkConfigured) {
@@ -147,7 +154,9 @@ export async function initializePurchases(userId: string, session = captureSessi
   if (!apiKey) return false;
   // Premium belongs to an account that can be recovered across devices. Guest
   // allowance IDs must never become RevenueCat customer aliases.
-  if (!/^g_[a-f0-9]{64}$/.test(userId)) throw new Error('Contul tău Google pentru Google Play nu este valid.');
+  if (!/^g_[a-f0-9]{64}$/.test(userId)) {
+    throw purchasesError('purchases/invalid-account', 'Contul tău Google pentru Google Play nu este valid.');
+  }
   if (
     purchasesSdkConfigured
     && configuredUserId === userId
@@ -186,11 +195,18 @@ export async function resetPurchasesForSignedOutUser(): Promise<void> {
 
 async function requirePurchases(session: ActiveSession): Promise<void> {
   assertSessionActive(session);
-  await withDeadline(initializeVerifiedFirebaseServices(), 12_000, 'Verificarea contului durează prea mult. Încearcă din nou.');
+  await withDeadline(
+    initializeVerifiedFirebaseServices(),
+    12_000,
+    'Verificarea contului durează prea mult. Încearcă din nou.',
+    'purchases/timeout',
+  );
   assertSessionActive(session);
-  if (!publicApiKey()) throw new Error('Abonamentele nu sunt disponibile momentan.');
+  if (!publicApiKey()) {
+    throw purchasesError('purchases/unavailable', 'Abonamentele nu sunt disponibile momentan.');
+  }
   if (!purchasesSdkConfigured || !configuredUserId || configuredSessionKey !== session.sessionKey) {
-    throw new Error('Contul tău Google nu este încă verificat. Redeschide ecranul de abonamente.');
+    throw purchasesError('purchases/not-verified', 'Contul tău Google nu este încă verificat. Redeschide ecranul de abonamente.');
   }
 }
 
@@ -218,7 +234,7 @@ export async function getPremiumOffer(options: { purchaseUserId?: string; force?
     }
     if (options.allowAnonymousCatalog && !options.purchaseUserId && !configuredUserId) {
       const apiKey = publicApiKey();
-      if (!apiKey) throw new Error('Abonamentele nu sunt disponibile momentan.');
+      if (!apiKey) throw purchasesError('purchases/unavailable', 'Abonamentele nu sunt disponibile momentan.');
       if (!purchasesSdkConfigured) {
         if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.DEBUG);
         Purchases.configure({ apiKey });
@@ -234,7 +250,12 @@ export async function getPremiumOffer(options: { purchaseUserId?: string; force?
     } else {
       await requirePurchases(session);
     }
-    const offerings = await withDeadline(Purchases.getOfferings(), 12_000, 'Oferta nu a sosit. Încearcă din nou.');
+    const offerings = await withDeadline(
+      Purchases.getOfferings(),
+      12_000,
+      'Oferta nu a sosit. Încearcă din nou.',
+      'purchases/timeout',
+    );
     assertSessionActive(session);
     const current = offerings.current;
     const available = current?.availablePackages ?? [];
@@ -334,12 +355,21 @@ export async function purchasePremium(
         throw syncError;
       }
       assertSessionActive(session);
-      throw new Error('Google Play a înregistrat plata, dar confirmarea abonamentului nu a ajuns încă. Folosește „Restaurează achizițiile” peste câteva momente.');
+      throw purchasesError(
+        'purchases/sync-pending',
+        'Google Play a înregistrat plata, dar confirmarea abonamentului nu a ajuns încă. Folosește „Restaurează achizițiile” peste câteva momente.',
+      );
     }
     if (latestAccess?.premium.active && options.expectedTier && latestAccess.premium.tier !== options.expectedTier) {
-      throw new Error('Google Play a înregistrat schimbarea planului, dar noul nivel se sincronizează încă. Folosește „Restaurează achizițiile” peste câteva momente.');
+      throw purchasesError(
+        'purchases/plan-sync-pending',
+        'Google Play a înregistrat schimbarea planului, dar noul nivel se sincronizează încă. Folosește „Restaurează achizițiile” peste câteva momente.',
+      );
     }
-    throw new Error('Plata a fost înregistrată, dar abonamentul nu este încă activ. Folosește „Restaurează achizițiile”.');
+    throw purchasesError(
+      'purchases/not-active-yet',
+      'Plata a fost înregistrată, dar abonamentul nu este încă activ. Folosește „Restaurează achizițiile”.',
+    );
   }, {
     timeoutMs: 120_000,
     timeoutMessage: 'Confirmarea Google Play întârzie. Plata poate continua; nu cumpăra din nou. Verifică abonamentul în Google Play și apoi folosește „Restaurează achizițiile”.',
@@ -372,7 +402,12 @@ export async function getSubscriptionManagementUrl(options: { purchaseUserId?: s
       await configureOrIdentifyInsideSdk(options.purchaseUserId, session);
     }
     await requirePurchases(session);
-    const customerInfo = await withDeadline(Purchases.getCustomerInfo(), 12_000, 'Google Play nu răspunde. Încearcă din nou.');
+    const customerInfo = await withDeadline(
+      Purchases.getCustomerInfo(),
+      12_000,
+      'Google Play nu răspunde. Încearcă din nou.',
+      'purchases/timeout',
+    );
     assertSessionActive(session);
     return customerInfo.managementURL;
   });
@@ -384,13 +419,27 @@ export function isPurchaseCancellation(error: unknown): boolean {
   return value.userCancelled === true || value.code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR;
 }
 
+const KNOWN_INTERNAL_PURCHASE_CODES = new Set<string>([
+  'purchases/timeout',
+  'purchases/operation-in-progress',
+  'purchases/invalid-account',
+  'purchases/unavailable',
+  'purchases/not-verified',
+  'purchases/sync-pending',
+  'purchases/plan-sync-pending',
+  'purchases/not-active-yet',
+]);
+
 export function purchaseErrorCopy(error: unknown): string | null {
   const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
   const message = error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
     ? (error as { message: string }).message
     : '';
-  if (code === 'purchases/timeout' || code === 'purchases/operation-in-progress') {
+  if (typeof code === 'string' && KNOWN_INTERNAL_PURCHASE_CODES.has(code)) {
     return message || 'Google Play nu a răspuns la timp. Încearcă din nou peste câteva momente.';
+  }
+  if (code === 'offline/unavailable') {
+    return 'Nu există conexiune la internet. Verifică conexiunea și încearcă din nou.';
   }
   switch (code) {
     case PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR:

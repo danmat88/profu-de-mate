@@ -66,8 +66,9 @@ test('WelcomeOnboardingScreen blocks Home exclusively until age eligibility is c
   assert.match(prefsSource, /if \(ageEligibilityFile\.exists\) ageEligibilityFile\.delete\(\);/);
 
   const appSource = await readFile(new URL('../../src/app/App.tsx', import.meta.url), 'utf8');
-  assert.match(appSource, /currentStartupSession\(\) && hasConfirmedAgeEligibility\(\)/);
-  assert.match(appSource, /startup\.offline && hasConfirmedAgeEligibility\(\)/);
+  assert.match(appSource, /onboardingPending=\{!hasConfirmedAgeEligibility\(\)\}/);
+  assert.match(appSource, /initialRouteName=\{activePending\?\.schemaVersion === 3 \? 'MathProcessing' : activePending \? 'Processing' : 'Home'\}/);
+  assert.doesNotMatch(appSource, /openNotebookOffline/);
 });
 
 test('in-app LegalScreen and public web legal pages stay aligned on Romania 16+, GDPR rights, OpenAI transfers, and ANPC/ANSPDCP', async () => {

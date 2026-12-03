@@ -20,6 +20,7 @@ import {
 } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { IconButton } from '../../../shared/ui/IconButton';
+import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
@@ -607,14 +608,16 @@ export function MathInputScreen({ navigation, route }: Props) {
         </View>
 
         {error ? (
-          <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorBanner}>
-            <MiniGlyph name="wrong" size={15} color="#9B2638" />
-            <Text style={styles.error}>{error}</Text>
-          </View>
+          <InlineNotice tone="error" compact message={error} style={styles.noticeRow} />
         ) : saveState === 'error' ? (
-          <Pressable accessibilityRole="button" onPress={() => persistDraft()} style={styles.saveWarning}>
-            <Text style={styles.saveWarningText}>Ciorna nu s-a salvat. Atinge pentru reîncercare.</Text>
-          </Pressable>
+          <InlineNotice
+            tone="warning"
+            compact
+            message="Ciorna nu s-a salvat pe telefon."
+            actionLabel="Reîncearcă"
+            onAction={() => persistDraft()}
+            style={styles.noticeRow}
+          />
         ) : null}
 
         <View testID="math-submit-dock" style={[styles.submitDock, { paddingBottom: Math.max(insets.bottom, 14) }]}>
@@ -813,23 +816,7 @@ const styles = StyleSheet.create({
 
   editor: { flex: 1, minHeight: 0 },
 
-  errorBanner: {
-    flexShrink: 0,
-    minHeight: 34,
-    marginTop: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 14,
-    borderWidth: 1.1,
-    borderColor: 'rgba(214, 34, 92, 0.25)',
-    backgroundColor: colors.roseSoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  error: { flex: 1, color: '#8C2031', fontSize: 11.5, lineHeight: 15, fontFamily: fonts.bodyBold },
-  saveWarning: { flexShrink: 0, minHeight: 30, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
-  saveWarningText: { color: '#8C2031', fontFamily: fonts.bodyBold, fontSize: 11.5 },
+  noticeRow: { flexShrink: 0, marginTop: 6 },
 
   submitDock: { flexShrink: 0, paddingTop: 7 },
   submit: {

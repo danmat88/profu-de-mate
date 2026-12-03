@@ -8,9 +8,9 @@ import { Animated, StyleSheet, type StyleProp, type ViewStyle } from 'react-nati
 export type StackTransitionSpec = NonNullable<StackNavigationOptions['transitionSpec']>['open'];
 
 /**
- * High-response critically-damped springs (damping ratio ~1.06, zero bounce)
+ * High-response critically-damped springs (damping ratio ~1.07, zero bounce)
  * calibrated for instant tap-to-motion launch on pixel-scaled stack gesture
- * distance (~245ms open, ~215ms close with crisp sub-pixel landing).
+ * distance (~320-360ms open, ~300-335ms close with crisp sub-pixel landing).
  */
 export const PROFU_SPRING_OPEN: StackTransitionSpec = {
   animation: 'spring',
@@ -89,10 +89,10 @@ export function profuHorizontalInterpolator({
 }
 
 /**
- * Pure-GPU floating sheet transition for full-screen modal tools (Paywall,
- * Capture, MathInput). The incoming surface blooms softly (0.955 -> 1) as it
- * rises while the background screen drifts gently back behind a Royal-Indigo
- * depth veil — zero offscreen alpha layers on foreground cards.
+ * Pure-GPU vertical sheet transition for full-screen modal tools (Paywall,
+ * Capture, MathInput). Slides cleanly full-bleed from below without unrounded
+ * edge scaling while the background screen drifts gently back behind a
+ * Royal-Indigo depth veil.
  */
 export function profuVerticalInterpolator({
   current,
@@ -108,12 +108,6 @@ export function profuVerticalInterpolator({
     }),
     inverted,
   );
-
-  const scaleFocused = current.progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.955, 1],
-    extrapolate: 'clamp',
-  });
 
   const translateUnfocused = next
     ? next.progress.interpolate({
@@ -134,7 +128,6 @@ export function profuVerticalInterpolator({
       transform: [
         { translateY: translateFocused },
         { translateY: translateUnfocused },
-        { scale: scaleFocused },
       ],
     },
     overlayStyle: {
@@ -150,8 +143,9 @@ export function profuVerticalInterpolator({
 export function renderProfuCardOverlay({
   style,
 }: {
-  style: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
+  style?: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
 }) {
+  if (!style) return null;
   return <Animated.View pointerEvents="none" style={[styles.royalOverlay, style]} />;
 }
 

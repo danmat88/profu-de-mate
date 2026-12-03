@@ -9,6 +9,7 @@ import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import { assertSessionActive, captureSession } from '../../../shared/services/sessionGuard';
+import { resetPreservingHome, returnHomePreservingStack } from '../../../shared/utils/stackReset';
 import { colors, fonts } from '../../../shared/theme';
 import type { CommercialAccess, MathAnalysis, RootStackParamList } from '../../../shared/types';
 import { AppIcon } from '../../../shared/ui/AppIcon';
@@ -82,7 +83,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
   const goHome = () => {
     if (state.kind !== 'working') clearPendingAnalysis(requestId);
     beginAppTransition();
-    navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+    returnHomePreservingStack(navigation);
   };
 
   useEffect(() => {
@@ -126,7 +127,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
     clearPendingAnalysis(requestId);
     beginAppTransition();
     if (origin === 'editor' && navigation.canGoBack()) navigation.goBack();
-    else navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+    else returnHomePreservingStack(navigation);
   });
   hardwareBackRef.current = () => {
     if (state.kind === 'working') {
@@ -136,7 +137,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
     clearPendingAnalysis(requestId);
     beginAppTransition();
     if (origin === 'editor' && navigation.canGoBack()) navigation.goBack();
-    else navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+    else returnHomePreservingStack(navigation);
   };
 
   useFocusEffect(useCallback(() => {
@@ -214,7 +215,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
     clearPendingAnalysis(requestId);
     beginAppTransition();
     if (origin === 'editor' && navigation.canGoBack()) navigation.goBack();
-    else navigation.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'MathInput', params: { mode } }] });
+    else resetPreservingHome(navigation, [{ name: 'MathInput', params: { mode } }]);
   };
 
   const working = state.kind === 'working';
@@ -402,7 +403,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
                   style={StyleSheet.absoluteFill}
                 />
                 <CachedInsetRelief borderRadius={27} shadow={LIQUID_SHADOWS.cardInset} zIndex={0} />
-                <View accessibilityRole="alert" style={styles.frontLayer}>
+                <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.frontLayer}>
                   <Chip
                     label={state.kind === 'rejected' ? 'HAI SĂ MAI ÎNCERCĂM' : state.kind === 'commercial' ? 'CONTINUĂ ÎN RITMUL TĂU' : 'MAI ÎNCERCĂM O DATĂ'}
                     tone={state.kind === 'commercial' ? 'gold' : state.kind === 'rejected' ? 'peach' : 'roseSoft'}

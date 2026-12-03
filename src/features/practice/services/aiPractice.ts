@@ -1,5 +1,6 @@
 import { getApp } from '@react-native-firebase/app';
 import { getFunctions, httpsCallable } from '@react-native-firebase/functions';
+import { createOfflineError, isLikelyOffline, probeConnectivity } from '../../../shared/services/connectivity';
 import { initializeVerifiedFirebaseServices } from '../../../shared/services/firebase';
 import { getInstallationToken } from '../../../shared/services/installationIdentity';
 import { assertSessionActive, captureSession } from '../../../shared/services/sessionGuard';
@@ -147,7 +148,7 @@ export function friendlyAiPracticeError(error: unknown): string {
     return 'Profu’ AI este într-o scurtă pauză tehnică. Între timp poți exersa testele rapide offline.';
   }
   if (code.includes('not-found') || code.includes('unimplemented')) {
-    return 'Generatorul AI este în pregătire pe server. Între timp poți exersa nelimitat testele rapide offline!';
+    return 'Generatorul AI este în pregătire și va fi disponibil în curând. Între timp poți exersa nelimitat testele rapide offline!';
   }
   if (code.includes('app-check') || code.includes('permission-denied') || code.includes('unauthorized') || code.includes('failed-precondition')) {
     return 'Nu am putut verifica această instalare. Repornește aplicația și încearcă din nou.';
@@ -182,6 +183,9 @@ const MAX_SEED_PROBLEM_CHARS = 400;
 export async function generateAiPracticeExercise(
   params: GenerateAiExerciseRequest,
 ): Promise<AiPracticeExercisePayload> {
+  if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+    throw createOfflineError();
+  }
   const [user, installationToken] = await Promise.all([
     initializeVerifiedFirebaseServices(),
     getInstallationToken(),

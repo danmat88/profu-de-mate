@@ -184,12 +184,18 @@ export function FormulasScreen({ navigation, route }: Props) {
     triggerFilterCascade(nextDirection);
   }, [availableCategories, selectedCategory, triggerFilterCascade]);
 
+  const { toast, showToast, hideToast } = useActionToast();
+
   const handleSelectTrack = (next: StudyTrackId) => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
     setStudyTrack(next);
     setTrackOnly(true);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
     triggerFilterCascade(0);
+    showToast({
+      message: `Nivel activ: ${getStudyTrackMeta(next).label}`,
+      tone: 'lime',
+    });
   };
 
   const openFormula = useCallback((formula: FormulaEntry) => {
@@ -202,8 +208,6 @@ export function FormulasScreen({ navigation, route }: Props) {
       formulaIds: visibleIds,
     });
   }, [keyboardVisible, navigation, visibleIds]);
-
-  const { toast, showToast } = useActionToast();
 
   const handleToggleFavorite = useCallback((formulaId: string) => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
@@ -291,6 +295,7 @@ export function FormulasScreen({ navigation, route }: Props) {
               label="Înapoi"
               onPress={() => {
                 Keyboard.dismiss();
+                beginAppTransition();
                 navigation.goBack();
               }}
               size={42}
@@ -644,7 +649,7 @@ export function FormulasScreen({ navigation, route }: Props) {
         />
       ) : null}
 
-      <ActionToast toast={toast} bottomOffset={Math.max(insets.bottom, 16) + 14} />
+      <ActionToast toast={toast} bottomOffset={Math.max(insets.bottom, 16) + 14} onDismiss={hideToast} />
     </View>
   );
 }

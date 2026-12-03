@@ -142,10 +142,12 @@ test('typed retry looks up completed results and never sends another analysis or
 });
 
 test('typed errors never ask for a photograph or reveal provider details', () => {
-  for (const code of ['functions/invalid-argument', 'functions/aborted', 'functions/unauthenticated', 'functions/internal']) {
+  for (const code of ['functions/invalid-argument', 'functions/aborted', 'functions/unauthenticated', 'functions/internal', 'functions/failed-precondition']) {
     const text = friendlyWrittenMathError({ code, message: 'sensitive-provider-data' });
     assert.doesNotMatch(text, /fotograf|sensitive-provider-data/i);
   }
+  const offlineText = friendlyWrittenMathError({ code: 'offline/unavailable', message: 'offline' });
+  assert.match(offlineText, /conexiune la internet/i);
 });
 
 test('mathAnalysis coalesces duplicate in-flight requests and recovers completed results after ambiguous transport drops', async () => {

@@ -153,7 +153,7 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
         openFallbackRef.current = null;
         modalShownRef.current = true;
         launchOpenSpring();
-      }, 48);
+      }, 180);
       return undefined;
     }
 
@@ -265,9 +265,12 @@ export const AiBlockingOverlay = memo(function AiBlockingOverlay({
       statusBarTranslucent
       navigationBarTranslucent
       onShow={handleModalShow}
-      onRequestClose={() => undefined}
+      onRequestClose={() => {
+        if (visible && cancelReady && onCancel) onCancel();
+      }}
     >
       <Animated.View
+        pointerEvents={visible ? 'auto' : 'none'}
         accessible
         accessibilityViewIsModal
         accessibilityLiveRegion="polite"

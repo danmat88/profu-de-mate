@@ -2,9 +2,17 @@ import type { CommercialAccess } from '../../../shared/types';
 
 export type AllowancePresentation = {
   label: string;
-  note: 'PRO' | 'MAX' | 'VEZI PRO';
+  note: 'PRO' | 'MAX' | 'VEZI PRO' | 'OFFLINE';
   accessibilityLabel: string;
 };
+
+export function offlineAllowancePresentation(): AllowancePresentation {
+  return {
+    label: 'Mod offline',
+    note: 'OFFLINE',
+    accessibilityLabel: 'Mod offline. Apasă pentru reconectare la internet.',
+  };
+}
 
 /**
  * Maps canonical commercial state to a fixed-shape Home presentation. This

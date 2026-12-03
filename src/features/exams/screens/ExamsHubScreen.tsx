@@ -197,16 +197,22 @@ export function ExamsHubScreen({ navigation, route }: Props) {
     activeVariant && isDraftForSimulation(savedDraft, activeVariant.id, 'full'),
   );
 
+  const pendingSheetActionRef = useRef<(() => void) | null>(null);
+
   const resumeSavedDraft = () => {
     if (!savedDraft || navLockRef.current) return;
+    const target = { variantId: savedDraft.variantId, scope: savedDraft.scope };
     navLockRef.current = true;
-    setPendingStart(null);
-    Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
-    beginAppTransition();
-    navigation.navigate('ExamSimulation', {
-      variantId: savedDraft.variantId,
-      scope: savedDraft.scope,
-    });
+    const go = () => {
+      beginAppTransition();
+      navigation.navigate('ExamSimulation', target);
+    };
+    if (pendingStart !== null) {
+      pendingSheetActionRef.current = go;
+      setPendingStart(null);
+    } else {
+      go();
+    }
   };
 
   const launchSimulation = (scope: ExamSimulationScopeParam) => {
@@ -227,16 +233,18 @@ export function ExamsHubScreen({ navigation, route }: Props) {
   const confirmStartFreshSimulation = () => {
     if (!pendingStart || navLockRef.current) return;
     const target = pendingStart;
-    setPendingStart(null);
-    clearExamDraft();
     navLockRef.current = true;
     Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
-    beginAppTransition();
-    navigation.navigate('ExamSimulation', {
-      variantId: target.variantId,
-      scope: target.scope,
-      fresh: true,
-    });
+    pendingSheetActionRef.current = () => {
+      clearExamDraft();
+      beginAppTransition();
+      navigation.navigate('ExamSimulation', {
+        variantId: target.variantId,
+        scope: target.scope,
+        fresh: true,
+      });
+    };
+    setPendingStart(null);
   };
 
   const openGuide = useCallback(() => {
@@ -264,7 +272,10 @@ export function ExamsHubScreen({ navigation, route }: Props) {
           <View style={styles.canopyHeaderRow}>
             <IconButton
               label="Înapoi"
-              onPress={() => navigation.goBack()}
+              onPress={() => {
+                beginAppTransition();
+                navigation.goBack();
+              }}
               size={42}
               backdrop={(
                 <CachedOutsetShadow
@@ -877,6 +888,11 @@ export function ExamsHubScreen({ navigation, route }: Props) {
       <ComicBottomSheet
         visible={pendingStart !== null}
         onClose={() => setPendingStart(null)}
+        onAfterClose={() => {
+          const action = pendingSheetActionRef.current;
+          pendingSheetActionRef.current = null;
+          action?.();
+        }}
         maxHeight="72%"
       >
         <ScrollView
@@ -942,6 +958,11 @@ export function ExamsHubScreen({ navigation, route }: Props) {
       <ComicBottomSheet
         visible={discardSheetOpen}
         onClose={() => setDiscardSheetOpen(false)}
+        onAfterClose={() => {
+          const action = pendingSheetActionRef.current;
+          pendingSheetActionRef.current = null;
+          action?.();
+        }}
         maxHeight="62%"
       >
         <ScrollView
@@ -962,7 +983,9 @@ export function ExamsHubScreen({ navigation, route }: Props) {
               accessibilityLabel="Șterge definitiv simularea salvată"
               onPress={() => {
                 Haptics.selection();
-                clearExamDraft();
+                pendingSheetActionRef.current = () => {
+                  clearExamDraft();
+                };
                 setDiscardSheetOpen(false);
               }}
               style={({ pressed }) => [styles.sheetDangerBtn, pressed && styles.pressed]}

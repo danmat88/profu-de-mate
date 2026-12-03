@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { createOfflineError, isLikelyOffline, probeConnectivity } from '../../../shared/services/connectivity';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, typography } from '../../../shared/theme';
@@ -12,6 +13,7 @@ import {
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
 import { ComicButton } from '../../../shared/ui/ComicButton';
 import { IconButton } from '../../../shared/ui/IconButton';
+import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
@@ -60,6 +62,9 @@ export function FeedbackSheet({ visible, lessonId, requestId, onClose }: Props) 
     setSending(category);
     setError(false);
     try {
+      if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+        throw createOfflineError();
+      }
       if (!lessonId && !requestId) throw new Error('Răspunsul nu mai este disponibil.');
       await submitLessonFeedback(lessonId ? { lessonId } : { requestId: requestId! }, category);
       if (revision !== submissionRevision.current) return;
@@ -163,7 +168,14 @@ export function FeedbackSheet({ visible, lessonId, requestId, onClose }: Props) 
                 </PressableScale>
               ))}
             </View>
-            {error ? <Text accessibilityRole="alert" style={styles.error}>Nu am putut trimite mesajul. Verifică internetul și încearcă din nou.</Text> : null}
+            {error ? (
+              <InlineNotice
+                tone="error"
+                compact
+                message="Nu am putut trimite mesajul. Verifică conexiunea la internet și încearcă din nou."
+                style={styles.errorNotice}
+              />
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -220,7 +232,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  error: { fontFamily: fonts.bodyBold, color: colors.rose, fontSize: 12.5, lineHeight: 17, textAlign: 'center', marginTop: 10 },
+  errorNotice: { marginTop: 12 },
   sentState: { minHeight: 310, alignItems: 'center', justifyContent: 'center', paddingTop: 8 },
   sentCopy: { alignItems: 'center', marginTop: 10 },
   sentEyebrow: { ...typography.kicker, color: colors.violetDeep },

@@ -15,6 +15,7 @@ import {
 } from '../../../shared/motion/nativeMotion';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import { assertSessionActive, captureSession, type ActiveSession } from '../../../shared/services/sessionGuard';
+import { resetPreservingHome, returnHomePreservingStack } from '../../../shared/utils/stackReset';
 import { colors, fonts } from '../../../shared/theme';
 import type { CapturedImage, CommercialAccess, MathAnalysis, RootStackParamList } from '../../../shared/types';
 import { AppIcon } from '../../../shared/ui/AppIcon';
@@ -135,24 +136,20 @@ export function ProcessingScreen({ navigation, route }: Props) {
     if (canReturnToPhoto) navigation.goBack();
     else {
       deleteTemporaryCapturedImages([route.params.image.uri]);
-      navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+      returnHomePreservingStack(navigation);
     }
   };
   const retakePhoto = () => {
     clearPendingAnalysis();
     deleteTemporaryCapturedImages([route.params.image.uri]);
     beginAppTransition();
-    navigation.reset({
-      index: 1,
-      routes: [
-        { name: 'Home' },
-        { name: 'Capture', params: { mode: route.params.mode } },
-      ],
-    });
+    resetPreservingHome(navigation, [
+      { name: 'Capture', params: { mode: route.params.mode } },
+    ]);
   };
   const continueInBackground = () => {
     beginAppTransition();
-    navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+    returnHomePreservingStack(navigation);
   };
 
   const hardwareBackRef = useRef(() => {
@@ -240,7 +237,8 @@ export function ProcessingScreen({ navigation, route }: Props) {
       session = captureSession(route.params.userId);
     } catch {
       clearPendingAnalysis(route.params.requestId);
-      navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+      beginAppTransition();
+      returnHomePreservingStack(navigation);
       return undefined;
     }
     const isActive = () => {

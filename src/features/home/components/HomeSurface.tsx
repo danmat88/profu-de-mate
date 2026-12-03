@@ -61,6 +61,10 @@ type Props = {
   studyTrackLabel?: string;
   studyTrackChosen?: boolean;
   streakDays?: number;
+  streakDoneToday?: boolean;
+  dailyXp?: number;
+  shieldsAvailable?: number;
+  isEveningAtRisk?: boolean;
   wrongCount?: number;
   pausedExam?: HomePausedExamBanner | null;
   showGuide?: boolean;
@@ -79,6 +83,7 @@ type Props = {
   onNotebook: () => void;
   onStudy?: () => void;
   onChooseStudyTrack?: () => void;
+  onOpenStreak?: () => void;
   onQuickPractice?: () => void;
   onResumeExam?: () => void;
   onSettings: () => void;
@@ -248,6 +253,10 @@ export const HomeSurface = memo(function HomeSurface({
   studyTrackLabel,
   studyTrackChosen = true,
   streakDays = 0,
+  streakDoneToday = false,
+  dailyXp = 0,
+  shieldsAvailable = 0,
+  isEveningAtRisk = false,
   wrongCount = 0,
   pausedExam = null,
   showGuide = false,
@@ -266,6 +275,7 @@ export const HomeSurface = memo(function HomeSurface({
   onNotebook,
   onStudy,
   onChooseStudyTrack,
+  onOpenStreak,
   onQuickPractice,
   onResumeExam,
   onSettings,
@@ -1171,6 +1181,62 @@ export const HomeSurface = memo(function HomeSurface({
                 messageKey={`${greetingTitle}:${greetingBody}`}
                 onPress={triggerTutorFromHeader}
               />
+              {onOpenStreak ? (
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    streakDays > 0
+                      ? `Seria ta zilnică: ${streakDays} ${streakDays === 1 ? 'zi' : 'zile'}, ${dailyXp} din 30 XP azi${shieldsAvailable > 0 ? `, ${shieldsAvailable} ${shieldsAvailable === 1 ? 'scut activ' : 'scuturi active'}` : ''}. Apasă pentru detalii`
+                      : `Seria zilnică: ${dailyXp} din 30 XP azi. Apasă pentru detalii`
+                  }
+                  pressedScale={0.96}
+                  haptic="selection"
+                  onPress={onOpenStreak}
+                  style={[styles.homeStreakWrap, compact && styles.homeStreakWrapCompact]}
+                  contentStyle={[
+                    styles.homeStreakPill,
+                    streakDoneToday
+                      ? styles.homeStreakPillDone
+                      : isEveningAtRisk
+                        ? styles.homeStreakPillUrgent
+                        : styles.homeStreakPillTodo,
+                    compact && styles.homeStreakPillCompact,
+                  ]}
+                >
+                  <View style={styles.frontLayer}>
+                    <AppIcon name="streak" size={compact ? 12 : 14} />
+                  </View>
+                  <Text
+                    maxFontSizeMultiplier={1.1}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    style={[
+                      styles.homeStreakText,
+                      streakDoneToday && styles.homeStreakTextDone,
+                      isEveningAtRisk && !streakDoneToday && styles.homeStreakTextUrgent,
+                      compact && styles.homeStreakTextCompact,
+                    ]}
+                  >
+                    {streakDoneToday
+                      ? `${Math.max(1, streakDays)} ${Math.max(1, streakDays) === 1 ? 'zi' : 'zile'} · ${dailyXp >= 30 ? '30 XP ✓' : `${dailyXp}/30 XP`}`
+                      : isEveningAtRisk
+                        ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} · Nu pierde seria!`
+                        : streakDays > 0
+                          ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} · ${dailyXp}/30 XP`
+                          : dailyXp > 0
+                            ? `Seria · ${dailyXp}/15 XP azi`
+                            : 'Seria · 0/30 XP'}
+                  </Text>
+                  {shieldsAvailable > 0 ? (
+                    <View style={styles.homeShieldChip}>
+                      <Text maxFontSizeMultiplier={1.05} style={styles.homeShieldChipText}>
+                        Scut ×{shieldsAvailable}
+                      </Text>
+                    </View>
+                  ) : null}
+                </PressableScale>
+              ) : null}
             </Enter>
             <Enter
               ready={motionReady}
@@ -2554,6 +2620,75 @@ const styles = StyleSheet.create({
   tutorRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   tutorRowCompact: { gap: 4 },
   tutorSpeechEnter: { flex: 1, minWidth: 0 },
+  homeStreakWrap: {
+    marginTop: 6,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
+  homeStreakWrapCompact: {
+    marginTop: 3,
+  },
+  homeStreakPill: {
+    minHeight: 26,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  homeStreakPillCompact: {
+    minHeight: 22,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    gap: 4,
+  },
+  homeStreakPillDone: {
+    backgroundColor: 'rgba(216, 255, 62, 0.22)',
+    borderColor: 'rgba(216, 255, 62, 0.58)',
+  },
+  homeStreakPillUrgent: {
+    backgroundColor: 'rgba(255, 198, 64, 0.28)',
+    borderColor: 'rgba(255, 224, 122, 0.72)',
+  },
+  homeStreakPillTodo: {
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  homeStreakText: {
+    flexShrink: 1,
+    fontFamily: fonts.bodyBold,
+    fontSize: 11.2,
+    lineHeight: 14,
+    color: 'rgba(255, 255, 255, 0.94)',
+    includeFontPadding: false,
+  },
+  homeStreakTextDone: {
+    color: '#F6FFD2',
+  },
+  homeStreakTextUrgent: {
+    color: '#FFF4C4',
+  },
+  homeStreakTextCompact: {
+    fontSize: 10.2,
+    lineHeight: 12.5,
+  },
+  homeShieldChip: {
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(62, 232, 255, 0.24)',
+    borderWidth: 1,
+    borderColor: 'rgba(130, 240, 255, 0.55)',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  homeShieldChipText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 9.5,
+    lineHeight: 12,
+    color: '#DDFBFF',
+    includeFontPadding: false,
+  },
   tutorMascotStage: {
     alignItems: 'center',
     justifyContent: 'center',

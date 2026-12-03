@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   View,
   type DimensionValue,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -40,11 +41,11 @@ type Props = {
 /**
  * Unified bottom sheet modal shared across the entire app (StudyTrack,
  * StreakInfo, Notebook removal, Feedback, Settings confirmations, Lesson
- * roadmap, Exam/Practice sheets).
+ * roadmap & modals, Exam/Practice sheets).
  *
- * Waits for the Android Modal window `onShow` + 1 VSync frame before launching
- * the same 120fps critically-damped `Animated.spring` (`tension: 215,
- * friction: 25`) used by the StudioScreen tab rail.
+ * Waits for the Android Modal window onShow + 1 VSync frame before launching
+ * a 120fps critically-damped Animated.spring (stiffness: 680, damping: 48)
+ * calibrated to the measured height of the sheet.
  */
 export function ComicBottomSheet({
   visible,
@@ -61,6 +62,7 @@ export function ComicBottomSheet({
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [rendered, setRendered] = useState(visible);
+  const [measuredHeight, setMeasuredHeight] = useState(0);
   const renderedRef = useRef(visible);
   const modalShownRef = useRef(false);
   const progress = useRef(new Animated.Value(visible && reducedMotion ? 1 : 0)).current;
@@ -164,7 +166,7 @@ export function ComicBottomSheet({
         openFallbackRef.current = null;
         modalShownRef.current = true;
         launchOpenSpring();
-      }, 48);
+      }, 180);
       return undefined;
     }
 
@@ -210,7 +212,17 @@ export function ComicBottomSheet({
   }, [clearTimers, launchOpenSpring, progress, reducedMotion, visible]);
 
   const { height: windowHeight } = useWindowDimensions();
-  const sheetOffscreenY = Math.max(520, Math.round(windowHeight * 0.92));
+  const maxTravel = Math.max(460, Math.round(windowHeight * 0.92));
+  const sheetOffscreenY = measuredHeight > 0
+    ? Math.min(Math.max(measuredHeight + 36, 260), maxTravel)
+    : Math.max(420, Math.round(windowHeight * 0.68));
+
+  const handleSheetLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextHeight = Math.round(event.nativeEvent.layout.height);
+    if (nextHeight > 0) {
+      setMeasuredHeight((current) => (Math.abs(current - nextHeight) > 8 ? nextHeight : current));
+    }
+  }, []);
 
   const scrimAnimated = useMemo(() => ({
     opacity: progress.interpolate({
@@ -221,11 +233,6 @@ export function ComicBottomSheet({
   }), [progress]);
 
   const sheetAnimated = useMemo(() => ({
-    opacity: progress.interpolate({
-      inputRange: [0, 0.04, 1],
-      outputRange: [0, 1, 1],
-      extrapolate: 'clamp',
-    }),
     transform: [
       {
         translateY: progress.interpolate({
@@ -237,7 +244,7 @@ export function ComicBottomSheet({
       {
         scale: progress.interpolate({
           inputRange: [0, 1],
-          outputRange: [0.965, 1],
+          outputRange: [0.975, 1],
           extrapolate: 'clamp',
         }),
       },
@@ -255,22 +262,23 @@ export function ComicBottomSheet({
       navigationBarTranslucent
       onShow={handleModalShow}
       onRequestClose={() => {
-        if (dismissible) onClose();
+        if (visible && dismissible) onClose();
       }}
     >
-      <View style={styles.root}>
+      <View pointerEvents={visible ? 'auto' : 'none'} style={styles.root}>
         <Animated.View style={[styles.scrim, scrimAnimated]}>
           <Pressable
             accessible={false}
-            disabled={!dismissible}
+            disabled={!visible || !dismissible}
             onPress={() => {
-              if (dismissible) onClose();
+              if (visible && dismissible) onClose();
             }}
             style={StyleSheet.absoluteFill}
           />
         </Animated.View>
 
         <Animated.View
+          onLayout={handleSheetLayout}
           accessibilityViewIsModal
           accessibilityRole={accessibilityRole}
           style={[

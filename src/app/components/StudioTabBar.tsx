@@ -104,8 +104,10 @@ const MorphTabButton = memo(function MorphTabButton({
     }
     const anim = Animated.spring(focusAnim, {
       toValue: active ? 1 : 0,
-      tension: 300,
-      friction: 21,
+      stiffness: 680,
+      damping: 48,
+      mass: 0.88,
+      overshootClamping: true,
       useNativeDriver: true,
     });
     anim.start();
@@ -167,8 +169,8 @@ const MorphTabButton = memo(function MorphTabButton({
     pressAnim.stopAnimation();
     Animated.spring(pressAnim, {
       toValue: 1,
-      tension: 330,
-      friction: 18,
+      tension: 380,
+      friction: 24,
       useNativeDriver: true,
     }).start();
   };
@@ -456,8 +458,8 @@ export const StudioTabBar = memo(function StudioTabBar({
     orbPress.stopAnimation();
     Animated.spring(orbPress, {
       toValue: 0,
-      tension: 340,
-      friction: 17,
+      tension: 380,
+      friction: 24,
       useNativeDriver: true,
     }).start();
   };

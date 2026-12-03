@@ -78,7 +78,14 @@ service cloud.firestore {
           'masteredQuestionIds',
           'wrongQuestionIds',
           'streakDays',
+          'bestStreakDays',
           'lastPracticeDateKey',
+          'activeDateKeys',
+          'dailyXp',
+          'dailyXpDateKey',
+          'shieldsAvailable',
+          'shieldedDateKeys',
+          'totalStudyActivities',
           'sessionsCompleted',
           'totalAnswered',
           'totalCorrect',
@@ -92,8 +99,23 @@ service cloud.firestore {
         && data.masteredQuestionIds is list && data.masteredQuestionIds.size() <= 250
         && data.wrongQuestionIds is list && data.wrongQuestionIds.size() <= 120
         && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650
+        && (!('bestStreakDays' in data)
+          || (data.bestStreakDays is int && data.bestStreakDays >= 0 && data.bestStreakDays <= 3650))
         && (data.lastPracticeDateKey == null
           || (data.lastPracticeDateKey is string && data.lastPracticeDateKey.size() == 10))
+        && (!('activeDateKeys' in data)
+          || (data.activeDateKeys is list && data.activeDateKeys.size() <= 21))
+        && (!('dailyXp' in data)
+          || (data.dailyXp is int && data.dailyXp >= 0 && data.dailyXp <= 10000))
+        && (!('dailyXpDateKey' in data)
+          || data.dailyXpDateKey == null
+          || (data.dailyXpDateKey is string && data.dailyXpDateKey.size() == 10))
+        && (!('shieldsAvailable' in data)
+          || (data.shieldsAvailable is int && data.shieldsAvailable >= 0 && data.shieldsAvailable <= 2))
+        && (!('shieldedDateKeys' in data)
+          || (data.shieldedDateKeys is list && data.shieldedDateKeys.size() <= 14))
+        && (!('totalStudyActivities' in data)
+          || (data.totalStudyActivities is int && data.totalStudyActivities >= 0 && data.totalStudyActivities <= 1000000))
         && data.sessionsCompleted is int && data.sessionsCompleted >= 0 && data.sessionsCompleted <= 100000
         && data.totalAnswered is int && data.totalAnswered >= 0 && data.totalAnswered <= 1000000
         && data.totalCorrect is int && data.totalCorrect >= 0 && data.totalCorrect <= data.totalAnswered

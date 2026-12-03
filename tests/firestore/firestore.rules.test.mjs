@@ -307,5 +307,43 @@ describe('Firestore rules', () => {
       examRecords: Array.from({ length: 25 }, (_, i) => ({ ...validExamRecord, id: `exam-${i}` })),
       updatedAt: serverTimestamp(),
     }));
+
+    // Câmpurile Serie 2.0 (XP zilnic, scuturi, record personal, activități) sunt validate strict.
+    await assertSucceeds(setDoc(aliceSummary, {
+      track: 'bac_m1',
+      hasChosenTrack: true,
+      favoriteFormulaIds: ['alg-ecuatie-gr2'],
+      exploredFormulaIds: ['alg-ecuatie-gr2'],
+      masteredQuestionIds: [],
+      wrongQuestionIds: [],
+      streakDays: 4,
+      bestStreakDays: 14,
+      lastPracticeDateKey: '2026-12-03',
+      activeDateKeys: ['2026-12-03', '2026-12-02', '2026-11-30'],
+      dailyXp: 30,
+      dailyXpDateKey: '2026-12-03',
+      shieldsAvailable: 1,
+      shieldedDateKeys: ['2026-12-01'],
+      totalStudyActivities: 12,
+      sessionsCompleted: 3,
+      totalAnswered: 15,
+      totalCorrect: 12,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(setDoc(aliceSummary, {
+      track: 'bac_m1',
+      hasChosenTrack: true,
+      favoriteFormulaIds: [],
+      exploredFormulaIds: [],
+      masteredQuestionIds: [],
+      wrongQuestionIds: [],
+      streakDays: 4,
+      lastPracticeDateKey: '2026-12-03',
+      shieldsAvailable: 5,
+      sessionsCompleted: 1,
+      totalAnswered: 5,
+      totalCorrect: 5,
+      updatedAt: serverTimestamp(),
+    }));
   });
 });

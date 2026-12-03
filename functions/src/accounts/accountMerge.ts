@@ -268,6 +268,222 @@ async function copyLessons(db: Firestore, sourceUserId: string, targetUserId: st
   }
 }
 
+function parseDateKeyUtcDays(dateKey: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+  return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
+}
+
+function utcDaysToDateKey(utcDays: number): string {
+  const date = new Date(utcDays * 86_400_000);
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function sanitizeDateKeysServer(value: unknown, limit: number): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const valid: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed) || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    valid.push(trimmed);
+  }
+  return valid.sort((a, b) => b.localeCompare(a)).slice(0, limit);
+}
+
+function reconstructDateKeysServer(
+  lastDateKey: string | null,
+  streakDays: number,
+  maxDays: number,
+  shieldedDateKeys: readonly string[],
+): string[] {
+  if (!lastDateKey || streakDays <= 0) return [];
+  const endDays = parseDateKeyUtcDays(lastDateKey);
+  if (endDays === null) return [];
+  const target = Math.min(maxDays, Math.floor(streakDays));
+  const shieldSet = new Set(shieldedDateKeys);
+  const keys: string[] = [];
+  let cursor = endDays;
+  let guard = 0;
+  while (keys.length < target && guard < maxDays + 14) {
+    const key = utcDaysToDateKey(cursor);
+    if (!shieldSet.has(key) || cursor === endDays) {
+      keys.push(key);
+    }
+    cursor -= 1;
+    guard += 1;
+  }
+  return keys;
+}
+
+function effectiveLastDateServer(lastDateKey: string | null, shieldedDateKeys: readonly string[]): string | null {
+  if (!lastDateKey) return null;
+  const startDays = parseDateKeyUtcDays(lastDateKey);
+  if (startDays === null || shieldedDateKeys.length === 0) return lastDateKey;
+  const shieldSet = new Set(shieldedDateKeys);
+  let frontier = startDays;
+  for (let i = 0; i < 14; i += 1) {
+    if (!shieldSet.has(utcDaysToDateKey(frontier + 1))) break;
+    frontier += 1;
+  }
+  return utcDaysToDateKey(frontier);
+}
+
+/**
+ * Honestly merges two accounts' daily streak & Serie 2.0 progress without ever
+ * grafting an expired streak onto a newer date while properly bridging adjacent
+ * or shielded consecutive study chains.
+ */
+export function mergeStudyStreakFields(
+  tgt: Record<string, unknown>,
+  src: Record<string, unknown>,
+): {
+  streakDays: number;
+  bestStreakDays: number;
+  lastPracticeDateKey: string | null;
+  activeDateKeys: string[];
+  dailyXp: number;
+  dailyXpDateKey: string | null;
+  shieldsAvailable: number;
+  shieldedDateKeys: string[];
+  totalStudyActivities: number;
+} {
+  const tgtDate = typeof tgt.lastPracticeDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(tgt.lastPracticeDateKey)
+    ? tgt.lastPracticeDateKey
+    : null;
+  const srcDate = typeof src.lastPracticeDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(src.lastPracticeDateKey)
+    ? src.lastPracticeDateKey
+    : null;
+  const tgtStreak = Math.min(3650, numeric(tgt.streakDays));
+  const srcStreak = Math.min(3650, numeric(src.streakDays));
+  const tgtBest = Math.min(3650, Math.max(tgtStreak, numeric(tgt.bestStreakDays)));
+  const srcBest = Math.min(3650, Math.max(srcStreak, numeric(src.bestStreakDays)));
+
+  const mergedShieldedRaw = sanitizeDateKeysServer([
+    ...(Array.isArray(tgt.shieldedDateKeys) ? tgt.shieldedDateKeys : []),
+    ...(Array.isArray(src.shieldedDateKeys) ? src.shieldedDateKeys : []),
+  ], 14);
+
+  const unionActive = sanitizeDateKeysServer([
+    ...(Array.isArray(tgt.activeDateKeys) ? tgt.activeDateKeys : []),
+    ...(Array.isArray(src.activeDateKeys) ? src.activeDateKeys : []),
+    ...reconstructDateKeysServer(tgtDate, tgtStreak, 21, mergedShieldedRaw),
+    ...reconstructDateKeysServer(srcDate, srcStreak, 21, mergedShieldedRaw),
+  ], 60);
+  const unionActiveSet = new Set(unionActive);
+  const shieldedDateKeys = mergedShieldedRaw.filter((key) => !unionActiveSet.has(key));
+  const shieldSet = new Set(shieldedDateKeys);
+
+  let lastPracticeDateKey: string | null = null;
+  let streakDays = 0;
+
+  if (tgtDate || srcDate) {
+    lastPracticeDateKey = tgtDate && srcDate
+      ? (tgtDate >= srcDate ? tgtDate : srcDate)
+      : (tgtDate ?? srcDate)!;
+    const latestDays = parseDateKeyUtcDays(lastPracticeDateKey)!;
+
+    let walkedActive = 0;
+    let earliestConnected = latestDays;
+    let cursor = latestDays;
+    let guard = 0;
+    while (guard < 60) {
+      const key = utcDaysToDateKey(cursor);
+      if (unionActiveSet.has(key)) {
+        walkedActive += 1;
+        earliestConnected = cursor;
+        cursor -= 1;
+      } else if (shieldSet.has(key) && walkedActive > 0) {
+        earliestConnected = cursor;
+        cursor -= 1;
+      } else {
+        break;
+      }
+      guard += 1;
+    }
+
+    const sideTotal = (sideDate: string | null, sideStreak: number): number => {
+      if (!sideDate || sideStreak <= 0) return 0;
+      const sideEnd = parseDateKeyUtcDays(sideDate);
+      const effSide = effectiveLastDateServer(sideDate, shieldedDateKeys) ?? sideDate;
+      const effEnd = parseDateKeyUtcDays(effSide);
+      if (sideEnd === null || effEnd === null || effEnd < earliestConnected - 1) return 0;
+      let activeAfter = 0;
+      for (let d = sideEnd + 1; d <= latestDays; d += 1) {
+        if (unionActiveSet.has(utcDaysToDateKey(d))) activeAfter += 1;
+      }
+      return Math.min(3650, sideStreak + activeAfter);
+    };
+
+    streakDays = Math.min(
+      3650,
+      Math.max(walkedActive, sideTotal(tgtDate, tgtStreak), sideTotal(srcDate, srcStreak)),
+    );
+  }
+
+  const bestStreakDays = Math.min(3650, Math.max(tgtBest, srcBest, streakDays));
+  const shieldsAvailable = Math.min(2, Math.max(numeric(tgt.shieldsAvailable), numeric(src.shieldsAvailable)));
+
+  const tgtXpDate = typeof tgt.dailyXpDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(tgt.dailyXpDateKey)
+    ? tgt.dailyXpDateKey
+    : null;
+  const srcXpDate = typeof src.dailyXpDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(src.dailyXpDateKey)
+    ? src.dailyXpDateKey
+    : null;
+  const tgtXp = tgtXpDate ? Math.min(10000, numeric(tgt.dailyXp)) : 0;
+  const srcXp = srcXpDate ? Math.min(10000, numeric(src.dailyXp)) : 0;
+
+  let dailyXpDateKey: string | null = null;
+  let dailyXp = 0;
+  if (tgtXpDate && srcXpDate) {
+    if (tgtXpDate === srcXpDate) {
+      dailyXpDateKey = tgtXpDate;
+      dailyXp = Math.min(10000, tgtXp + srcXp);
+    } else if (tgtXpDate > srcXpDate) {
+      dailyXpDateKey = tgtXpDate;
+      dailyXp = tgtXp;
+    } else {
+      dailyXpDateKey = srcXpDate;
+      dailyXp = srcXp;
+    }
+  } else if (tgtXpDate) {
+    dailyXpDateKey = tgtXpDate;
+    dailyXp = tgtXp;
+  } else if (srcXpDate) {
+    dailyXpDateKey = srcXpDate;
+    dailyXp = srcXp;
+  }
+
+  const totalStudyActivities = Math.min(
+    1000000,
+    Math.max(
+      numeric(tgt.totalStudyActivities) + numeric(src.totalStudyActivities),
+      numeric(tgt.sessionsCompleted) + numeric(src.sessionsCompleted),
+    ),
+  );
+
+  return {
+    streakDays,
+    bestStreakDays,
+    lastPracticeDateKey,
+    activeDateKeys: unionActive.slice(0, 21),
+    dailyXp,
+    dailyXpDateKey,
+    shieldsAvailable,
+    shieldedDateKeys,
+    totalStudyActivities,
+  };
+}
+
 async function mergeStudyProgress(db: Firestore, sourceUserId: string, targetUserId: string, ticket: string): Promise<void> {
   const sourceRef = db.collection('users').doc(sourceUserId).collection('studyProgress').doc('summary');
   const targetRef = db.collection('users').doc(targetUserId).collection('studyProgress').doc('summary');
@@ -300,9 +516,7 @@ async function mergeStudyProgress(db: Firestore, sourceUserId: string, targetUse
       ...stringArray(src.wrongQuestionIds),
     ])].filter((id) => !masteredSet.has(id)).slice(0, 120);
 
-    const srcDate = typeof src.lastPracticeDateKey === 'string' ? src.lastPracticeDateKey : null;
-    const tgtDate = typeof tgt.lastPracticeDateKey === 'string' ? tgt.lastPracticeDateKey : null;
-    const lastPracticeDateKey = srcDate && tgtDate ? (srcDate > tgtDate ? srcDate : tgtDate) : (tgtDate ?? srcDate);
+    const streakMerged = mergeStudyStreakFields(tgt, src);
     const examRecords = mergeExamRecords(tgt.examRecords, src.examRecords);
     const mergedTrack = tgt.hasChosenTrack === true && typeof tgt.track === 'string'
       ? tgt.track
@@ -321,8 +535,15 @@ async function mergeStudyProgress(db: Firestore, sourceUserId: string, targetUse
       exploredFormulaIds,
       masteredQuestionIds,
       wrongQuestionIds,
-      streakDays: Math.min(3650, Math.max(numeric(tgt.streakDays), numeric(src.streakDays))),
-      lastPracticeDateKey,
+      streakDays: streakMerged.streakDays,
+      bestStreakDays: streakMerged.bestStreakDays,
+      lastPracticeDateKey: streakMerged.lastPracticeDateKey,
+      activeDateKeys: streakMerged.activeDateKeys,
+      dailyXp: streakMerged.dailyXp,
+      dailyXpDateKey: streakMerged.dailyXpDateKey,
+      shieldsAvailable: streakMerged.shieldsAvailable,
+      shieldedDateKeys: streakMerged.shieldedDateKeys,
+      totalStudyActivities: streakMerged.totalStudyActivities,
       sessionsCompleted: Math.min(100000, numeric(tgt.sessionsCompleted) + numeric(src.sessionsCompleted)),
       totalAnswered: Math.min(1000000, numeric(tgt.totalAnswered) + numeric(src.totalAnswered)),
       totalCorrect: Math.min(

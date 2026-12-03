@@ -160,7 +160,7 @@ test('commercial refresh has one owner, a staleness policy and identity-race pro
 test('Home reserves a stable allowance slot and never exposes an internal verification label', () => {
   assert.doesNotMatch(homeSource, /commercialLoading \? 'Verific/);
   assert.doesNotMatch(homeSource, />Verific…</);
-  assert.match(homeSource, /if \(!access\)[\s\S]*return <ReadinessScreen[\s\S]*allowancePresentation\(access\)/);
+  assert.match(homeSource, /if \(!access && commercialStatus !== 'unavailable'\)[\s\S]*return <ReadinessScreen[\s\S]*allowancePresentation\(access\)/);
   assert.match(homeSource, /navigation\.navigate\('Paywall', \{ source: 'home'/);
 });
 
@@ -232,19 +232,18 @@ test('Settings, Paywall and Legal apply synchronous top insets, render complete 
   assert.doesNotMatch(premiumSurfaceSource, /contentLocked/);
   assert.doesNotMatch(settingsSource, /react-native-reanimated/);
   assert.doesNotMatch(premiumSurfaceSource, /react-native-reanimated/);
-  assert.match(settingsSource, /styles\.busyPill/);
+  assert.match(settingsSource, /<BusyDockOverlay/);
+  assert.match(settingsSource, /<ActionToast/);
   assert.match(settingsSource, /removeClippedSubviews=\{false\}/);
   assert.match(settingsSource, /backDisabled=\{accountBusy\}/);
   assert.match(settingsSource, /scrollEnabled=\{!accountBusy\}/);
   assert.match(settingsSource, /BackHandler\.addEventListener\('hardwareBackPress'/);
   assert.match(settingsSource, /navigation\.addListener\('beforeRemove'/);
-  assert.match(settingsSource, /style=\{styles\.lockOverlay\}/);
   assert.match(settingsSource, /finally \{\s*logoutLocked\.current = false;\s*setDisconnectingGoogle\(false\);/);
   assert.match(settingsSource, /finally \{\s*deletionLocked\.current = false;\s*setDeleting\(false\);/);
   assert.match(paywallSource, /identityTransitionBusy/);
   assert.match(paywallSource, /beforeRemove/);
-  assert.match(premiumSurfaceSource, /style=\{styles\.lockOverlay\}/);
-  assert.match(premiumSurfaceSource, /styles\.busyPill/);
+  assert.match(premiumSurfaceSource, /<BusyDockOverlay/);
   assert.match(enterSource, /progress\.stopAnimation\(\)/);
   assert.match(enterSource, /clearTimeout\(watchdog\)/);
   assert.doesNotMatch(enterSource, /react-native-reanimated/);
@@ -294,7 +293,7 @@ test('taps rebound crisply, full screens mount with minimal worklets, and living
   assert.doesNotMatch(mascotSource, /react-native-reanimated/);
   assert.match(mascotSource, /const justActivated = active && !previousActive\.current/);
 
-  assert.match(notebookSource, /useTransitionSettled\(navigation, reducedMotion\)/);
+  assert.match(notebookSource, /useTransitionSettled\(navigation, reducedMotion \|\| embedded\)/);
   assert.match(notebookSource, /if \(initialWarmCache && !transitionSettled\) return undefined;/);
   assert.match(notebookSource, /styles\.lessonRowWrap/);
   assert.match(notebookSource, /visibleNotes\.slice\(0, 3\)/);
@@ -329,7 +328,7 @@ test('taps rebound crisply, full screens mount with minimal worklets, and living
   assert.doesNotMatch(mathDocumentViewSource, /react-native-reanimated/);
   assert.match(lessonSource, /useScreenMotionActive\(navigation, reducedMotion\)/);
   assert.match(summarySource, /useScreenMotionActive\(navigation, reducedMotion\)/);
-  assert.match(notebookSource, /useScreenMotionActive\(navigation, reducedMotion\)/);
+  assert.match(notebookSource, /useScreenMotionActive\(navigation, reducedMotion, \{ initiallySettled: embedded \}\)/);
   assert.match(homeSource, /useScreenMotionActive\(navigation,/);
   assert.match(lessonSource, /\{removeEverOpened \? \(/);
   assert.match(lessonSource, /\{feedbackEverOpened \? \(/);

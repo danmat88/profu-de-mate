@@ -130,24 +130,30 @@ export function ExamGuideScreen({ navigation, route }: Props) {
     navigation.navigate('ExamSimulation', { variantId: primarySim.id, scope: 'full' });
   }, [navigation, primarySim, savedDraft]);
 
+  const pendingGuideActionRef = useRef<(() => void) | null>(null);
+
   const handleResumeSavedDraft = useCallback(() => {
     if (!savedDraft || navLockRef.current) return;
-    setPendingSimId(null);
+    const target = { variantId: savedDraft.variantId, scope: savedDraft.scope };
     navLockRef.current = true;
-    Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
-    beginAppTransition();
-    navigation.navigate('ExamSimulation', { variantId: savedDraft.variantId, scope: savedDraft.scope });
+    pendingGuideActionRef.current = () => {
+      beginAppTransition();
+      navigation.navigate('ExamSimulation', target);
+    };
+    setPendingSimId(null);
   }, [navigation, savedDraft]);
 
   const handleConfirmFreshSimulation = useCallback(() => {
     if (!pendingSimId || navLockRef.current) return;
     const targetId = pendingSimId;
-    setPendingSimId(null);
-    clearExamDraft();
     navLockRef.current = true;
     Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
-    beginAppTransition();
-    navigation.navigate('ExamSimulation', { variantId: targetId, scope: 'full', fresh: true });
+    pendingGuideActionRef.current = () => {
+      clearExamDraft();
+      beginAppTransition();
+      navigation.navigate('ExamSimulation', { variantId: targetId, scope: 'full', fresh: true });
+    };
+    setPendingSimId(null);
   }, [navigation, pendingSimId]);
 
   const guide = useMemo(() => getExamGuide(examId), [examId]);
@@ -267,7 +273,10 @@ export function ExamGuideScreen({ navigation, route }: Props) {
           <View style={styles.canopyRow}>
             <IconButton
               label="Înapoi"
-              onPress={() => navigation.goBack()}
+              onPress={() => {
+                beginAppTransition();
+                navigation.goBack();
+              }}
               size={42}
               backdrop={
                 <CachedOutsetShadow
@@ -534,7 +543,6 @@ export function ExamGuideScreen({ navigation, route }: Props) {
           </Pressable>
         </View>
 
-        <DeferredReveal visible={transitionSettled} gap={14}>
         <View style={styles.subjectSection}>
           <Text style={styles.sectionKicker}>EXPLOREAZĂ SUBIECTELE</Text>
           <ComicTabBar
@@ -544,6 +552,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
           />
         </View>
 
+        <DeferredReveal visible={transitionSettled} gap={14}>
         <StepTransitionStage
           key={`${examId}-${subjectId}`}
           direction={subjectTransition.direction}
@@ -806,6 +815,11 @@ export function ExamGuideScreen({ navigation, route }: Props) {
       <ComicBottomSheet
         visible={pendingSimId !== null}
         onClose={() => setPendingSimId(null)}
+        onAfterClose={() => {
+          const action = pendingGuideActionRef.current;
+          pendingGuideActionRef.current = null;
+          action?.();
+        }}
         maxHeight="70%"
       >
         <ScrollView

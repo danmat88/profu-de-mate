@@ -9,6 +9,8 @@ import { Animated, AppState, BackHandler, Linking, Pressable, ScrollView, StyleS
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
+import { useActionToast } from '../../../shared/hooks/useActionToast';
+import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import {
   CachedInsetRelief,
@@ -86,6 +88,19 @@ export function CaptureScreen({ navigation, route }: Props) {
   const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
   const [working, setWorking] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
+  const { toast: errorToast, showToast: showErrorToast, hideToast: hideErrorToast } = useActionToast();
+
+  useEffect(() => {
+    if (!captureError) {
+      hideErrorToast();
+      return;
+    }
+    showErrorToast({
+      message: captureError,
+      tone: 'error',
+      durationMs: 3600,
+    });
+  }, [captureError, hideErrorToast, showErrorToast]);
   const scan = useRef(new Animated.Value(0)).current;
   const shutterPulse = useRef(new Animated.Value(0)).current;
   const shutterBlink = useRef(new Animated.Value(0)).current;
@@ -138,9 +153,9 @@ export function CaptureScreen({ navigation, route }: Props) {
     const unsubscribe = navigation.addListener('transitionEnd', (event) => {
       if (!event.data.closing) settleAfterTransition();
     });
-    // Returning via back-pop from Review does not fire an opening transitionEnd,
-    // so use a snappy 180ms settle on re-entry instead of waiting 620ms.
-    const fallbackMs = hasEnteredOnce.current ? 180 : 620;
+    // Returning via back-pop from Review does not fire an opening transitionEnd;
+    // wait past the ~320ms close spring before binding CameraX so Review slides out at 120fps.
+    const fallbackMs = hasEnteredOnce.current ? 360 : 620;
     const fallback = setTimeout(() => {
       if (active) {
         hasEnteredOnce.current = true;
@@ -441,9 +456,15 @@ export function CaptureScreen({ navigation, route }: Props) {
     }
   }, [acceptImage, working]);
 
+  const closingHelpRef = useRef(false);
   const closeHelp = useCallback(() => {
+    if (closingHelpRef.current) return;
     if (reducedMotion) { setShowHelp(false); return; }
-    Animated.timing(helpPop, { toValue: 0, duration: 150, easing: SILKY_EASE_IN, useNativeDriver: true }).start(() => setShowHelp(false));
+    closingHelpRef.current = true;
+    Animated.timing(helpPop, { toValue: 0, duration: 150, easing: SILKY_EASE_IN, useNativeDriver: true }).start(() => {
+      closingHelpRef.current = false;
+      setShowHelp(false);
+    });
   }, [helpPop, reducedMotion]);
 
   useEffect(() => {
@@ -797,8 +818,8 @@ export function CaptureScreen({ navigation, route }: Props) {
                 rimRadius={34}
               />
               <View style={[styles.permissionMascot, isVeryShort && styles.permissionMascotShort]}>
-                <SpotlightAura size={isVeryShort ? 114 : 138} tone="onViolet" active />
-                <Mascot pose="point" size={isVeryShort ? 104 : 124} active />
+                <SpotlightAura size={isVeryShort ? 114 : 138} tone="onViolet" active={transitionSettled && isFocused && !reducedMotion} />
+                <Mascot pose="point" size={isVeryShort ? 104 : 124} active={transitionSettled && isFocused && !reducedMotion} />
               </View>
             </View>
           </View>
@@ -1056,30 +1077,14 @@ export function CaptureScreen({ navigation, route }: Props) {
         </View>
       ) : null}
 
-      {captureError ? (
-        <View
-          accessibilityRole="alert"
-          style={[
-            styles.errorBannerWrap,
-            showScannerChrome
-              ? { bottom: bottomSpace + (isCompact ? 204 : 224), left: gutter, right: gutter }
-              : { top: topSpace + 74, left: gutter, right: gutter },
-          ]}
-        >
-          <CachedOutsetShadow borderRadius={18} shadow={LIQUID_SHADOWS.roseSoftOutset} padTop={4} padX={8} padBottom={12} />
-          <View style={styles.errorBanner}>
-            <LinearGradient
-              pointerEvents="none"
-              colors={['#FF6C84', '#E13458']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <CachedInsetRelief borderRadius={18} shadow={LIQUID_SHADOWS.canopyGlassInset} zIndex={0} />
-            <Text style={styles.errorText}>{captureError}</Text>
-          </View>
-        </View>
-      ) : null}
+      <ActionToast
+        toast={errorToast}
+        bottomOffset={showScannerChrome ? bottomSpace + (isCompact ? 198 : 216) : bottomSpace + 20}
+        onDismiss={() => {
+          hideErrorToast();
+          setCaptureError(null);
+        }}
+      />
 
       {showHelp ? (
         <Animated.View style={[styles.helpBubbleWrap, { left: gutter, right: gutter, bottom: bottomSpace + (isCompact ? 200 : 222) }, helpBubbleStyle]}>
@@ -1357,20 +1362,6 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   permissionGalleryText: { fontFamily: fonts.bodyBold, color: colors.violetDeep, fontSize: 14, zIndex: 2 },
-  errorBannerWrap: { position: 'absolute', zIndex: 35 },
-  errorBanner: {
-    minHeight: 46,
-    borderRadius: 18,
-    borderWidth: 1.15,
-    borderColor: 'rgba(255, 255, 255, 0.34)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 9,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  errorText: { fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 12.5, lineHeight: 16.5, textAlign: 'center', zIndex: 2 },
   helpBubbleWrap: { position: 'absolute', zIndex: 40 },
   helpBubble: {
     minHeight: 86,

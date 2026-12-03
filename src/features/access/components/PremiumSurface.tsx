@@ -16,6 +16,7 @@ import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { CommercialAccess, PaidPlanTier } from '../../../shared/types';
+import { BusyDockOverlay } from '../../../shared/ui/BusyDockOverlay';
 import {
   CachedInsetRelief,
   CachedOutsetShadow,
@@ -25,8 +26,8 @@ import {
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicButton } from '../../../shared/ui/ComicButton';
 import { IconButton } from '../../../shared/ui/IconButton';
+import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
-import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { StaggerCardSlot } from '../../../shared/ui/StaggerCardSlot';
@@ -759,16 +760,13 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                   ) : null}
 
                   {statusText ? (
-                    <View style={styles.offerStatus} accessibilityLiveRegion="polite">
-                      <View style={styles.noticePill}>
-                        <Text style={styles.noticeText}>{statusText}</Text>
-                        {props.offerError ? (
-                          <Pressable accessibilityRole="button" onPress={props.onRetryOffer} disabled={Boolean(busy)} style={styles.inlineRetry}>
-                            <Text style={styles.link}>Reîncearcă</Text>
-                          </Pressable>
-                        ) : null}
-                      </View>
-                    </View>
+                    <InlineNotice
+                      tone={props.offerError ? 'warning' : 'info'}
+                      message={statusText}
+                      actionLabel={props.offerError ? 'Reîncearcă' : undefined}
+                      onAction={props.offerError && !busy ? props.onRetryOffer : undefined}
+                      compact
+                    />
                   ) : null}
                 </View>
               ) : (
@@ -815,21 +813,20 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
               </StaggerCardSlot>
 
               {!access ? (
-                <View style={styles.accountStatus}>
-                  <Text style={styles.bodySmall}>
-                    {waitingForAccess
+                <InlineNotice
+                  tone={waitingForAccess ? 'info' : 'warning'}
+                  message={
+                    waitingForAccess
                       ? 'Contul se actualizează în fundal. Poți explora planurile între timp.'
-                      : 'Limita de azi nu a putut fi verificată. Poți continua să explorezi aplicația.'}
-                  </Text>
-                  {!waitingForAccess ? (
-                    <Pressable accessibilityRole="button" onPress={props.onRefresh} disabled={Boolean(busy)} style={styles.inlineRetry}>
-                      <Text style={styles.link}>Reîncearcă verificarea</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
+                      : 'Limita de azi nu a putut fi verificată. Poți continua să explorezi aplicația.'
+                  }
+                  actionLabel={!waitingForAccess ? 'Reîncearcă verificarea' : undefined}
+                  onAction={!waitingForAccess && !busy ? props.onRefresh : undefined}
+                  compact
+                />
               ) : null}
 
-              {props.error ? <Text accessibilityRole="alert" style={styles.error}>{props.error}</Text> : null}
+              {props.error ? <InlineNotice tone="error" message={props.error} /> : null}
 
               {canUpgradeOrBuyTab ? (
                 <Text style={styles.legalCompact}>
@@ -921,22 +918,11 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
         </View>
       </View>
 
-      {busy ? (
-        <View pointerEvents="auto" style={styles.lockOverlay}>
-          <View
-            accessibilityLiveRegion="polite"
-            style={[styles.busyDock, { bottom: Math.max(insets.bottom, 14) + 14 }]}
-          >
-            <View style={styles.busyPillWrap}>
-              <CachedOutsetShadow borderRadius={radii.pill} shadow={LIQUID_SHADOWS.darkOutset} padTop={4} padX={8} padBottom={12} />
-              <View style={styles.busyPill}>
-                <PlayfulLoader micro inverse />
-                <Text style={styles.busyPillText}>{busyLabel}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-      ) : null}
+      <BusyDockOverlay
+        visible={Boolean(busy)}
+        label={busyLabel}
+        bottomOffset={Math.max(insets.bottom, 14) + 14}
+      />
     </View>
   );
 });
@@ -946,29 +932,6 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   cardWrap: { position: 'relative' },
   scroll: { flex: 1 },
-  lockOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 40 },
-  busyDock: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    alignItems: 'center',
-    zIndex: 45,
-  },
-  busyPillWrap: { position: 'relative' },
-  busyPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    maxWidth: '100%',
-    minHeight: 46,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(216, 255, 62, 0.35)',
-    backgroundColor: colors.ink,
-  },
-  busyPillText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.paper, fontSize: 13.5, lineHeight: 18 },
 
   // Locked-height top canopy
   canopy: {
@@ -1371,30 +1334,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  offerStatus: {},
-  noticePill: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(124, 60, 255, 0.12)',
-    backgroundColor: colors.paperTint,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  noticeText: { flex: 1, fontFamily: fonts.body, color: colors.inkSoft, fontSize: 11.8, lineHeight: 16 },
-  inlineRetry: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 4 },
-  link: { fontFamily: fonts.bodyBold, color: colors.violetDeep, fontSize: 12.5 },
-
-  accountStatus: {
-    borderRadius: 14,
-    backgroundColor: colors.paperTint,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 4,
-  },
   bodySmall: { fontFamily: fonts.body, color: colors.inkSoft, fontSize: 12, lineHeight: 16.5 },
   legalCompact: {
     fontFamily: fonts.body,
@@ -1480,6 +1419,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   continueLabel: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.ink },
-  error: { fontFamily: fonts.bodyBold, fontSize: 12.2, lineHeight: 17, color: '#A92D46', textAlign: 'center' },
   pressed: { opacity: 0.94, transform: [{ scale: 0.985 }] },
 });

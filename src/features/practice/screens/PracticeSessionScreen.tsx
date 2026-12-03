@@ -24,6 +24,7 @@ import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled
 import { SILKY_EASE_OUT } from '../../../shared/motion/nativeMotion';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { initializeVerifiedFirebaseServices } from '../../../shared/services/firebase';
+import { isLikelyOffline, probeConnectivity } from '../../../shared/services/connectivity';
 import { withDeadline } from '../../../shared/utils/latestTask';
 import * as Haptics from '../../../shared/services/haptics';
 import {
@@ -39,6 +40,7 @@ import type {
 } from '../../../shared/types';
 import { AiBlockingOverlay } from '../../../shared/ui/AiBlockingOverlay';
 import { AppIcon } from '../../../shared/ui/AppIcon';
+import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import {
   CachedInsetRelief,
   CachedOutsetShadow,
@@ -382,7 +384,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
 
   // Guard hardware Back when user already answered at least 1 question in a multi-question session.
   useEffect(() => {
-    if (aiBusy || answers.length === 0 || isTargetedMistake || explanationOpen || exitConfirmOpen) return undefined;
+    if (!isFocused || aiBusy || answers.length === 0 || isTargetedMistake || explanationOpen || exitConfirmOpen) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       Keyboard.dismiss();
       Haptics.selection();
@@ -390,7 +392,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       return true;
     });
     return () => sub.remove();
-  }, [aiBusy, answers.length, exitConfirmOpen, explanationOpen, isTargetedMistake]);
+  }, [aiBusy, answers.length, exitConfirmOpen, explanationOpen, isFocused, isTargetedMistake]);
 
   // Auto-scroll smoothly into short-answer input when the soft keyboard opens.
   useEffect(() => {
@@ -648,6 +650,9 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     setExplainAiBusy(true);
     setSimilarError(null);
     try {
+      if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+        throw Object.assign(new Error('offline'), { code: 'offline/unavailable' });
+      }
       const user = await withDeadline(
         initializeVerifiedFirebaseServices(),
         12_000,
@@ -662,7 +667,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
         math: { problemLatex: currentQuestion.editorLatex },
         requestId: createAnalysisRequestId(),
         userId: user.uid,
-        origin: 'home',
+        origin: 'editor',
       });
     } catch {
       if (!mountedRef.current || explainRequestSeqRef.current !== requestSeq) return;
@@ -1371,7 +1376,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
               </Pressable>
 
               {similarError ? (
-                <Text style={styles.similarErrorText}>{similarError}</Text>
+                <InlineNotice tone="error" compact message={similarError} />
               ) : null}
 
               {showTargetedPostFlow ? (
@@ -1631,6 +1636,12 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       <ComicBottomSheet
         visible={exitConfirmOpen}
         onClose={() => setExitConfirmOpen(false)}
+        onAfterClose={() => {
+          if (leavingAllowedRef.current) {
+            beginAppTransition();
+            navigation.goBack();
+          }
+        }}
         maxHeight="52%"
       >
         <Text style={styles.confirmTitle}>Închizi testul acum?</Text>
@@ -1648,10 +1659,8 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
             pressedScale={0.97}
             haptic="medium"
             onPress={() => {
-              setExitConfirmOpen(false);
               leavingAllowedRef.current = true;
-              beginAppTransition();
-              navigation.goBack();
+              setExitConfirmOpen(false);
             }}
             backdrop={
               <CachedOutsetShadow
@@ -2198,12 +2207,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     textAlign: 'center',
     zIndex: 2,
-  },
-  similarErrorText: {
-    fontFamily: fonts.bodyMedium,
-    color: '#A51D36',
-    fontSize: 12.5,
-    textAlign: 'center',
   },
   nextBtn: {
     minHeight: 54,

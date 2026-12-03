@@ -88,7 +88,7 @@ test('capture cleanup is retried for every root startup and Home focus', () => {
 
 test('leaving Processing for Home preserves and resumes the same pending analysis', () => {
   const backgroundAction = processingSource.match(/const continueInBackground = \(\) => \{([\s\S]*?)\n  \};/)?.[1] ?? '';
-  assert.match(backgroundAction, /navigation\.reset/);
+  assert.match(backgroundAction, /returnHomePreservingStack\(navigation\)/);
   assert.doesNotMatch(backgroundAction, /clearPendingAnalysis/);
   assert.doesNotMatch(processingSource, /Oprește analiza și revino acasă|>OPREȘTE</);
   assert.match(processingSource, /analyzeOrResumeMathImage\([\s\S]*route\.params\.origin === 'home'/);

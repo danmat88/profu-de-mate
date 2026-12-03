@@ -36,6 +36,7 @@ import { ComicButton } from '../../../shared/ui/ComicButton';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { ComicTabBar, type ComicTabOption } from '../../../shared/ui/ComicTabBar';
 import { IconButton } from '../../../shared/ui/IconButton';
+import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { Mascot, mascotAssets } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
@@ -699,7 +700,8 @@ function FullNotebookState({ kind, active, bottomPadding, onPrimary, onSecondary
         <ComicButton
           compact
           title={error ? 'Reîncearcă' : 'Rezolvă prima problemă'}
-          icon={error ? 'scan' : 'camera'}
+          icon={error ? undefined : 'camera'}
+          trailingIcon={error ? 'retry' : undefined}
           tone="lime"
           onPress={onPrimary}
         />
@@ -802,8 +804,8 @@ export function NotebookScreen({
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const { keyboardInset, keyboardVisible } = useKeyboardHeight(active);
-  const transitionSettled = useTransitionSettled(navigation, reducedMotion);
-  const screenMotionActive = useScreenMotionActive(navigation, reducedMotion);
+  const transitionSettled = useTransitionSettled(navigation, reducedMotion || embedded);
+  const screenMotionActive = useScreenMotionActive(navigation, reducedMotion, { initiallySettled: embedded });
   const motionActive = screenMotionActive && active;
   const { authSessionKey } = useCommercial();
   const studyProfile = useStudyProfile();
@@ -1079,6 +1081,8 @@ export function NotebookScreen({
     setRemoveError(false);
   }, []);
 
+  const { toast: formulaToast, showToast: showFormulaToast, hideToast: hideFormulaToast } = useActionToast();
+
   const confirmRemoval = useCallback(async () => {
     const lesson = pendingRemoval;
     if (!lesson || removing) return;
@@ -1092,6 +1096,12 @@ export function NotebookScreen({
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
       setRemoving(false);
       setRemoveVisible(false);
+      showFormulaToast({
+        message: 'Scoasă din Caiet',
+        subtitle: lesson.title,
+        tone: 'rose',
+        durationMs: 2400,
+      });
     } catch (error) {
       if (!mountedRef.current || activeSessionKeyRef.current !== sessionAtStart) return;
       recordDiagnosticError('notebook_update', error);
@@ -1099,7 +1109,7 @@ export function NotebookScreen({
       setRemoving(false);
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     }
-  }, [pendingRemoval, removing]);
+  }, [pendingRemoval, removing, showFormulaToast]);
 
   const startMode = useCallback((mode: FlowMode) => {
     if (openingNoteRef.current) return;
@@ -1194,7 +1204,6 @@ export function NotebookScreen({
     beginAppTransition();
     navigation.navigate('Formulas');
   }, [navigation]);
-  const { toast: formulaToast, showToast: showFormulaToast } = useActionToast();
   const toggleStarFormula = useCallback((formulaId: string) => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
     toggleFormulaFavoriteWithToast(formulaId, showFormulaToast);
@@ -1232,33 +1241,45 @@ export function NotebookScreen({
     beginAppTransition();
     navigation.navigate('PracticeSession', { mode: 'mistakes' });
   }, [navigation]);
+  const pendingMistakeNavRef = useRef<(() => void) | null>(null);
   const openSingleMistake = useCallback((item: PracticeQuestion) => {
     if (openingNoteRef.current) return;
     Keyboard.dismiss();
     Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
     openingNoteRef.current = true;
-    setMistakeSheetOpen(false);
-    setInspectMistake(null);
-    beginAppTransition();
-    navigation.navigate('PracticeSession', { mode: 'mistakes', questionId: item.id });
-  }, [navigation]);
+    const go = () => {
+      beginAppTransition();
+      navigation.navigate('PracticeSession', { mode: 'mistakes', questionId: item.id });
+    };
+    if (mistakeSheetOpen) {
+      pendingMistakeNavRef.current = go;
+      setMistakeSheetOpen(false);
+    } else {
+      go();
+    }
+  }, [mistakeSheetOpen, navigation]);
   const openMistakeFormula = useCallback((formulaId: string) => {
     if (openingNoteRef.current) return;
     Keyboard.dismiss();
     Haptics.selection();
     openingNoteRef.current = true;
-    setMistakeSheetOpen(false);
-    setInspectMistake(null);
-    beginAppTransition();
-    navigation.navigate('FormulaDetail', { formulaId });
-  }, [navigation]);
+    const go = () => {
+      beginAppTransition();
+      navigation.navigate('FormulaDetail', { formulaId });
+    };
+    if (mistakeSheetOpen) {
+      pendingMistakeNavRef.current = go;
+      setMistakeSheetOpen(false);
+    } else {
+      go();
+    }
+  }, [mistakeSheetOpen, navigation]);
   const handleDismissMistake = useCallback((questionId: string) => {
     Keyboard.dismiss();
     Haptics.selection();
     removeWrongQuestion(questionId);
     if (inspectMistakeIdRef.current === questionId) {
       setMistakeSheetOpen(false);
-      setInspectMistake(null);
     }
   }, []);
   const openMistakeExplanation = useCallback((item: PracticeQuestion) => {
@@ -1327,6 +1348,7 @@ export function NotebookScreen({
 
   const headerBack = embedded ? undefined : () => {
     Keyboard.dismiss();
+    beginAppTransition();
     navigation.goBack();
   };
   const listBottomPadding = keyboardVisible
@@ -1478,10 +1500,11 @@ export function NotebookScreen({
     </>
   );
 
+  let sectionContent: ReactNode;
+
   if (section === 'mistakes') {
-    return (
-      <View style={styles.safe}>
-        <ComicBackdrop />
+    sectionContent = (
+      <>
         {renderCanopyHeader('practice', 'Începe un test fulger', startQuickPractice)}
 
         {wrongQuestions.length === 0 ? (
@@ -1552,22 +1575,20 @@ export function NotebookScreen({
           visible={mistakeSheetOpen}
           mathWidth={mistakeSheetMathWidth}
           onClose={() => setMistakeSheetOpen(false)}
-          onAfterClose={() => setInspectMistake(null)}
+          onAfterClose={() => {
+            setInspectMistake(null);
+            const action = pendingMistakeNavRef.current;
+            pendingMistakeNavRef.current = null;
+            action?.();
+          }}
           onRetry={openSingleMistake}
           onOpenFormula={openMistakeFormula}
         />
-        <ActionToast
-          toast={formulaToast}
-          bottomOffset={embedded ? bottomClearance + 14 : Math.max(insets.bottom, 16) + 14}
-        />
-      </View>
+      </>
     );
-  }
-
-  if (section === 'formulas') {
-    return (
-      <View style={styles.safe}>
-        <ComicBackdrop />
+  } else if (section === 'formulas') {
+    sectionContent = (
+      <>
         {renderCanopyHeader('explain', 'Deschide toate formulele', openFormulasCatalog)}
 
         {favoriteFormulas.length === 0 ? (
@@ -1611,18 +1632,12 @@ export function NotebookScreen({
             ]}
           />
         )}
-        <ActionToast
-          toast={formulaToast}
-          bottomOffset={embedded ? bottomClearance + 14 : Math.max(insets.bottom, 16) + 14}
-        />
-      </View>
+      </>
     );
-  }
-
-  return (
-    <View style={styles.safe}>
-      <ComicBackdrop />
-      {renderCanopyHeader('camera', 'Rezolvă o problemă nouă', () => startMode('solve'))}
+  } else {
+    sectionContent = (
+      <>
+        {renderCanopyHeader('camera', 'Rezolvă o problemă nouă', () => startMode('solve'))}
 
       {loading && notes.length === 0 ? (
         <NotebookLoading active={motionActive} />
@@ -1789,10 +1804,14 @@ export function NotebookScreen({
         ) : null}
 
         {loadError ? (
-          <Pressable accessibilityRole="button" onPress={retrySubscription} style={[styles.syncWarning, { marginHorizontal: gutter }]}>
-            <MiniGlyph name="spark" size={14} color={colors.ink} />
-            <Text style={styles.syncWarningText}>Vezi copia salvată pe telefon. Atinge pentru reconectare.</Text>
-          </Pressable>
+          <InlineNotice
+            tone="offline"
+            compact
+            message="Vezi copia salvată pe telefon."
+            actionLabel="Reconectează"
+            onAction={retrySubscription}
+            style={[styles.syncNotice, { marginHorizontal: gutter }]}
+          />
         ) : null}
 
         <Pressable
@@ -1916,9 +1935,18 @@ export function NotebookScreen({
           onAfterClose={handleRemovalClosed}
         />
       ) : null}
+      </>
+    );
+  }
+
+  return (
+    <View style={styles.safe}>
+      <ComicBackdrop />
+      {sectionContent}
       <ActionToast
         toast={formulaToast}
         bottomOffset={embedded ? bottomClearance + 14 : Math.max(insets.bottom, 16) + 14}
+        onDismiss={hideFormulaToast}
       />
     </View>
   );
@@ -2218,20 +2246,9 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
 
-  syncWarning: {
-    minHeight: 38,
+  syncNotice: {
     marginTop: 8,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 141, 107, 0.35)',
-    backgroundColor: colors.peachSoft,
-    paddingHorizontal: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
   },
-  syncWarningText: { flexShrink: 1, fontFamily: fonts.bodyBold, color: colors.ink, fontSize: 11.5, lineHeight: 15 },
 
   listHeading: {
     minHeight: 48,

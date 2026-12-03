@@ -6,6 +6,7 @@ import { HomeSurface, type HomePausedExamBanner } from '../components/HomeSurfac
 import { ReadinessScreen } from '../../../shared/ui/ReadinessScreen';
 import { useCommercial } from '../../access/context/CommercialContext';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
+import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useScreenMotionActive } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import {
@@ -22,9 +23,11 @@ import {
 import { prewarmNotebookPresentations } from '../../lessons/utils/notebookPresentation';
 import { warmMathDrafts } from '../../math/services/mathDraft';
 import { assertSessionActive, captureSession, SessionChangedError } from '../../../shared/services/sessionGuard';
+import { isLikelyOffline, probeConnectivity } from '../../../shared/services/connectivity';
+import { emitAppToast } from '../../../shared/services/toastBus';
 import { hasSeenHomeGuide, markHomeGuideSeen } from '../../../shared/storage/localPreferences';
 import type { FlowMode, RootStackParamList } from '../../../shared/types';
-import { allowancePresentation } from '../../access/utils/commercialPresentation';
+import { allowancePresentation, offlineAllowancePresentation } from '../../access/utils/commercialPresentation';
 
 type Navigation = StackNavigationProp<RootStackParamList>;
 
@@ -53,11 +56,16 @@ export type HomeScreenProps = {
   studyTrackLabel?: string;
   studyTrackChosen?: boolean;
   streakDays?: number;
+  streakDoneToday?: boolean;
+  dailyXp?: number;
+  shieldsAvailable?: number;
+  isEveningAtRisk?: boolean;
   wrongCount?: number;
   pausedExam?: HomePausedExamBanner | null;
   captureActionRef?: MutableRefObject<(() => void) | null>;
   onOpenStudy?: () => void;
   onChooseStudyTrack?: () => void;
+  onOpenStreak?: () => void;
   onOpenNotebookTab?: () => void;
 };
 
@@ -72,11 +80,16 @@ export function HomeScreen(props?: HomeScreenProps) {
     studyTrackLabel,
     studyTrackChosen = true,
     streakDays = 0,
+    streakDoneToday = false,
+    dailyXp = 0,
+    shieldsAvailable = 0,
+    isEveningAtRisk = false,
     wrongCount = 0,
     pausedExam = null,
     captureActionRef,
     onOpenStudy,
     onChooseStudyTrack,
+    onOpenStreak,
     onOpenNotebookTab,
   } = props ?? {};
   const navigation = useNavigation<Navigation>();
@@ -93,7 +106,8 @@ export function HomeScreen(props?: HomeScreenProps) {
   const [pendingAnalysis, setPendingAnalysis] = useState<PendingAnalysis | null>(() => getPreparedPendingAnalysis() ?? null);
   const [notebookPreview, setNotebookPreview] = useState<NotebookPreview>(() => readNotebookPreview());
   const [guideDismissed, setGuideDismissed] = useState<boolean>(() => hasSeenHomeGuide());
-  const screenFocused = useScreenMotionActive(navigation, false, { initiallySettled: true });
+  const reducedMotion = useReducedMotion();
+  const screenFocused = useScreenMotionActive(navigation, reducedMotion, { initiallySettled: true });
   const homeFocused = screenFocused && active;
   const navigationLocked = useRef(false);
   const galleryLocked = useRef(false);
@@ -222,17 +236,50 @@ export function HomeScreen(props?: HomeScreenProps) {
     return true;
   }, [navigation]);
 
+  const isOfflineHome = !access && commercialStatus === 'unavailable';
+
+  const reconnectNow = useCallback(() => {
+    void probeConnectivity({ force: true, timeoutMs: 2_200 }).then((onlineNow) => {
+      if (onlineNow) {
+        void refreshCommercialAccess();
+      } else {
+        emitAppToast({
+          message: 'Încă nu există conexiune',
+          subtitle: 'Formulele, exersarea, simulările și calculatorul funcționează offline.',
+          tone: 'offline',
+          durationMs: 3_200,
+        });
+      }
+    });
+  }, [refreshCommercialAccess]);
+
+  const notifyOfflinePhotoTool = useCallback(() => {
+    Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+    emitAppToast({
+      message: 'Rezolvarea din poză necesită internet',
+      subtitle: 'Între timp poți folosi Formule, Exersare, Simulări și Calculatorul.',
+      tone: 'offline',
+      actionLabel: 'Reîncearcă',
+      onAction: reconnectNow,
+      durationMs: 3_800,
+    });
+  }, [reconnectNow]);
+
   const openCapture = useCallback(() => {
     if (navigationLocked.current || galleryLocked.current) return;
+    if (isOfflineHome || isLikelyOffline()) {
+      notifyOfflinePhotoTool();
+      return;
+    }
     cancelPendingWarmup();
     navigationLocked.current = true;
     beginAppTransition();
     if (!resume()) navigation.navigate('Capture', { mode });
-  }, [cancelPendingWarmup, mode, navigation, resume]);
+  }, [cancelPendingWarmup, isOfflineHome, mode, navigation, notifyOfflinePhotoTool, resume]);
 
   useEffect(() => {
     if (!captureActionRef) return undefined;
-    if (!access) {
+    if (!access && !isOfflineHome) {
       captureActionRef.current = null;
       return undefined;
     }
@@ -242,7 +289,7 @@ export function HomeScreen(props?: HomeScreenProps) {
         captureActionRef.current = null;
       }
     };
-  }, [access, captureActionRef, openCapture]);
+  }, [access, captureActionRef, isOfflineHome, openCapture]);
 
   const openMath = useCallback(() => {
     if (navigationLocked.current || galleryLocked.current) return;
@@ -266,11 +313,17 @@ export function HomeScreen(props?: HomeScreenProps) {
 
   const openGallery = useCallback(async () => {
     if (galleryLocked.current || navigationLocked.current) return;
+    if (isOfflineHome || isLikelyOffline()) {
+      notifyOfflinePhotoTool();
+      return;
+    }
     cancelPendingWarmup();
     if (getPreparedPendingAnalysis()) {
       navigationLocked.current = true;
-      beginAppTransition();
-      if (resume()) return;
+      if (resume()) {
+        beginAppTransition();
+        return;
+      }
       navigationLocked.current = false;
     }
     galleryLocked.current = true;
@@ -327,7 +380,7 @@ export function HomeScreen(props?: HomeScreenProps) {
       galleryLocked.current = false;
       if (mounted.current) setGalleryBusy(false);
     }
-  }, [cancelPendingWarmup, mode, navigation, resume]);
+  }, [cancelPendingWarmup, isOfflineHome, mode, navigation, notifyOfflinePhotoTool, resume]);
 
   const handleOpenGallery = useCallback(() => {
     void openGallery();
@@ -335,10 +388,14 @@ export function HomeScreen(props?: HomeScreenProps) {
 
   const openAllowance = useCallback(() => {
     if (navigationLocked.current || galleryLocked.current) return;
+    if (isOfflineHome) {
+      reconnectNow();
+      return;
+    }
     navigationLocked.current = true;
     beginAppTransition();
     navigation.navigate('Paywall', { source: 'home', ...(access ? { access } : {}) });
-  }, [access, navigation]);
+  }, [access, isOfflineHome, navigation, reconnectNow]);
 
   const openSettings = useCallback(() => {
     if (navigationLocked.current || galleryLocked.current) return;
@@ -364,7 +421,7 @@ export function HomeScreen(props?: HomeScreenProps) {
     });
   }, [navigation, pausedExam]);
 
-  if (!access) {
+  if (!access && commercialStatus !== 'unavailable') {
     return <ReadinessScreen
       busy={commercialStatus === 'resolving'}
       manageStatusBar={!embedded}
@@ -376,7 +433,7 @@ export function HomeScreen(props?: HomeScreenProps) {
     />;
   }
 
-  const allowance = allowancePresentation(access);
+  const allowance = access ? allowancePresentation(access) : offlineAllowancePresentation();
   const pendingKind = pendingAnalysis
     ? (pendingAnalysis.schemaVersion === 3 ? 'written' : 'photo')
     : null;
@@ -390,15 +447,19 @@ export function HomeScreen(props?: HomeScreenProps) {
       galleryBusy={galleryBusy}
       galleryError={galleryError}
       allowance={allowance}
-      resetAt={access.resetAt}
-      remaining={access.remaining}
-      limit={access.limit}
+      resetAt={access?.resetAt ?? null}
+      remaining={access ? access.remaining : 1}
+      limit={access ? access.limit : 1}
       premiumActive={Boolean(access?.premium.active)}
       latestLessonTitle={notebookPreview.latestTitle}
       savedLessonsCount={notebookPreview.count}
       studyTrackLabel={studyTrackLabel}
       studyTrackChosen={studyTrackChosen}
       streakDays={streakDays}
+      streakDoneToday={streakDoneToday}
+      dailyXp={dailyXp}
+      shieldsAvailable={shieldsAvailable}
+      isEveningAtRisk={isEveningAtRisk}
       wrongCount={wrongCount}
       pausedExam={pausedExam}
       showGuide={!guideDismissed}
@@ -417,6 +478,7 @@ export function HomeScreen(props?: HomeScreenProps) {
       onNotebook={openNotebook}
       onStudy={onOpenStudy}
       onChooseStudyTrack={onChooseStudyTrack}
+      onOpenStreak={onOpenStreak}
       onQuickPractice={openQuickPractice}
       onResumeExam={pausedExam ? openPausedExam : undefined}
       onSettings={openSettings}

@@ -9,6 +9,7 @@ import {
 } from '../../../shared/ui/CachedRelief';
 import { Chip } from '../../../shared/ui/Chip';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
+import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
@@ -97,12 +98,12 @@ export function RemoveFromNotebookModal({
         <Text style={styles.description}>{description}</Text>
 
         {error ? (
-          <View accessibilityRole="alert" style={styles.errorBox}>
-            <MiniGlyph name="wrong" size={14} color={colors.berryDeep} />
-            <Text style={styles.errorText}>
-              Nu am putut actualiza Caietul. Verifică internetul și încearcă din nou.
-            </Text>
-          </View>
+          <InlineNotice
+            tone="error"
+            compact
+            message="Nu am putut actualiza Caietul. Verifică conexiunea la internet și încearcă din nou."
+            style={styles.errorNotice}
+          />
         ) : null}
 
         <PressableScale
@@ -281,25 +282,9 @@ const styles = StyleSheet.create({
     lineHeight: 18.5,
     textAlign: 'center',
   },
-  errorBox: {
+  errorNotice: {
     width: '100%',
-    marginTop: 10,
-    borderRadius: 14,
-    borderWidth: 1.25,
-    borderColor: '#FBC2CC',
-    backgroundColor: colors.roseSoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  errorText: {
-    flex: 1,
-    fontFamily: fonts.bodyBold,
-    color: colors.berryDeep,
-    fontSize: 12,
-    lineHeight: 16.5,
+    marginTop: 12,
   },
   confirmWrap: { width: '100%', marginTop: 16 },
   confirmButton: {

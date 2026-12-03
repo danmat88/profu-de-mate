@@ -8,6 +8,26 @@ function readErrorMessage(error: unknown): string {
   return String((error as { message?: unknown }).message ?? '').trim();
 }
 
+function isOfflineErrorLike(error: unknown): boolean {
+  const code = readErrorCode(error).toLocaleLowerCase('en-US');
+  const message = readErrorMessage(error).toLocaleLowerCase('en-US');
+  if (
+    code === 'offline/unavailable'
+    || code === 'auth/network-request-failed'
+    || code.endsWith('/unavailable')
+    || code === 'unavailable'
+  ) {
+    return true;
+  }
+  return (
+    message.includes('network request failed')
+    || message.includes('failed to fetch')
+    || message.includes('unable to resolve host')
+    || message.includes('no address associated with hostname')
+    || message.includes('internet connection appears to be offline')
+  );
+}
+
 /**
  * Recognizes every cancellation signal that Android Credential Manager,
  * Nitro Google Sign-In, or Firebase Auth can emit when the user closes the
@@ -33,10 +53,16 @@ export function isGoogleSignInCancelledError(error: unknown): boolean {
  * Maps real Google Sign-In and Firebase linking failures to clear, accurate
  * Romanian messages without leaking technical SDK codes or misleading the user.
  */
-export function friendlyGoogleConnectError(error: unknown): string {
+export function friendlyGoogleConnectError(
+  error: unknown,
+  options?: { offline?: boolean },
+): string {
   const code = readErrorCode(error);
   const upperCode = code.toLocaleUpperCase('en-US');
 
+  if (isOfflineErrorLike(error)) {
+    return 'Nu există conexiune la internet. Verifică internetul și încearcă din nou.';
+  }
   if (upperCode === 'PLAY_SERVICES_NOT_AVAILABLE') {
     return 'Serviciile Google Play trebuie actualizate pe acest telefon. Actualizează-le din Google Play și încearcă din nou.';
   }
@@ -47,7 +73,10 @@ export function friendlyGoogleConnectError(error: unknown): string {
     return 'Conectarea cu Google nu este disponibilă în această versiune. Încearcă din nou mai târziu.';
   }
   if (upperCode === 'ONE_TAP_START_FAILED' || upperCode === 'SIGN_IN_REQUIRED') {
-    return 'Nu am găsit un cont Google disponibil pe telefon (conturile supravegheate prin Family Link pot bloca conectarea în aplicații). Poți folosi gratuit aplicația și fără conectare sau poți adăuga un cont eligibil în setările telefonului.';
+    if (options?.offline) {
+      return 'Nu există conexiune la internet. Verifică internetul și încearcă din nou.';
+    }
+    return 'Nu am găsit un cont Google disponibil pe telefon (conturile supravegheate prin Family Link pot bloca conectarea). Poți folosi aplicația și fără conectare sau poți adăuga un cont eligibil din setările telefonului.';
   }
   if (code === 'auth/user-disabled') {
     return 'Acest cont Google este dezactivat și nu poate fi conectat.';

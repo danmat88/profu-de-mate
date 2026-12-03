@@ -1,12 +1,13 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
+import { useTodayDateKey } from '../../../shared/hooks/useTodayDateKey';
 import { useScreenMotionActive } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
@@ -26,6 +27,8 @@ import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { StudyInlineText } from '../../study/components/StudyInlineText';
 import { StudyBlocksView } from '../../study/components/StudyRichContent';
+import { getActiveStreakDays, getDailyXp, usePracticeState } from '../../practice/services/practiceStorage';
+import { DAILY_XP_GOAL } from '../../practice/utils/practiceEngine';
 import { getExamGuide } from '../data/examGuidesCatalog';
 import { getExamSimulationById } from '../data/examSimulationsCatalog';
 import type { ExamSimulationItem } from '../types';
@@ -49,6 +52,10 @@ export function ExamResultScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const motionActive = useScreenMotionActive(navigation, reducedMotion);
+  const [confettiReady, setConfettiReady] = useState(reducedMotion);
+  useEffect(() => {
+    if (motionActive && !confettiReady) setConfettiReady(true);
+  }, [confettiReady, motionActive]);
   const {
     variantId,
     examId,
@@ -67,6 +74,10 @@ export function ExamResultScreen({ navigation, route }: Props) {
   const [inspectEntry, setInspectEntry] = useState<ExamResultItemSummary | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  const { todayKey } = useTodayDateKey();
+  const practiceState = usePracticeState();
+  const streakDays = getActiveStreakDays(practiceState, todayKey);
+  const dailyXp = getDailyXp(practiceState, todayKey);
   const guide = useMemo(() => getExamGuide(examId), [examId]);
   const variant = useMemo(() => getExamSimulationById(variantId), [variantId]);
 
@@ -119,7 +130,10 @@ export function ExamResultScreen({ navigation, route }: Props) {
           <View style={styles.canopyRow}>
             <IconButton
               label="Înapoi"
-              onPress={() => navigation.goBack()}
+              onPress={() => {
+                beginAppTransition();
+                navigation.goBack();
+              }}
               size={42}
               backdrop={(
                 <CachedOutsetShadow
@@ -186,24 +200,34 @@ export function ExamResultScreen({ navigation, route }: Props) {
               <Text style={styles.subSummary}>
                 {awardedPoints} din {maxPoints} puncte ({percent}%) · Timp: {formatElapsed(elapsedSeconds)}
               </Text>
-              <View style={styles.conditionPill}>
-                <CachedSurface
-                  borderRadius={radii.pill}
-                  backgroundColor={pauseCount === 0 ? 'rgba(216, 255, 62, 0.22)' : 'rgba(255, 255, 255, 0.16)'}
-                  borderWidth={1}
-                  borderColor={pauseCount === 0 ? 'rgba(216, 255, 62, 0.56)' : 'rgba(255, 255, 255, 0.30)'}
-                  shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                  padTop={5}
-                  padX={7}
-                  padBottom={9}
-                />
-                <Text style={[styles.conditionPillText, pauseCount === 0 && styles.conditionPillTextReal]}>
-                  {pauseCount === 0
-                    ? '✓ Condiții reale de examen'
-                    : pauseCount === 1
-                      ? '⏸ Cu 1 pauză'
-                      : `⏸ Cu ${pauseCount} pauze`}
-                </Text>
+              <View style={styles.heroMetaPills}>
+                <View style={styles.conditionPill}>
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor={pauseCount === 0 ? 'rgba(216, 255, 62, 0.22)' : 'rgba(255, 255, 255, 0.16)'}
+                    borderWidth={1}
+                    borderColor={pauseCount === 0 ? 'rgba(216, 255, 62, 0.56)' : 'rgba(255, 255, 255, 0.30)'}
+                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
+                  <Text style={[styles.conditionPillText, pauseCount === 0 && styles.conditionPillTextReal]}>
+                    {pauseCount === 0
+                      ? '✓ Condiții reale de examen'
+                      : pauseCount === 1
+                        ? '⏸ Cu 1 pauză'
+                        : `⏸ Cu ${pauseCount} pauze`}
+                  </Text>
+                </View>
+                {streakDays > 0 ? (
+                  <View style={styles.streakResultPill}>
+                    <AppIcon name="streak" size={13} />
+                    <Text style={styles.streakResultText}>
+                      {streakDays} {streakDays === 1 ? 'zi' : 'zile'} · {Math.min(dailyXp, DAILY_XP_GOAL)}/{DAILY_XP_GOAL} XP
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             </View>
 
@@ -221,7 +245,7 @@ export function ExamResultScreen({ navigation, route }: Props) {
                   padBottom={16}
                 />
               </View>
-              {celebrate ? <ConfettiBurst /> : null}
+              {celebrate && confettiReady ? <ConfettiBurst /> : null}
               <Mascot pose={celebrate ? 'cheer' : 'wave'} size={88} active={motionActive} interactive />
             </View>
           </View>
@@ -639,13 +663,36 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 6,
   },
+  heroMetaPills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 1,
+  },
   conditionPill: {
     alignSelf: 'flex-start',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radii.pill,
-    marginTop: 1,
     position: 'relative',
+  },
+  streakResultPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(216, 255, 62, 0.45)',
+  },
+  streakResultText: {
+    fontFamily: fonts.bodyBold,
+    color: '#F6FFD2',
+    fontSize: 11,
+    includeFontPadding: false,
   },
   conditionPillText: {
     fontFamily: fonts.bodyBold,

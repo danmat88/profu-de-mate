@@ -168,6 +168,7 @@ test('cancelling the gallery preserves Home, releases the launch lock and permit
     'expo-image-picker': { launchImageLibraryAsync: () => new Promise(resolve => launches.push(resolve)) },
     'src/features/home/components/HomeSurface.tsx': { HomeSurface: 'HomeSurface' },
     'src/features/home/context/HomeMotionContext.ts': { HomeMotionReadyContext: {} },
+    'src/shared/hooks/useReducedMotion.ts': { useReducedMotion: () => false },
     'src/shared/ui/ReadinessScreen.tsx': {},
     'src/features/access/context/CommercialContext.tsx': { useCommercial: () => ({ access, status: 'ready', refreshIfStale: async () => {} }) },
     'src/features/analysis/services/pendingAnalysis.ts': { getPreparedPendingAnalysis: () => null },

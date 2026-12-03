@@ -18,6 +18,8 @@ const TRANSITION_WATCHDOG_MS = 650;
 type Listener = () => void;
 
 let activeTransition = false;
+let inFlightCount = 0;
+let lastBeginAt = 0;
 let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingEmitFrame: number | null = null;
 const listeners = new Set<Listener>();
@@ -44,7 +46,7 @@ function scheduleSettledRelease() {
   // so incoming screens wake crisply in one coalesced React commit.
   pendingEmitFrame = requestAnimationFrame(() => {
     pendingEmitFrame = null;
-    if (!activeTransition) return;
+    if (!activeTransition || inFlightCount > 0) return;
     activeTransition = false;
     emitTransitionState();
   });
@@ -58,6 +60,8 @@ function clearTransitionWatchdog() {
 }
 
 export function endAppTransition(): void {
+  inFlightCount = Math.max(0, inFlightCount - 1);
+  if (inFlightCount > 0) return;
   clearTransitionWatchdog();
   if (!activeTransition) {
     cancelPendingEmit();
@@ -67,6 +71,14 @@ export function endAppTransition(): void {
 }
 
 export function beginAppTransition(): void {
+  const now = Date.now();
+  // Coalesce a manual tap pre-arm and its native transitionStart (<120ms apart)
+  // into a single in-flight slot, while ref-counting overlapping transitions so
+  // an outgoing card transitionEnd never releases a newer incoming transition.
+  if (!activeTransition || inFlightCount === 0 || now - lastBeginAt > 120) {
+    inFlightCount += 1;
+  }
+  lastBeginAt = now;
   clearTransitionWatchdog();
   cancelPendingEmit();
   // Set activeTransition synchronously so newly mounting destination screens
@@ -76,6 +88,7 @@ export function beginAppTransition(): void {
   watchdogTimer = setTimeout(() => {
     watchdogTimer = null;
     cancelPendingEmit();
+    inFlightCount = 0;
     if (!activeTransition) return;
     activeTransition = false;
     emitTransitionState();
@@ -89,7 +102,7 @@ export function beginAppTransition(): void {
  * 1. The moment a transition starts (tap or native transitionStart), activeTransition
  *    becomes true immediately so incoming screens mount paused on Frame 0 without
  *    stalling the outgoing screen with a Frame-0/Frame-1 re-render.
- * 2. Strictly after native transitionEnd settles (2 RAFs + 60ms), activeTransition
+ * 2. Strictly after native transitionEnd settles (1 VSync frame), activeTransition
  *    flips back to false, waking ONLY the newly focused destination screen in one
  *    clean commit.
  */
@@ -97,6 +110,7 @@ export function TransitionMotionProvider({ children }: { children: ReactNode }) 
   useEffect(() => () => {
     clearTransitionWatchdog();
     cancelPendingEmit();
+    inFlightCount = 0;
     activeTransition = false;
   }, []);
 

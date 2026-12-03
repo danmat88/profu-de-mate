@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ActionToastState } from '../ui/ActionToast';
+import type { ActionToastIcon, ActionToastState } from '../ui/ActionToast';
 
 export type ShowToastInput = {
   message: string;
   subtitle?: string;
   tone?: ActionToastState['tone'];
+  icon?: ActionToastIcon;
   actionLabel?: string;
   onAction?: () => void;
   durationMs?: number;
+  bottomOffset?: number;
 };
+
+function resolveDefaultDuration(input: ShowToastInput): number {
+  if (input.durationMs !== undefined) return input.durationMs;
+  if (input.actionLabel) return 3600;
+  if (input.tone === 'error' || input.tone === 'warning' || input.tone === 'offline') return 3400;
+  if (input.tone === 'streak') return 3000;
+  return 2200;
+}
 
 /**
  * Manages auto-dismissing ActionToast notifications with:
@@ -35,7 +45,7 @@ export function useActionToast() {
       timerRef.current = null;
     }
     const id = ++seqRef.current;
-    const durationMs = input.durationMs ?? (input.actionLabel ? 3400 : 2200);
+    const durationMs = resolveDefaultDuration(input);
     let actionHandled = false;
 
     const wrappedAction = input.onAction
@@ -60,9 +70,11 @@ export function useActionToast() {
       message: input.message,
       subtitle: input.subtitle,
       tone: input.tone,
+      icon: input.icon,
       actionLabel: input.actionLabel,
       onAction: wrappedAction,
       durationMs,
+      bottomOffset: input.bottomOffset,
     });
 
     timerRef.current = setTimeout(() => {

@@ -4,6 +4,7 @@ import { collection, doc, getFirestore, onSnapshot, orderBy, query, serverTimest
 import type { MathAnalysis, StoredLesson } from '../../../shared/types';
 import { isMathAnalysis } from '../../math/utils/mathContent';
 import { firebaseUserSessionKey, initializeFirebaseServices } from '../../../shared/services/firebase';
+import { isLikelyOffline } from '../../../shared/services/connectivity';
 
 type LessonListener = (lessons: StoredLesson[]) => void;
 type LessonErrorListener = (error: Error) => void;
@@ -128,21 +129,24 @@ async function openDirectFavoriteLessonsSubscription(
     if (generation !== cacheGeneration || firebaseUserSessionKey(getAuth(getApp()).currentUser) !== sessionKey) return;
     let refreshedInBatch = 0;
     const now = Date.now();
-    for (const snapshotDoc of snapshot.docs) {
-      if (refreshedInBatch >= MAX_RETENTION_REFRESHES_PER_SNAPSHOT) break;
-      const data = snapshotDoc.data() as { isFavorite?: unknown; expiresAt?: { toMillis?: () => number } };
-      const refreshKey = `${sessionKey}:${snapshotDoc.id}`;
-      if (data.isFavorite !== true || now - (retentionRefreshes.get(refreshKey) ?? 0) < DAY_MS) continue;
-      const expiresAt = data.expiresAt?.toMillis?.() ?? 0;
-      if (expiresAt > now + RETENTION_REFRESH_WINDOW_MS) continue;
+    const fromCache = Boolean((snapshot as { metadata?: { fromCache?: boolean } }).metadata?.fromCache);
+    if (!fromCache && !isLikelyOffline()) {
+      for (const snapshotDoc of snapshot.docs) {
+        if (refreshedInBatch >= MAX_RETENTION_REFRESHES_PER_SNAPSHOT) break;
+        const data = snapshotDoc.data() as { isFavorite?: unknown; expiresAt?: { toMillis?: () => number } };
+        const refreshKey = `${sessionKey}:${snapshotDoc.id}`;
+        if (data.isFavorite !== true || now - (retentionRefreshes.get(refreshKey) ?? 0) < DAY_MS) continue;
+        const expiresAt = data.expiresAt?.toMillis?.() ?? 0;
+        if (expiresAt > now + RETENTION_REFRESH_WINDOW_MS) continue;
 
-      refreshedInBatch += 1;
-      retentionRefreshes.set(refreshKey, now);
-      void updateDoc(snapshotDoc.ref, {
-        isFavorite: true,
-        expiresAt: Timestamp.fromMillis(now + SAVED_RETENTION_MS),
-        updatedAt: serverTimestamp(),
-      }).catch(() => retentionRefreshes.delete(refreshKey));
+        refreshedInBatch += 1;
+        retentionRefreshes.set(refreshKey, now);
+        void updateDoc(snapshotDoc.ref, {
+          isFavorite: true,
+          expiresAt: Timestamp.fromMillis(now + SAVED_RETENTION_MS),
+          updatedAt: serverTimestamp(),
+        }).catch(() => retentionRefreshes.delete(refreshKey));
+      }
     }
 
     snapshot.docChanges().forEach((change) => {
@@ -310,6 +314,17 @@ export async function setLessonFavorite(lessonId: string, isFavorite: boolean): 
     expiresAt: Timestamp.fromMillis(Date.now() + (isFavorite ? SAVED_RETENTION_MS : 7 * DAY_MS)),
     updatedAt: serverTimestamp(),
   });
+  // When offline, Firestore persists the mutation to local cache immediately
+  // and synchronizes automatically once network returns — do not stall UI for 1.8s.
+  if (isLikelyOffline()) {
+    if (!isFavorite && favoriteLessonsCache && favoriteLessonsCacheSessionKey === sessionKey) {
+      favoriteLessonsCache = favoriteLessonsCache.filter((item) => item.id !== lessonId);
+      notifyCacheListeners();
+    }
+    notifyFavoriteChangeListeners(lessonId, isFavorite);
+    void writePromise.catch(() => undefined);
+    return;
+  }
   // Firestore offline persistence updates local cache and live snapshots
   // immediately, while updateDoc's Promise stays pending until the device
   // regains network. Bound the wait so offline favorite/remove actions never

@@ -39,12 +39,13 @@ export function friendlyAnalysisError(error: unknown): string {
     return 'Analiza a durat prea mult. Încearcă din nou peste câteva momente.';
   }
   if (
-    code.includes('unavailable')
+    code === 'offline/unavailable'
+    || code.includes('unavailable')
     || code.includes('network-request-failed')
     || message.includes('network request failed')
     || message.includes('failed to fetch')
   ) {
-    return 'Nu există conexiune la internet. Verifică rețeaua și încearcă din nou.';
+    return 'Nu există conexiune la internet. Verifică conexiunea și încearcă din nou.';
   }
   if (code.includes('internal') || code.includes('unknown')) {
     return 'A apărut o problemă temporară. Încearcă din nou peste câteva momente.';
