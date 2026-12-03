@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import {
   applyNativeNetworkSnapshot,
@@ -82,4 +84,24 @@ test('all AI error mappers render honest offline copy instead of asking to resta
   const offlinePill = offlineAllowancePresentation();
   assert.equal(offlinePill.label, 'Mod offline');
   assert.equal(offlinePill.note, 'OFFLINE');
+});
+
+test('regression guards: no offline Home strobe loop, no clipped toasts, and nav-bar safe overlays', () => {
+  const root = process.cwd();
+  const read = (rel: string) => readFileSync(resolve(root, rel), 'utf8');
+
+  const actionToast = read('src/shared/ui/ActionToast.tsx');
+  assert.match(actionToast, /pillWrap:\s*\{[\s\S]*?maxWidth:\s*'100%'/, 'ActionToast pillWrap must never overflow narrow phones with a fixed 420px width');
+
+  const homeScreen = read('src/features/home/screens/HomeScreen.tsx');
+  assert.match(homeScreen, /useConnectivity/, 'HomeScreen must subscribe live to connectivity changes');
+  assert.match(homeScreen, /homeSurfaceShownOnce/, 'HomeScreen must latch mounted HomeSurface so retries never flash ReadinessScreen');
+  assert.match(homeScreen, /if\s*\(!isLikelyOffline\(\)\)\s*\{\s*void refreshCommercialAccessIfStale\(\);/, 'HomeScreen warmup must skip commercial refresh while offline');
+
+  const commercialCtx = read('src/features/access/context/CommercialContext.tsx');
+  assert.match(commercialCtx, /if\s*\(isLikelyOffline\(\)\)\s*\{[\s\S]{0,220}return Promise\.resolve/, 'CommercialContext must short-circuit refresh when offline');
+  assert.match(commercialCtx, /statusRef\.current\s*!==\s*'unavailable'/, 'CommercialContext must not bounce unavailable -> resolving during retries');
+
+  const busyDock = read('src/shared/ui/BusyDockOverlay.tsx');
+  assert.match(busyDock, /Math\.max\(bottomOffset,\s*68\)/, 'BusyDockOverlay must clear Android 3-button navigation bar');
 });

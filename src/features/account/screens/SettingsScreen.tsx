@@ -10,12 +10,13 @@ import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { legalDocument } from '../../../shared/config/legal';
 import { beginAppTransition, useTransitionMotion } from '../../../shared/context/TransitionMotionContext';
 import { useActionToast } from '../../../shared/hooks/useActionToast';
+import { useConnectivity } from '../../../shared/hooks/useConnectivity';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
 import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled';
 import { SILKY_EASE_OUT } from '../../../shared/motion/nativeMotion';
 import { getAppVersionLabel } from '../../../shared/services/appInfo';
-import { isLikelyOffline } from '../../../shared/services/connectivity';
+import { isLikelyOffline, isOfflineError, probeConnectivity } from '../../../shared/services/connectivity';
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii } from '../../../shared/theme';
@@ -242,7 +243,7 @@ export function SettingsScreen({ navigation }: Props) {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [disconnectingGoogle, setDisconnectingGoogle] = useState(false);
   const [logoutFinishedInSheet, setLogoutFinishedInSheet] = useState(false);
-  const [accountError, setAccountError] = useState<string | null>(null);
+  const { online } = useConnectivity();
   const { toast, showToast, hideToast } = useActionToast();
   const {
     access,
@@ -269,7 +270,6 @@ export function SettingsScreen({ navigation }: Props) {
   useEffect(() => {
     if (previousGoogleState.current === hasGoogleAccount) return undefined;
     previousGoogleState.current = hasGoogleAccount;
-    if (hasGoogleAccount) setAccountError(null);
     if (reducedMotion) return undefined;
     identityPulse.stopAnimation();
     identityPulse.setValue(0.985);
@@ -336,21 +336,29 @@ export function SettingsScreen({ navigation }: Props) {
   const isInteractionLocked = () => (
     accountBusy || connectLocked.current || logoutLocked.current || deletionLocked.current
   );
-  const accountLabel = access?.premium.active
-    ? access.premium.tier === 'max' ? 'PROFU’ MAX' : 'PROFU’ PRO'
-    : hasGoogleAccount ? 'CONT GOOGLE CONECTAT' : 'SPAȚIUL TĂU';
-  const accountTitle = !access
-    ? hasGoogleAccount ? 'Caietul tău, în contul tău' : 'Setările tale, într-un singur loc'
-    : access.premium.active
-      ? `${access.premium.tier === 'max' ? 'Profu’ Max' : 'Profu’ Pro'} și Caietul sunt pe contul tău`
+  const accountLabel = !online
+    ? access?.premium.active
+      ? access.premium.tier === 'max' ? 'PROFU’ MAX · OFFLINE' : 'PROFU’ PRO · OFFLINE'
+      : 'MOD OFFLINE'
+    : access?.premium.active
+      ? access.premium.tier === 'max' ? 'PROFU’ MAX' : 'PROFU’ PRO'
+      : hasGoogleAccount ? 'CONT GOOGLE CONECTAT' : 'SPAȚIUL TĂU';
+  const accountTitle = !online
+    ? 'Fără conexiune la internet'
+    : !access
+      ? hasGoogleAccount ? 'Caietul tău, în contul tău' : 'Setările tale, într-un singur loc'
+      : access.premium.active
+        ? `${access.premium.tier === 'max' ? 'Profu’ Max' : 'Profu’ Pro'} și Caietul sunt pe contul tău`
+        : access.identity === 'google'
+          ? 'Caietul poate fi recuperat'
+          : 'Caietul este legat de această instalare';
+  const accountText = !online
+    ? 'Formulele, exersarea, simulările și calculatorul merg offline. Sincronizarea contului și acțiunile AI revin automat când ai din nou internet.'
+    : !access
+      ? accessLoading ? 'Poți folosi setările cât timp limita de azi se actualizează în fundal.' : 'Limita de azi nu este disponibilă momentan. Verifică internetul pentru actualizare.'
       : access.identity === 'google'
-        ? 'Caietul poate fi recuperat'
-        : 'Caietul este legat de această instalare';
-  const accountText = !access
-    ? accessLoading ? 'Poți folosi setările cât timp limita de azi se actualizează în fundal.' : 'Limita de azi nu este disponibilă momentan. Verifică internetul pentru actualizare.'
-    : access.identity === 'google'
-      ? `Ai ${access.remaining} din ${formatRoCount(access.limit, 'acțiune AI disponibilă', 'acțiuni AI disponibile')} astăzi. Contul Google păstrează Caietul și abonamentul pe toate telefoanele.`
-      : `Ai ${access.remaining} din ${formatRoCount(access.limit, 'acțiune AI gratuită', 'acțiuni AI gratuite')} astăzi. Conectează-te cu Google pentru sincronizarea Caietului și pentru Pro sau Max.`;
+        ? `Ai ${access.remaining} din ${formatRoCount(access.limit, 'acțiune AI disponibilă', 'acțiuni AI disponibile')} astăzi. Contul Google păstrează Caietul și abonamentul pe toate telefoanele.`
+        : `Ai ${access.remaining} din ${formatRoCount(access.limit, 'acțiune AI gratuită', 'acțiuni AI gratuite')} astăzi. Conectează-te cu Google pentru sincronizarea Caietului și pentru Pro sau Max.`;
 
   useEffect(() => {
     if (!accountBusy && !deleteComplete) return undefined;
@@ -368,9 +376,18 @@ export function SettingsScreen({ navigation }: Props) {
 
   const connectAccount = async () => {
     if (isInteractionLocked()) return;
+    if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+      Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+      showToast({
+        message: 'Conectarea Google necesită internet',
+        subtitle: 'Verifică conexiunea și încearcă din nou.',
+        tone: 'offline',
+        durationMs: 3_200,
+      });
+      return;
+    }
     connectLocked.current = true;
     setConnectingGoogle(true);
-    setAccountError(null);
     hideToast();
     try {
       const next = await connectGoogle();
@@ -381,8 +398,14 @@ export function SettingsScreen({ navigation }: Props) {
     } catch (error) {
       if (isGoogleSignInCancelledError(error)) return;
       recordDiagnosticError('google_connect', error);
-      setAccountError(friendlyGoogleConnectError(error, { offline: isLikelyOffline() }));
-      Haptics.notification(Haptics.NotificationFeedbackType.Error);
+      const offline = isOfflineError(error) || isLikelyOffline();
+      showToast({
+        message: offline ? 'Conectarea Google necesită internet' : friendlyGoogleConnectError(error, { offline: false }),
+        subtitle: offline ? 'Verifică conexiunea și încearcă din nou.' : undefined,
+        tone: offline ? 'offline' : 'error',
+        durationMs: 3_600,
+      });
+      Haptics.notification(offline ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Error);
     } finally {
       connectLocked.current = false;
       setConnectingGoogle(false);
@@ -406,6 +429,11 @@ export function SettingsScreen({ navigation }: Props) {
 
   const deleteData = async () => {
     if (isInteractionLocked()) return;
+    if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+      setDeleteError('Ștergerea datelor necesită conexiune la internet. Verifică Wi-Fi sau datele mobile și încearcă din nou.');
+      Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
     deletionLocked.current = true;
     setDeleting(true);
     setDeleteError(null);
@@ -436,9 +464,19 @@ export function SettingsScreen({ navigation }: Props) {
 
   const disconnectAccount = async () => {
     if (isInteractionLocked()) return;
+    if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+      setConfirmLogout(false);
+      Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+      showToast({
+        message: 'Deconectarea necesită internet',
+        subtitle: 'Încearcă din nou când revii online.',
+        tone: 'offline',
+        durationMs: 3_200,
+      });
+      return;
+    }
     logoutLocked.current = true;
     setDisconnectingGoogle(true);
-    setAccountError(null);
     hideToast();
     try {
       await disconnectGoogle();
@@ -448,9 +486,15 @@ export function SettingsScreen({ navigation }: Props) {
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
       recordDiagnosticError('google_disconnect', error);
-      setAccountError('Nu am putut închide sesiunea. Încearcă din nou.');
+      const offline = isOfflineError(error) || isLikelyOffline();
       setConfirmLogout(false);
-      Haptics.notification(Haptics.NotificationFeedbackType.Error);
+      showToast({
+        message: offline ? 'Deconectarea necesită internet' : 'Nu am putut închide sesiunea.',
+        subtitle: offline ? 'Încearcă din nou când revii online.' : 'Verifică conexiunea și încearcă din nou.',
+        tone: offline ? 'offline' : 'error',
+        durationMs: 3_400,
+      });
+      Haptics.notification(offline ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Error);
     } finally {
       logoutLocked.current = false;
       setDisconnectingGoogle(false);
@@ -497,14 +541,14 @@ export function SettingsScreen({ navigation }: Props) {
                 <View style={styles.identityCopy}>
                   <Chip
                     label={accountLabel}
-                    tone={access?.premium.active ? 'lime' : hasGoogleAccount ? 'cyanSoft' : 'violetSoft'}
-                    outlined={Boolean(access?.premium.active)}
+                    tone={!online ? 'cyanSoft' : access?.premium.active ? 'lime' : hasGoogleAccount ? 'cyanSoft' : 'violetSoft'}
+                    outlined={Boolean(online && access?.premium.active)}
                   />
                   <Text style={styles.identityTitle}>{accountTitle}</Text>
                   <Text style={styles.identityText}>{accountText}</Text>
                 </View>
               </View>
-              {access?.resetAt ? (
+              {online && access?.resetAt ? (
                 <QuotaResetTimer
                   resetAt={access.resetAt}
                   remaining={access.remaining}
@@ -520,14 +564,30 @@ export function SettingsScreen({ navigation }: Props) {
           </Animated.View>
 
           <View style={styles.accountGroup}>
-            {!accessLoading && !access ? (
+            {!accessLoading && (!access || !online) ? (
               <PressableScale
                 accessibilityRole="button"
                 disabled={accountBusy}
                 dimWhenDisabled={false}
                 pressedScale={0.97}
                 haptic="selection"
-                onPress={() => { if (!isInteractionLocked()) void refresh(); }}
+                onPress={() => {
+                  if (isInteractionLocked()) return;
+                  void (async () => {
+                    const reachable = await probeConnectivity({ force: true, timeoutMs: 2_000 });
+                    if (!reachable) {
+                      Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+                      showToast({
+                        message: 'Nu ai conexiune la internet',
+                        subtitle: 'Verifică Wi-Fi sau datele mobile și încearcă din nou.',
+                        tone: 'offline',
+                        durationMs: 3_000,
+                      });
+                      return;
+                    }
+                    await refresh();
+                  })();
+                }}
                 backdrop={
                   <CachedOutsetShadow
                     borderRadius={radii.pill}
@@ -541,7 +601,7 @@ export function SettingsScreen({ navigation }: Props) {
               >
                 <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cyanSoftInset} />
                 <MiniGlyph name="spark" size={16} color={colors.ink} />
-                <Text style={styles.accountRetryText}>Verifică din nou</Text>
+                <Text style={styles.accountRetryText}>{online ? 'Verifică din nou' : 'Verifică conexiunea'}</Text>
               </PressableScale>
             ) : null}
 
@@ -602,10 +662,6 @@ export function SettingsScreen({ navigation }: Props) {
               </PorcelainGroup>
             </View>
           </View>
-
-          {accountError ? (
-            <InlineNotice tone="error" message={accountError} />
-          ) : null}
 
           <View pointerEvents={accountBusy ? 'none' : 'auto'} style={styles.sectionBlock}>
             <SettingsSectionTitle tone={colors.violet}>Profil de studiu</SettingsSectionTitle>
@@ -762,12 +818,12 @@ export function SettingsScreen({ navigation }: Props) {
       <BusyDockOverlay
         visible={showBusyPill}
         label={busyStatusLabel}
-        bottomOffset={Math.max(insets.bottom, 14) + 12}
+        bottomOffset={Math.max(insets.bottom, 48) + 20}
       />
 
       <ActionToast
         toast={showBusyPill ? null : toast}
-        bottomOffset={Math.max(insets.bottom, 14) + 12}
+        bottomOffset={Math.max(insets.bottom, 48) + 18}
         onDismiss={hideToast}
       />
 
@@ -851,7 +907,7 @@ export function SettingsScreen({ navigation }: Props) {
               <Text style={styles.confirmTitle}>{deletionConfirmTitle}</Text>
               <Text style={styles.confirmText}>{deletionConfirmText}</Text>
               {deleteError ? (
-                <InlineNotice tone="error" message={deleteError} compact style={styles.confirmErrorNotice} />
+                <InlineNotice tone={online ? 'error' : 'offline'} message={deleteError} compact style={styles.confirmErrorNotice} />
               ) : null}
               <PressableScale
                 accessibilityRole="button"

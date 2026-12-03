@@ -157,23 +157,24 @@ export function friendlyAiPracticeError(error: unknown): string {
     return 'Sesiunea aplicației nu a pornit. Închide aplicația, apoi deschide-o din nou.';
   }
   if (code.includes('resource-exhausted')) {
-    return 'Ai atins limita temporară pentru generarea de exerciții AI. Încearcă din nou peste puțin timp sau folosește testele rapide offline.';
+    return 'Ai atins limita temporară pentru Profu’ AI. Încearcă din nou peste câteva minute.';
   }
   if (code.includes('aborted') || code.includes('already-exists')) {
     return 'Exercițiul AI este încă în curs de generare. Așteaptă câteva secunde și încearcă din nou.';
   }
   if (code.includes('deadline-exceeded') || message.includes('timed out') || message.includes('timeout')) {
-    return 'Generarea a durat prea mult. Încearcă din nou sau folosește testele rapide offline.';
+    return 'Generarea a durat prea mult. Încearcă din nou peste câteva momente.';
   }
   if (
-    code.includes('unavailable')
+    code === 'offline/unavailable'
+    || code.includes('unavailable')
     || code.includes('network')
     || message.includes('network request failed')
     || message.includes('failed to fetch')
   ) {
-    return 'Conexiunea nu răspunde acum. Verifică internetul sau încearcă un test rapid offline.';
+    return 'Nu există conexiune la internet. Verifică conexiunea și încearcă din nou.';
   }
-  return 'Nu am putut genera exercițiul AI acum. Încearcă din nou sau folosește testele rapide.';
+  return 'Nu am putut genera exercițiul AI acum. Încearcă din nou peste câteva momente.';
 }
 
 export const AI_PRACTICE_TIMEOUT_MS = 75_000;

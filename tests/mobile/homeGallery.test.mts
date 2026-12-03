@@ -168,6 +168,9 @@ test('cancelling the gallery preserves Home, releases the launch lock and permit
     'expo-image-picker': { launchImageLibraryAsync: () => new Promise(resolve => launches.push(resolve)) },
     'src/features/home/components/HomeSurface.tsx': { HomeSurface: 'HomeSurface' },
     'src/features/home/context/HomeMotionContext.ts': { HomeMotionReadyContext: {} },
+    'src/shared/hooks/useConnectivity.ts': {
+      useConnectivity: () => ({ online: true, checked: true, checking: false, lastCheckedAt: 0, checkNow: async () => true }),
+    },
     'src/shared/hooks/useReducedMotion.ts': { useReducedMotion: () => false },
     'src/shared/ui/ReadinessScreen.tsx': {},
     'src/features/access/context/CommercialContext.tsx': { useCommercial: () => ({ access, status: 'ready', refreshIfStale: async () => {} }) },
@@ -442,6 +445,9 @@ test('Home surfaces paused exam simulation above practice/mistakes and keeps hea
   assert.equal(resumed, 1);
   assert.equal(practiced, 0);
 
-  const infoPill = find(tree, node => node.type === 'Text' && node.props?.children === '4/18 · ⏱ 1:42:00');
+  const infoPill = find(
+    tree,
+    node => node.type === 'Text' && typeof node.props?.children === 'string' && node.props.children.replace(/\u00A0/g, ' ') === '4/18 · ⏱ 1:42:00',
+  );
   assert.ok(infoPill, 'paused exam card shows answered count and remaining timer');
 });

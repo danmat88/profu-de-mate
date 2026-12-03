@@ -111,6 +111,8 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
   const [access, setAccess] = useState<CommercialAccess | null>(initialAccess);
   const [startupReady, setStartupReady] = useState(Boolean(initialAccess));
   const [status, setStatus] = useState<CommercialStatus>(initialAccess ? 'ready' : initiallyOffline ? 'unavailable' : 'resolving');
+  const statusRef = useRef<CommercialStatus>(status);
+  statusRef.current = status;
   const [refreshing, setRefreshing] = useState(false);
   const [identityTransitionBusy, setIdentityTransitionBusy] = useState(false);
   const accessRef = useRef<CommercialAccess | null>(initialAccess);
@@ -159,8 +161,22 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
     const activeRequest = refreshInFlight.current;
     if (activeRequest?.generation === generation) return activeRequest.promise;
 
+    if (isLikelyOffline()) {
+      if (!accessRef.current && statusRef.current !== 'unavailable') {
+        statusRef.current = 'unavailable';
+        setStatus('unavailable');
+      }
+      markStartupReady();
+      return Promise.resolve(accessRef.current);
+    }
+
     setRefreshing(true);
-    if (!accessRef.current) setStatus('resolving');
+    // Keep already-shown Offline Mode ('unavailable') mounted without flashing
+    // back into 'resolving' / ReadinessScreen during a reconnect attempt.
+    if (!accessRef.current && statusRef.current !== 'unavailable') {
+      statusRef.current = 'resolving';
+      setStatus('resolving');
+    }
     const request = getCommercialAccess()
       .then((next) => {
         if (!isCurrentCommercialRefreshGeneration(generation, identityGeneration.current)) return null;
@@ -194,6 +210,9 @@ export function CommercialProvider({ children, initialAccess = null, initialVeri
   }, [applyServerAccess, markStartupReady, syncAuthUiState]);
 
   const refreshIfStale = useCallback((): Promise<CommercialAccess | null> => {
+    if (isLikelyOffline()) {
+      return Promise.resolve(accessRef.current);
+    }
     if (!shouldAutomaticallyRefreshCommercialAccess({
       now: Date.now(),
       lastSuccessfulRefreshAt: lastSuccessfulRefreshAt.current,

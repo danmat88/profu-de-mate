@@ -24,7 +24,8 @@ import { useTransitionSettled } from '../../../shared/hooks/useTransitionSettled
 import { SILKY_EASE_OUT } from '../../../shared/motion/nativeMotion';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { initializeVerifiedFirebaseServices } from '../../../shared/services/firebase';
-import { isLikelyOffline, probeConnectivity } from '../../../shared/services/connectivity';
+import { isLikelyOffline, isOfflineError, probeConnectivity } from '../../../shared/services/connectivity';
+import { emitAppToast } from '../../../shared/services/toastBus';
 import { withDeadline } from '../../../shared/utils/latestTask';
 import * as Haptics from '../../../shared/services/haptics';
 import {
@@ -40,7 +41,6 @@ import type {
 } from '../../../shared/types';
 import { AiBlockingOverlay } from '../../../shared/ui/AiBlockingOverlay';
 import { AppIcon } from '../../../shared/ui/AppIcon';
-import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import {
   CachedInsetRelief,
   CachedOutsetShadow,
@@ -235,7 +235,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   const [explanationEverOpened, setExplanationEverOpened] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [similarBusy, setSimilarBusy] = useState(false);
-  const [similarError, setSimilarError] = useState<string | null>(null);
   const [explainAiBusy, setExplainAiBusy] = useState(false);
   const [appBackgrounded, setAppBackgrounded] = useState(false);
 
@@ -536,7 +535,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     setSubmitted(false);
     setLastCorrect(false);
     setShowHint(false);
-    setSimilarError(null);
   }, [cancelPendingKeyboardAction, currentIndex]);
 
   const handleRetryCurrentQuestion = useCallback(() => {
@@ -555,7 +553,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     setSubmitted(false);
     setLastCorrect(false);
     setShowHint(false);
-    setSimilarError(null);
     scrollRef.current?.scrollTo({ y: 0, animated: !reducedMotion });
   }, [aiBusy, cancelPendingKeyboardAction, currentIndex, currentQuestion, reducedMotion]);
 
@@ -628,18 +625,34 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     navigation.navigate('FormulaDetail', { formulaId: linkedFormula.id });
   }, [aiBusy, linkedFormula, navigation]);
 
+  const showAiToast = useCallback((message: string, tone: 'offline' | 'warning' | 'error', subtitle?: string) => {
+    emitAppToast({
+      message,
+      subtitle,
+      tone,
+      bottomOffset: Math.max(insets.bottom, 16) + 86,
+      durationMs: 3_400,
+    });
+  }, [insets.bottom]);
+
   const handleCancelExplainAi = useCallback(() => {
     if (!explainAiBusy) return;
     explainRequestSeqRef.current += 1;
     aiLockRef.current = false;
     setExplainAiBusy(false);
-    setSimilarError('Pregătirea lecției a fost anulată. Încearcă din nou când conexiunea este stabilă.');
+    showAiToast('Pregătirea lecției a fost anulată', 'warning', 'Încearcă din nou când conexiunea este stabilă.');
     Haptics.selection();
-  }, [explainAiBusy]);
+  }, [explainAiBusy, showAiToast]);
 
   const handleExplainWithAiLesson = async () => {
     if (!currentQuestion?.editorLatex || aiLockRef.current || aiBusy) return;
     Keyboard.dismiss();
+    if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+      if (!mountedRef.current) return;
+      Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+      showAiToast('Lecția AI necesită internet', 'offline', 'Poți continua exercițiile și explicațiile offline.');
+      return;
+    }
     if (access && !access.canAnalyze) {
       beginAppTransition();
       navigation.navigate('Paywall', { source: 'quota', access });
@@ -648,11 +661,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     const requestSeq = ++explainRequestSeqRef.current;
     aiLockRef.current = true;
     setExplainAiBusy(true);
-    setSimilarError(null);
     try {
-      if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
-        throw Object.assign(new Error('offline'), { code: 'offline/unavailable' });
-      }
       const user = await withDeadline(
         initializeVerifiedFirebaseServices(),
         12_000,
@@ -673,7 +682,8 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       if (!mountedRef.current || explainRequestSeqRef.current !== requestSeq) return;
       aiLockRef.current = false;
       setExplainAiBusy(false);
-      setSimilarError('Nu putem porni lecția AI fără conexiune la internet.');
+      Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+      showAiToast('Lecția AI necesită internet', 'offline', 'Poți continua exercițiile și explicațiile offline.');
     }
   };
 
@@ -682,13 +692,19 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     similarRequestSeqRef.current += 1;
     aiLockRef.current = false;
     setSimilarBusy(false);
-    setSimilarError('Generarea a fost anulată. Dacă serverul a procesat deja cererea, acțiunea AI poate rămâne consumată.');
+    showAiToast('Generarea a fost anulată', 'warning', 'Dacă serverul a procesat deja cererea, acțiunea AI poate rămâne consumată.');
     void refreshAccess();
-  }, [refreshAccess, similarBusy]);
+  }, [refreshAccess, showAiToast, similarBusy]);
 
   const handleGenerateSimilar = async () => {
     if (!currentQuestion || aiLockRef.current || aiBusy) return;
     Keyboard.dismiss();
+    if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+      if (!mountedRef.current) return;
+      Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+      showAiToast('Profu’ AI necesită internet', 'offline', 'Poți continua exercițiile și explicațiile offline.');
+      return;
+    }
     if (access && !access.canAnalyze) {
       beginAppTransition();
       navigation.navigate('Paywall', { source: 'quota', access });
@@ -697,7 +713,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     const requestSeq = ++similarRequestSeqRef.current;
     aiLockRef.current = true;
     setSimilarBusy(true);
-    setSimilarError(null);
     Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
     try {
       const seedText = extractSeedProblemText(currentQuestion);
@@ -737,7 +752,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
       if (gate) {
         if (gate.access) applyServerAccess(gate.access);
         if (isTemporaryCommercialLimit(gate.reason)) {
-          setSimilarError(gate.message);
+          showAiToast(gate.message, 'warning');
           Haptics.notification(Haptics.NotificationFeedbackType.Warning);
           return;
         }
@@ -746,7 +761,12 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
         navigation.navigate('Paywall', { source: 'quota', ...(gateAccess ? { access: gateAccess } : {}) });
         return;
       }
-      setSimilarError(friendlyAiPracticeError(error));
+      if (isOfflineError(error) || isLikelyOffline()) {
+        showAiToast('Profu’ AI necesită internet', 'offline', 'Poți continua exercițiile și explicațiile offline.');
+        Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+        return;
+      }
+      showAiToast(friendlyAiPracticeError(error), 'error');
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     }
   };
@@ -1374,10 +1394,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                   Dă-mi unul asemănător (Profu’ AI)
                 </Text>
               </Pressable>
-
-              {similarError ? (
-                <InlineNotice tone="error" compact message={similarError} />
-              ) : null}
 
               {showTargetedPostFlow ? (
                 <>

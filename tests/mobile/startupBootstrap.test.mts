@@ -183,6 +183,9 @@ test('Home renders a preparation boundary until access exists, then paints the r
     'expo-image-picker': {}, 'src/shared/services/haptics.ts': {}, 'src/shared/services/sessionGuard.ts': {},
     'src/features/home/components/HomeSurface.tsx': { HomeSurface: Surface },
     'src/features/home/context/HomeMotionContext.ts': { HomeMotionReadyContext: {} },
+    'src/shared/hooks/useConnectivity.ts': {
+      useConnectivity: () => ({ online: true, checked: true, checking: false, lastCheckedAt: 0, checkNow: async () => true }),
+    },
     'src/shared/hooks/useReducedMotion.ts': { useReducedMotion: () => false },
     'src/shared/ui/ReadinessScreen.tsx': { ReadinessScreen: Boundary },
     'src/features/access/context/CommercialContext.tsx': { useCommercial: () => ({ access: current, status: 'resolving', refresh: async () => {}, refreshIfStale: async () => {} }) },

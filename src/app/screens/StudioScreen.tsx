@@ -36,12 +36,14 @@ import { setStudyTrack, useStudyProfile } from '../../features/study/services/st
 import { getStudyTrackMeta, type StudyTrackId } from '../../features/study/types';
 import { beginAppTransition } from '../../shared/context/TransitionMotionContext';
 import { useActionToast } from '../../shared/hooks/useActionToast';
+import { useConnectivity } from '../../shared/hooks/useConnectivity';
 import { useKeyboardHeight } from '../../shared/hooks/useKeyboardHeight';
 import { useReducedMotion } from '../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../shared/hooks/useResponsiveLayout';
 import { useTodayDateKey } from '../../shared/hooks/useTodayDateKey';
 import { computeHeroGeometry } from '../../shared/layout/heroGeometry';
 import * as Haptics from '../../shared/services/haptics';
+import { setToastDefaultBottomOffset } from '../../shared/services/toastBus';
 import {
   hasConfirmedAgeEligibility,
   saveAgeEligibilityConfirmation,
@@ -170,7 +172,12 @@ export function StudioScreen() {
   const reducedMotion = useReducedMotion();
   const motionReady = useContext(HomeMotionReadyContext);
   const { authSessionKey, access, status: commercialStatus, refresh: refreshAccess } = useCommercial();
-  const homeSurfaceReady = Boolean(access) || commercialStatus === 'unavailable';
+  const { online } = useConnectivity();
+  const homeSurfaceEverReadyRef = useRef(Boolean(access) || commercialStatus === 'unavailable' || !online);
+  if (Boolean(access) || commercialStatus === 'unavailable' || !online) {
+    homeSurfaceEverReadyRef.current = true;
+  }
+  const homeSurfaceReady = homeSurfaceEverReadyRef.current;
   const hasAccessRef = useRef(homeSurfaceReady);
   hasAccessRef.current = homeSurfaceReady;
   const [screenFocused, setScreenFocused] = useState(true);
@@ -319,6 +326,7 @@ export function StudioScreen() {
   }, [ageConsentConfirmed, effectiveHomeMotionReady]);
 
   useFocusEffect(useCallback(() => {
+    setToastDefaultBottomOffset(dockClearance + 12);
     screenFocusedRef.current = true;
     if (screenFocusTimerRef.current) {
       clearTimeout(screenFocusTimerRef.current);
@@ -352,6 +360,7 @@ export function StudioScreen() {
       setHomeTrackSheetOpen(false);
     }
     return () => {
+      setToastDefaultBottomOffset(null);
       screenFocusedRef.current = false;
       if (screenFocusTimerRef.current) {
         clearTimeout(screenFocusTimerRef.current);
@@ -362,7 +371,7 @@ export function StudioScreen() {
         if (!screenFocusedRef.current) setScreenFocused(false);
       }, 390);
     };
-  }, [clearCurtainHandoff, curtainDissolve, railPosition]));
+  }, [clearCurtainHandoff, curtainDissolve, dockClearance, railPosition]));
 
   useEffect(() => () => {
     if (screenFocusTimerRef.current) {

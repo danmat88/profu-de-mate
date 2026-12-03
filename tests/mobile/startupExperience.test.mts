@@ -160,7 +160,7 @@ test('commercial refresh has one owner, a staleness policy and identity-race pro
 test('Home reserves a stable allowance slot and never exposes an internal verification label', () => {
   assert.doesNotMatch(homeSource, /commercialLoading \? 'Verific/);
   assert.doesNotMatch(homeSource, />Verific…</);
-  assert.match(homeSource, /if \(!access && commercialStatus !== 'unavailable'\)[\s\S]*return <ReadinessScreen[\s\S]*allowancePresentation\(access\)/);
+  assert.match(homeSource, /if \(!access && !isOfflineHome && !homeSurfaceShownOnce\.current\)[\s\S]*return <ReadinessScreen[\s\S]*allowancePresentation\(effectiveAccess\)/);
   assert.match(homeSource, /navigation\.navigate\('Paywall', \{ source: 'home'/);
 });
 

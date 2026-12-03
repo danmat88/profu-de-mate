@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 12,
+    marginBottom: 9,
     flexShrink: 0,
     zIndex: 2,
   },
@@ -495,15 +495,15 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   body: {
-    gap: 11,
-    paddingBottom: 14,
+    gap: 8,
+    paddingBottom: 12,
   },
 
   dailyCard: {
     borderRadius: 20,
     borderWidth: 1.2,
-    padding: 13,
-    gap: 11,
+    padding: 11,
+    gap: 9,
   },
   dailyCardGoal: {
     backgroundColor: '#F3FFD0',
@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.2,
     borderColor: '#C5EEFA',
     backgroundColor: '#F3FCFF',
-    padding: 13,
+    padding: 11,
   },
   shieldTopRow: {
     flexDirection: 'row',
@@ -659,8 +659,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.2,
     borderColor: '#E8DFFA',
     backgroundColor: '#FFFFFF',
-    padding: 14,
-    gap: 11,
+    padding: 11,
+    gap: 8,
   },
   weekHeader: {
     flexDirection: 'row',
@@ -689,9 +689,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dayCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 31,
+    height: 31,
+    borderRadius: 15.5,
     borderWidth: 1.4,
     borderColor: '#E6DEFA',
     backgroundColor: '#F8F5FF',

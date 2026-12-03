@@ -406,5 +406,5 @@ test('CachedRelief auto-computes full Gaussian shadow bleed and core sheets/serv
   assert.match(nativeMotionSrc, /isInteraction:\s*false/);
   assert.doesNotMatch(studioSrc, /InteractionManager\.runAfterInteractions/);
   assert.match(studioSrc, /const permissionTimer = setTimeout\(\(\) => \{\s*void warmCameraPermissionCache\(\);/s);
-  assert.match(homeScreenSrc, /const warmDelayMs = !coldStartSettled\.current && \(animateSkyDome \|\| splashCurtain\) \? 1_550 : 120;/);
+  assert.match(homeScreenSrc, /const warmDelayMs = !coldStartSettled\.current && \(animateSkyDomeRef\.current \|\| splashCurtainRef\.current\) \? 1_550 : 120;/);
 });

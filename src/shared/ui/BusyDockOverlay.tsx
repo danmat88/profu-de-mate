@@ -76,6 +76,10 @@ export const BusyDockOverlay = memo(function BusyDockOverlay({ visible, label, b
 
   if (!visible) return null;
 
+  // Lift above Android's 48dp 3-button system navigation bar when Credential
+  // Manager or Play Billing temporarily reveals system chrome over edge-to-edge screens.
+  const safeBottom = Math.max(bottomOffset, 68);
+
   return (
     <View
       accessibilityRole="alert"
@@ -83,7 +87,7 @@ export const BusyDockOverlay = memo(function BusyDockOverlay({ visible, label, b
       pointerEvents="auto"
       style={styles.lockOverlay}
     >
-      <Animated.View style={[styles.pillAnchor, { bottom: bottomOffset }, pillAnimStyle]}>
+      <Animated.View style={[styles.pillAnchor, { bottom: safeBottom }, pillAnimStyle]}>
         <View style={styles.pillWrap}>
           <CachedOutsetShadow
             borderRadius={24}

@@ -308,6 +308,7 @@ export const HomeSurface = memo(function HomeSurface({
 
   const isSolve = mode === 'solve';
   const hasPendingAnalysis = pending;
+  const isOfflineAllowance = allowance.note === 'OFFLINE';
   const quotaExhausted = remaining !== undefined && remaining <= 0;
   const lastProblemLeft = !hasPendingAnalysis && !quotaExhausted && remaining === 1;
   const showPillResetTimer = Boolean(resetAt) && remaining !== undefined && limit !== undefined && remaining < limit;
@@ -1046,18 +1047,21 @@ export const HomeSurface = memo(function HomeSurface({
                 contentStyle={[
                   styles.allowancePill,
                   (compact || isVeryNarrow) && styles.allowancePillCompact,
-                  premiumActive && !quotaExhausted && styles.allowancePillPremium,
-                  quotaExhausted && styles.allowancePillExhausted,
+                  isOfflineAllowance && styles.allowancePillOffline,
+                  !isOfflineAllowance && premiumActive && !quotaExhausted && styles.allowancePillPremium,
+                  !isOfflineAllowance && quotaExhausted && styles.allowancePillExhausted,
                 ]}
               >
                 <LinearGradient
                   pointerEvents="none"
                   colors={
-                    quotaExhausted
-                      ? ['#FFF9F6', '#FFEBE3']
-                      : premiumActive
-                        ? ['#F8FFE6', '#EAFFB5']
-                        : ['#FFFFFF', '#F5F0FF']
+                    isOfflineAllowance
+                      ? ['#F2FDFF', '#D6F5FE']
+                      : quotaExhausted
+                        ? ['#FFF9F6', '#FFEBE3']
+                        : premiumActive
+                          ? ['#F8FFE6', '#EAFFB5']
+                          : ['#FFFFFF', '#F5F0FF']
                   }
                   start={{ x: 0.5, y: 0 }}
                   end={{ x: 0.5, y: 1 }}
@@ -1066,9 +1070,9 @@ export const HomeSurface = memo(function HomeSurface({
                 <CachedInsetRelief
                   borderRadius={radii.pill}
                   shadow={
-                    quotaExhausted
+                    quotaExhausted && !isOfflineAllowance
                       ? SHADOWS.allowanceInsetExhausted
-                      : premiumActive
+                      : premiumActive && !isOfflineAllowance
                         ? SHADOWS.allowanceInsetPremium
                         : SHADOWS.allowanceInset
                   }
@@ -1077,25 +1081,30 @@ export const HomeSurface = memo(function HomeSurface({
                 <View
                   style={[
                     styles.allowanceIconWell,
-                    premiumActive && !quotaExhausted && styles.allowanceIconWellPremium,
-                    quotaExhausted && styles.allowanceIconWellExhausted,
+                    isOfflineAllowance && styles.allowanceIconWellOffline,
+                    !isOfflineAllowance && premiumActive && !quotaExhausted && styles.allowanceIconWellPremium,
+                    !isOfflineAllowance && quotaExhausted && styles.allowanceIconWellExhausted,
                   ]}
                 >
-                  {quotaExhausted ? (
+                  {quotaExhausted && !isOfflineAllowance ? (
                     <ComicClockIcon size={13} color={colors.peachDeep} accent={colors.peach} />
                   ) : (
-                    <MiniGlyph name="spark" size={13} color={premiumActive ? colors.limeDeep : colors.violetDeep} />
+                    <MiniGlyph
+                      name="spark"
+                      size={13}
+                      color={isOfflineAllowance ? '#087A96' : premiumActive ? colors.limeDeep : colors.violetDeep}
+                    />
                   )}
                 </View>
                 <View style={styles.allowanceCopy}>
                   <Text
-                    maxFontSizeMultiplier={1.3}
+                    maxFontSizeMultiplier={1.25}
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.82}
+                    minimumFontScale={0.76}
                     style={styles.allowanceText}
                   >
-                    {allowance.label}
+                    {allowance.label.replace(/ /g, '\u00A0')}
                   </Text>
                   {showPillResetTimer ? (
                     <HomeResetPillNote
@@ -1106,13 +1115,13 @@ export const HomeSurface = memo(function HomeSurface({
                     />
                   ) : (
                     <Text
-                      maxFontSizeMultiplier={1.3}
+                      maxFontSizeMultiplier={1.2}
                       numberOfLines={1}
                       adjustsFontSizeToFit
-                      minimumFontScale={0.8}
-                      style={styles.allowanceNote}
+                      minimumFontScale={0.76}
+                      style={[styles.allowanceNote, isOfflineAllowance && styles.allowanceNoteOffline]}
                     >
-                      {allowance.note}
+                      {allowance.note.replace(/ /g, '\u00A0')}
                     </Text>
                   )}
                 </View>
@@ -1210,7 +1219,7 @@ export const HomeSurface = memo(function HomeSurface({
                     maxFontSizeMultiplier={1.1}
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.8}
+                    minimumFontScale={0.76}
                     style={[
                       styles.homeStreakText,
                       streakDoneToday && styles.homeStreakTextDone,
@@ -1219,14 +1228,12 @@ export const HomeSurface = memo(function HomeSurface({
                     ]}
                   >
                     {streakDoneToday
-                      ? `${Math.max(1, streakDays)} ${Math.max(1, streakDays) === 1 ? 'zi' : 'zile'} · ${dailyXp >= 30 ? '30 XP ✓' : `${dailyXp}/30 XP`}`
+                      ? `${Math.max(1, streakDays)}\u00A0${Math.max(1, streakDays) === 1 ? 'zi' : 'zile'}\u00A0·\u00A0${dailyXp >= 30 ? '30\u00A0XP\u00A0✓' : `${dailyXp}/30\u00A0XP`}`
                       : isEveningAtRisk
-                        ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} · Nu pierde seria!`
+                        ? `${streakDays}\u00A0${streakDays === 1 ? 'zi' : 'zile'}\u00A0·\u00A0Nu\u00A0pierde\u00A0seria!`
                         : streakDays > 0
-                          ? `${streakDays} ${streakDays === 1 ? 'zi' : 'zile'} · ${dailyXp}/30 XP`
-                          : dailyXp > 0
-                            ? `Seria · ${dailyXp}/15 XP azi`
-                            : 'Seria · 0/30 XP'}
+                          ? `${streakDays}\u00A0${streakDays === 1 ? 'zi' : 'zile'}\u00A0·\u00A0${dailyXp}/30\u00A0XP`
+                          : `Seria\u00A0·\u00A0${dailyXp}/30\u00A0XP`}
                   </Text>
                   {shieldsAvailable > 0 ? (
                     <View style={styles.homeShieldChip}>
@@ -1379,10 +1386,10 @@ export const HomeSurface = memo(function HomeSurface({
                       ]}
                     >
                       {hasPendingAnalysis
-                        ? 'ANALIZĂ ÎN CURS'
+                        ? 'ANALIZĂ\u00A0ÎN\u00A0CURS'
                         : isSolve
-                          ? 'REZOLVARE AI'
-                          : 'VERIFICARE AI'}
+                          ? 'REZOLVARE\u00A0AI'
+                          : 'VERIFICARE\u00A0AI'}
                     </Text>
                   </View>
 
@@ -1408,10 +1415,10 @@ export const HomeSurface = memo(function HomeSurface({
                         ]}
                       >
                         {hasPendingAnalysis
-                          ? 'În fundal'
+                          ? 'În\u00A0fundal'
                           : isSolve
-                            ? 'Doar enunțul'
-                            : 'Enunț + rezolvare'}
+                            ? 'Doar\u00A0enunțul'
+                            : 'Enunț\u00A0+\u00A0rezolvare'}
                       </Text>
                     </View>
                   ) : null}
@@ -1656,8 +1663,8 @@ export const HomeSurface = memo(function HomeSurface({
                             Anulează
                           </Text>
                           {!compact ? (
-                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} style={styles.splitNote}>
-                              Începe alta
+                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={styles.splitNote}>
+                              Începe\u00A0alta
                             </Text>
                           ) : null}
                         </View>
@@ -1709,8 +1716,8 @@ export const HomeSurface = memo(function HomeSurface({
                             Caiet
                           </Text>
                           {!compact ? (
-                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} style={[styles.splitNote, styles.splitNoteCyan]}>
-                              {savedCountLabel ?? 'Lecții salvate'}
+                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={[styles.splitNote, styles.splitNoteCyan]}>
+                              {(savedCountLabel ?? 'Lecții salvate').replace(/ /g, '\u00A0')}
                             </Text>
                           ) : null}
                         </View>
@@ -1769,8 +1776,8 @@ export const HomeSurface = memo(function HomeSurface({
                             Galerie
                           </Text>
                           {!compact ? (
-                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} style={[styles.splitNote, styles.splitNoteCyan]}>
-                              {isSolve ? 'Poză cu enunțul' : 'Enunț + pașii tăi'}
+                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={[styles.splitNote, styles.splitNoteCyan]}>
+                              {isSolve ? 'Poză\u00A0cu\u00A0enunțul' : 'Enunț\u00A0+\u00A0pașii\u00A0tăi'}
                             </Text>
                           ) : null}
                         </View>
@@ -1823,8 +1830,8 @@ export const HomeSurface = memo(function HomeSurface({
                             Scrie
                           </Text>
                           {!compact ? (
-                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} style={[styles.splitNote, styles.splitNoteAmber]}>
-                              {isSolve ? 'Scrie enunțul' : 'Enunț + soluția ta'}
+                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={[styles.splitNote, styles.splitNoteAmber]}>
+                              {isSolve ? 'Scrie\u00A0enunțul' : 'Enunț\u00A0+\u00A0soluția\u00A0ta'}
                             </Text>
                           ) : null}
                         </View>
@@ -1966,7 +1973,7 @@ export const HomeSurface = memo(function HomeSurface({
                           maxFontSizeMultiplier={1.08}
                           numberOfLines={1}
                           adjustsFontSizeToFit
-                          minimumFontScale={0.78}
+                          minimumFontScale={0.74}
                           style={[
                             styles.questMetaLabel,
                             questTone === 'exam'
@@ -1977,14 +1984,14 @@ export const HomeSurface = memo(function HomeSurface({
                           ]}
                         >
                           {questTone === 'exam'
-                            ? 'SIMULARE ÎN PAUZĂ'
+                            ? 'SIMULARE\u00A0ÎN\u00A0PAUZĂ'
                             : questTone === 'setup'
                               ? 'PERSONALIZARE'
                               : questTone === 'mistakes'
                                 ? 'RECAPITULARE'
                                 : streakDays > 0
-                                  ? `SERIE · ${streakDays} ${streakDays === 1 ? 'ZI' : 'ZILE'}`
-                                  : 'ANTRENAMENT ZILNIC'}
+                                  ? `SERIE\u00A0·\u00A0${streakDays}\u00A0${streakDays === 1 ? 'ZI' : 'ZILE'}`
+                                  : 'ANTRENAMENT\u00A0ZILNIC'}
                         </Text>
                       </View>
 
@@ -2020,12 +2027,12 @@ export const HomeSurface = memo(function HomeSurface({
                           ]}
                         >
                           {questTone === 'exam' && pausedExam
-                            ? `${pausedExam.answered}/${pausedExam.total} · ⏱ ${pausedExam.remaining}`
+                            ? `${pausedExam.answered}/${pausedExam.total}\u00A0·\u00A0⏱\u00A0${pausedExam.remaining}`
                             : questTone === 'setup'
-                              ? 'V–XII · EN · BAC'
+                              ? 'V–XII\u00A0·\u00A0EN\u00A0·\u00A0BAC'
                               : questTone === 'mistakes'
-                                ? `${wrongCount} ${wrongCount === 1 ? 'greșeală' : 'greșeli'}`
-                                : '5 întrebări · offline'}
+                                ? `${wrongCount}\u00A0${wrongCount === 1 ? 'greșeală' : 'greșeli'}`
+                                : '5\u00A0întrebări\u00A0·\u00A0offline'}
                         </Text>
                       </View>
                     </View>
@@ -2561,7 +2568,7 @@ const styles = StyleSheet.create({
   allowancePressWrap: { position: 'relative' },
   allowancePill: {
     minWidth: 104,
-    maxWidth: 140,
+    maxWidth: 158,
     height: 42,
     borderRadius: radii.pill,
     borderWidth: 1,
@@ -2579,6 +2586,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   allowancePillCompact: { minWidth: 92, height: 36, paddingLeft: 7, paddingRight: 9 },
+  allowancePillOffline: { backgroundColor: '#EBFBFF', borderColor: '#B5EEFC' },
   allowancePillPremium: { backgroundColor: '#F4FFE0', borderColor: '#EAFFBA' },
   allowancePillExhausted: { backgroundColor: '#FFF2EC', borderColor: '#FFE0D4' },
   allowanceIconWell: {
@@ -2591,6 +2599,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     zIndex: 2,
   },
+  allowanceIconWellOffline: { backgroundColor: '#CEF4FE' },
   allowanceIconWellPremium: { backgroundColor: '#E6FFAC' },
   allowanceIconWellExhausted: { backgroundColor: '#FFE0D4' },
   energyTrack: {
@@ -2608,9 +2617,10 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: radii.pill,
   },
-  allowanceCopy: { flexShrink: 1, minWidth: 0, alignItems: 'flex-start', zIndex: 2 },
+  allowanceCopy: { flexShrink: 0, alignItems: 'flex-start', zIndex: 2 },
   allowanceText: { fontFamily: fonts.bodyBold, color: colors.ink, fontSize: 11.5, lineHeight: 13.5, includeFontPadding: false },
-  allowanceNote: { fontFamily: fonts.bodyBold, color: colors.violetDeep, fontSize: 9.5, letterSpacing: 0.4, lineHeight: 11.5, includeFontPadding: false },
+  allowanceNote: { fontFamily: fonts.bodyBold, color: colors.violetDeep, fontSize: 9.5, letterSpacing: 0.35, lineHeight: 11.5, includeFontPadding: false },
+  allowanceNoteOffline: { color: '#087A96' },
   settingsWrap: {
     marginLeft: 8,
     position: 'relative',
@@ -2621,7 +2631,7 @@ const styles = StyleSheet.create({
   tutorRowCompact: { gap: 4 },
   tutorSpeechEnter: { flex: 1, minWidth: 0 },
   homeStreakWrap: {
-    marginTop: 6,
+    marginTop: 4,
     alignSelf: 'flex-start',
     maxWidth: '100%',
   },
@@ -2629,11 +2639,11 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   homeStreakPill: {
-    minHeight: 26,
+    minHeight: 24,
     borderRadius: radii.pill,
     borderWidth: 1,
     paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingVertical: 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -2657,7 +2667,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.28)',
   },
   homeStreakText: {
-    flexShrink: 1,
     fontFamily: fonts.bodyBold,
     fontSize: 11.2,
     lineHeight: 14,
@@ -3062,7 +3071,7 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 9,
   },
-  splitCopy: { flex: 1, minWidth: 0, alignItems: 'flex-start', zIndex: 2 },
+  splitCopy: { flex: 1, minWidth: 0, alignItems: 'stretch', zIndex: 2 },
   splitTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 15, lineHeight: 18, letterSpacing: -0.2 },
   splitTitleCompact: { fontSize: 13.5, lineHeight: 16.5 },
   discardTitle: { color: colors.berryDeep },
@@ -3132,8 +3141,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3.5,
     borderRadius: radii.pill,
     position: 'relative',
-    flexShrink: 1,
-    minWidth: 0,
+    flexShrink: 0,
   },
   questMetaSpark: {
     fontFamily: fonts.display,
@@ -3151,9 +3159,8 @@ const styles = StyleSheet.create({
     color: '#0A7B5D',
     fontSize: 9.5,
     lineHeight: 12,
-    letterSpacing: 0.75,
+    letterSpacing: 0.65,
     includeFontPadding: false,
-    flexShrink: 1,
     zIndex: 2,
   },
   questMetaLabelSetup: { color: '#9E6100' },

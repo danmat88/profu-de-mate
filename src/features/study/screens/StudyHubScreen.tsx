@@ -342,7 +342,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                     {streakDays > 0
                       ? `${streakDays}z · ${dailyXp} XP`
                       : dailyXp > 0
-                        ? `${dailyXp}/15 XP`
+                        ? `${dailyXp}/30 XP`
                         : 'Seria'}
                   </Text>
                   <View

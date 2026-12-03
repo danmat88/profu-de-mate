@@ -4,7 +4,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
+import { useConnectivity } from '../../../shared/hooks/useConnectivity';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
+import { isLikelyOffline, isOfflineError, probeConnectivity } from '../../../shared/services/connectivity';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type {
@@ -168,9 +170,19 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
 
   const pendingAfterCloseRef = useRef<(() => void) | null>(null);
 
+  const { online } = useConnectivity();
+  const [errorTone, setErrorTone] = useState<'error' | 'offline' | 'warning'>('error');
+
   const handleGenerate = async () => {
     if (busyRef.current || busy) return;
     Keyboard.dismiss();
+    if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+      if (!mountedRef.current || !visibleRef.current) return;
+      setErrorTone('offline');
+      setErrorText('Nu există conexiune la internet. Verifică conexiunea și încearcă din nou.');
+      Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
     if (access && !access.canAnalyze) {
       pendingAfterCloseRef.current = () => {
         beginAppTransition();
@@ -212,6 +224,7 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
       if (gate) {
         if (gate.access) applyServerAccess(gate.access);
         if (isTemporaryCommercialLimit(gate.reason)) {
+          setErrorTone('warning');
           setErrorText(gate.message);
           Haptics.notification(Haptics.NotificationFeedbackType.Warning);
           return;
@@ -224,6 +237,7 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
         onClose();
         return;
       }
+      setErrorTone(isOfflineError(error) || isLikelyOffline() ? 'offline' : 'error');
       setErrorText(friendlyAiPracticeError(error));
       Haptics.notification(Haptics.NotificationFeedbackType.Error);
     }
@@ -452,7 +466,12 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
             </View>
 
             {errorText ? (
-              <InlineNotice tone="error" compact message={errorText} />
+              <InlineNotice
+                tone={errorTone}
+                compact
+                title={errorTone === 'offline' ? 'Necesită conexiune la internet' : undefined}
+                message={errorText}
+              />
             ) : null}
 
             <PressableScale
@@ -488,7 +507,11 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
               </View>
             </PressableScale>
 
-            {access ? (
+            {!online ? (
+              <Text style={styles.quotaNote}>
+                Mod offline · Generarea AI necesită conexiune la internet
+              </Text>
+            ) : access ? (
               <Text style={styles.quotaNote}>
                 Rămase azi: {access.remaining} din {formatRoCount(access.limit, 'acțiune AI', 'acțiuni AI')}
               </Text>

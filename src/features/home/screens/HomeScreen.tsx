@@ -7,6 +7,7 @@ import { ReadinessScreen } from '../../../shared/ui/ReadinessScreen';
 import { useCommercial } from '../../access/context/CommercialContext';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
+import { useConnectivity } from '../../../shared/hooks/useConnectivity';
 import { useScreenMotionActive } from '../../../shared/hooks/useTransitionSettled';
 import * as Haptics from '../../../shared/services/haptics';
 import {
@@ -100,6 +101,7 @@ export function HomeScreen(props?: HomeScreenProps) {
     status: commercialStatus,
     refreshIfStale: refreshCommercialAccessIfStale,
   } = useCommercial();
+  const { online } = useConnectivity();
   const [mode, setMode] = useState<FlowMode>('solve');
   const [galleryBusy, setGalleryBusy] = useState(false);
   const [galleryError, setGalleryError] = useState<string | null>(null);
@@ -109,6 +111,7 @@ export function HomeScreen(props?: HomeScreenProps) {
   const reducedMotion = useReducedMotion();
   const screenFocused = useScreenMotionActive(navigation, reducedMotion, { initiallySettled: true });
   const homeFocused = screenFocused && active;
+  const homeSurfaceShownOnce = useRef(Boolean(access) || commercialStatus === 'unavailable' || !online);
   const navigationLocked = useRef(false);
   const galleryLocked = useRef(false);
   const coldStartSettled = useRef(false);
@@ -173,6 +176,11 @@ export function HomeScreen(props?: HomeScreenProps) {
     };
   }, [cancelPendingWarmup]));
 
+  const animateSkyDomeRef = useRef(animateSkyDome);
+  animateSkyDomeRef.current = animateSkyDome;
+  const splashCurtainRef = useRef(splashCurtain);
+  splashCurtainRef.current = splashCurtain;
+
   // Keep background warmups paused while Home is pre-warmed behind WelcomeOnboardingScreen
   // so age selection never contends with disk/cache work on the JS thread.
   useEffect(() => {
@@ -181,7 +189,7 @@ export function HomeScreen(props?: HomeScreenProps) {
       return undefined;
     }
     let alive = true;
-    const warmDelayMs = !coldStartSettled.current && (animateSkyDome || splashCurtain) ? 1_550 : 120;
+    const warmDelayMs = !coldStartSettled.current && (animateSkyDomeRef.current || splashCurtainRef.current) ? 1_550 : 120;
     cancelPendingWarmup();
     warmTimerRef.current = setTimeout(() => {
       warmTimerRef.current = null;
@@ -192,13 +200,15 @@ export function HomeScreen(props?: HomeScreenProps) {
       void preparePendingAnalysisOnStartup().then((pending) => {
         if (alive && focused.current && !galleryLocked.current) setPendingAnalysis(pending);
       });
-      void refreshCommercialAccessIfStale();
+      if (!isLikelyOffline()) {
+        void refreshCommercialAccessIfStale();
+      }
     }, warmDelayMs);
     return () => {
       alive = false;
       cancelPendingWarmup();
     };
-  }, [animateSkyDome, cancelPendingWarmup, homeFocused, refreshCommercialAccessIfStale, splashCurtain]);
+  }, [cancelPendingWarmup, homeFocused, refreshCommercialAccessIfStale]);
 
   const activeMode = pendingAnalysis?.mode ?? mode;
 
@@ -236,7 +246,7 @@ export function HomeScreen(props?: HomeScreenProps) {
     return true;
   }, [navigation]);
 
-  const isOfflineHome = !access && commercialStatus === 'unavailable';
+  const isOfflineHome = !online || (!access && commercialStatus === 'unavailable');
 
   const reconnectNow = useCallback(() => {
     void probeConnectivity({ force: true, timeoutMs: 2_200 }).then((onlineNow) => {
@@ -245,7 +255,7 @@ export function HomeScreen(props?: HomeScreenProps) {
       } else {
         emitAppToast({
           message: 'Încă nu există conexiune',
-          subtitle: 'Formulele, exersarea, simulările și calculatorul funcționează offline.',
+          subtitle: 'Formulele, exersarea, simulările și calculatorul merg offline.',
           tone: 'offline',
           durationMs: 3_200,
         });
@@ -256,8 +266,8 @@ export function HomeScreen(props?: HomeScreenProps) {
   const notifyOfflinePhotoTool = useCallback(() => {
     Haptics.notification(Haptics.NotificationFeedbackType.Warning);
     emitAppToast({
-      message: 'Rezolvarea din poză necesită internet',
-      subtitle: 'Între timp poți folosi Formule, Exersare, Simulări și Calculatorul.',
+      message: 'Rezolvarea foto necesită internet',
+      subtitle: 'Formulele, exersarea, simulările și calculatorul merg offline.',
       tone: 'offline',
       actionLabel: 'Reîncearcă',
       onAction: reconnectNow,
@@ -421,7 +431,7 @@ export function HomeScreen(props?: HomeScreenProps) {
     });
   }, [navigation, pausedExam]);
 
-  if (!access && commercialStatus !== 'unavailable') {
+  if (!access && !isOfflineHome && !homeSurfaceShownOnce.current) {
     return <ReadinessScreen
       busy={commercialStatus === 'resolving'}
       manageStatusBar={!embedded}
@@ -433,7 +443,9 @@ export function HomeScreen(props?: HomeScreenProps) {
     />;
   }
 
-  const allowance = access ? allowancePresentation(access) : offlineAllowancePresentation();
+  homeSurfaceShownOnce.current = true;
+  const effectiveAccess = isOfflineHome ? null : access;
+  const allowance = effectiveAccess ? allowancePresentation(effectiveAccess) : offlineAllowancePresentation();
   const pendingKind = pendingAnalysis
     ? (pendingAnalysis.schemaVersion === 3 ? 'written' : 'photo')
     : null;
@@ -447,10 +459,10 @@ export function HomeScreen(props?: HomeScreenProps) {
       galleryBusy={galleryBusy}
       galleryError={galleryError}
       allowance={allowance}
-      resetAt={access?.resetAt ?? null}
-      remaining={access ? access.remaining : 1}
-      limit={access ? access.limit : 1}
-      premiumActive={Boolean(access?.premium.active)}
+      resetAt={effectiveAccess?.resetAt ?? null}
+      remaining={effectiveAccess ? effectiveAccess.remaining : undefined}
+      limit={effectiveAccess ? effectiveAccess.limit : undefined}
+      premiumActive={Boolean(effectiveAccess?.premium.active)}
       latestLessonTitle={notebookPreview.latestTitle}
       savedLessonsCount={notebookPreview.count}
       studyTrackLabel={studyTrackLabel}

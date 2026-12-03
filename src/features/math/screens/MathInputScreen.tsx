@@ -5,12 +5,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
+import { useActionToast } from '../../../shared/hooks/useActionToast';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../../shared/hooks/useResponsiveLayout';
+import { isLikelyOffline, isOfflineError, probeConnectivity } from '../../../shared/services/connectivity';
 import * as Haptics from '../../../shared/services/haptics';
 import { assertSessionActive, captureSession, type ActiveSession } from '../../../shared/services/sessionGuard';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import type { FlowMode, RootStackParamList } from '../../../shared/types';
+import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import {
   CachedInsetRelief,
@@ -138,13 +141,16 @@ export function MathInputScreen({ navigation, route }: Props) {
   const lastRouteModeRef = useRef(route.params.mode);
   const [field, setField] = useState<Field>('problem');
   const [fieldTrackWidth, setFieldTrackWidth] = useState(0);
+  const { toast, showToast, hideToast } = useActionToast();
+  const showSubmitToast = useCallback((message: string, tone: 'error' | 'warning' | 'offline' = 'error', subtitle?: string) => {
+    showToast({ message, subtitle, tone, durationMs: 3_400 });
+  }, [showToast]);
   const fieldInnerWidth = fieldTrackWidth - FIELD_TRACK_BORDER * 2 - FIELD_TRACK_PADDING * 2;
   const fieldPillWidth = fieldInnerWidth > FIELD_TRACK_GAP ? (fieldInnerWidth - FIELD_TRACK_GAP) / 2 : 0;
   const fieldSlideX = useRef(new Animated.Value(0)).current;
   const measuredFieldWidthRef = useRef(0);
   const lastFieldRef = useRef<Field>('problem');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [errorSignal, setErrorSignal] = useState(0);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -193,7 +199,6 @@ export function MathInputScreen({ navigation, route }: Props) {
       setActiveMode(targetMode);
       setDraft(nextDraft);
       setField('problem');
-      setError(null);
       setErrorSignal(0);
       setSaveState('saved');
     }
@@ -262,7 +267,6 @@ export function MathInputScreen({ navigation, route }: Props) {
     setActiveMode(nextMode);
     setDraft(nextDraft);
     setField(jumpToSolution ? 'solution' : 'problem');
-    setError(null);
     setErrorSignal(0);
     setSaveState('saved');
   }, [busy, persistDraft]);
@@ -273,7 +277,6 @@ export function MathInputScreen({ navigation, route }: Props) {
     const next = { ...draftRef.current, [field]: document };
     draftRef.current = next;
     setDraft(next);
-    setError(null);
     setErrorSignal(0);
   }, [field]);
 
@@ -281,7 +284,6 @@ export function MathInputScreen({ navigation, route }: Props) {
     if (next === field || busy) return;
     Haptics.selection();
     setField(next);
-    setError(null);
     setErrorSignal(0);
   }, [busy, field]);
 
@@ -321,7 +323,8 @@ export function MathInputScreen({ navigation, route }: Props) {
     if (problemError || solutionError) {
       const targetField: Field = problemError ? 'problem' : 'solution';
       if (targetField !== field) setField(targetField);
-      setError(problemError ? (isCheck ? `Problema: ${problemError}` : problemError) : `Rezolvarea ta: ${solutionError}`);
+      const validationMessage = problemError ? (isCheck ? `Problema: ${problemError}` : problemError) : `Rezolvarea ta: ${solutionError}`;
+      showSubmitToast(validationMessage, 'warning');
       setErrorSignal((value) => value + 1);
       Haptics.notification(Haptics.NotificationFeedbackType.Warning);
       return;
@@ -337,9 +340,19 @@ export function MathInputScreen({ navigation, route }: Props) {
     }
 
     if (dirtyRef.current) persistDraft();
+    if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
+      if (!focused.current) return;
+      Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+      showSubmitToast(
+        'Rezolvarea AI necesită internet',
+        'offline',
+        'Problema rămâne salvată. Calculatorul merge și offline.',
+      );
+      return;
+    }
     inFlight.current = true;
     setBusy(true);
-    setError(null);
+    hideToast();
     const requestId = createAnalysisRequestId();
     let navigated = false;
     try {
@@ -371,16 +384,31 @@ export function MathInputScreen({ navigation, route }: Props) {
       const gate = commercialGateFromError(cause);
       if (gate) {
         if (isTemporaryCommercialLimit(gate.reason)) {
-          setError(gate.message);
+          Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+          showSubmitToast(gate.message, 'warning');
         } else {
           navigated = true;
           beginAppTransition();
           navigation.navigate('Paywall', { source: 'quota', ...(gate.access ? { access: gate.access } : {}) });
         }
+      } else if (isOfflineError(cause) || isLikelyOffline()) {
+        Haptics.notification(Haptics.NotificationFeedbackType.Warning);
+        showSubmitToast(
+          'Rezolvarea AI necesită internet',
+          'offline',
+          'Problema rămâne salvată. Calculatorul merge și offline.',
+        );
       } else {
-        setError(cause instanceof Error && cause.message === 'pending-write'
-          ? 'Nu am putut păstra problema pe telefon. Verifică spațiul disponibil și încearcă din nou.'
-          : 'Nu am putut porni analiza. Verifică internetul și încearcă din nou.');
+        Haptics.notification(Haptics.NotificationFeedbackType.Error);
+        showSubmitToast(
+          cause instanceof Error && cause.message === 'pending-write'
+            ? 'Nu am putut păstra problema pe telefon.'
+            : 'Nu am putut porni analiza acum.',
+          'error',
+          cause instanceof Error && cause.message === 'pending-write'
+            ? 'Verifică spațiul disponibil și încearcă din nou.'
+            : 'Verifică internetul și încearcă din nou.',
+        );
       }
     } finally {
       if (!navigated) inFlight.current = false;
@@ -607,9 +635,7 @@ export function MathInputScreen({ navigation, route }: Props) {
           />
         </View>
 
-        {error ? (
-          <InlineNotice tone="error" compact message={error} style={styles.noticeRow} />
-        ) : saveState === 'error' ? (
+        {saveState === 'error' ? (
           <InlineNotice
             tone="warning"
             compact
@@ -679,6 +705,12 @@ export function MathInputScreen({ navigation, route }: Props) {
           </PressableScale>
         </View>
       </View>
+
+      <ActionToast
+        toast={toast}
+        bottomOffset={Math.max(insets.bottom, 14) + 84}
+        onDismiss={hideToast}
+      />
     </View>
   );
 }
