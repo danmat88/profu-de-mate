@@ -304,6 +304,7 @@ export const HomeSurface = memo(function HomeSurface({
   const isPostOnboarding = animateSkyDome && !useFullSplashCurtain;
   const [curtainSettled, setCurtainSettled] = useState(!useFullSplashCurtain);
   const splashCurtainPlayed = useRef(!useFullSplashCurtain);
+  const splashCurtainStarted = useRef(false);
   const initialRevealSettled = useRef(false);
 
   const isSolve = mode === 'solve';
@@ -409,17 +410,23 @@ export const HomeSurface = memo(function HomeSurface({
       return undefined;
     }
     if (!motionReady) {
-      if (!splashCurtainPlayed.current) splashCurtainProgress.setValue(0);
+      if (!splashCurtainStarted.current) {
+        splashCurtainPlayed.current = false;
+        splashCurtainProgress.setValue(0);
+        setCurtainSettled(false);
+      }
       return undefined;
     }
-    if (splashCurtainPlayed.current) {
+    if (splashCurtainStarted.current) {
       splashCurtainProgress.setValue(1);
       setCurtainSettled(true);
       return undefined;
     }
+    splashCurtainStarted.current = true;
     splashCurtainPlayed.current = true;
+    setCurtainSettled(false);
 
-    const curtainDelay = fromOnboardingCurtain ? 40 : 160;
+    const curtainDelay = 160;
     let anim: Animated.CompositeAnimation | undefined;
     const frameId = requestAnimationFrame(() => {
       anim = Animated.timing(splashCurtainProgress, {
@@ -435,7 +442,7 @@ export const HomeSurface = memo(function HomeSurface({
       splashCurtainProgress.stopAnimation();
       splashCurtainProgress.setValue(1);
       setCurtainSettled(true);
-    }, curtainDelay + 1_080);
+    }, curtainDelay + 1_160);
 
     return () => {
       cancelAnimationFrame(frameId);
@@ -443,10 +450,10 @@ export const HomeSurface = memo(function HomeSurface({
       anim?.stop();
       splashCurtainProgress.stopAnimation();
     };
-  }, [fromOnboardingCurtain, motionReady, splashCurtainProgress, useFullSplashCurtain]);
+  }, [motionReady, splashCurtainProgress, useFullSplashCurtain]);
 
   // Gate all self-running Home ambient loops strictly AFTER the unhurried entrance lands
-  // so cold-start reveal runs at an uninterrupted 60fps with zero RenderThread contention.
+  // so cold-start and post-onboarding reveals run at an uninterrupted 60/120fps.
   useEffect(() => {
     if (!motionActive) {
       setAmbientReady(false);
@@ -454,7 +461,7 @@ export const HomeSurface = memo(function HomeSurface({
     }
     const wakeDelay = initialRevealSettled.current
       ? 180
-      : (isPostOnboarding ? 760 : (fromOnboardingCurtain ? 1_420 : 1_540));
+      : (isPostOnboarding ? 760 : (fromOnboardingCurtain ? 320 : 1_540));
     const wakeTimer = setTimeout(() => {
       initialRevealSettled.current = true;
       setAmbientReady(true);
@@ -874,7 +881,6 @@ export const HomeSurface = memo(function HomeSurface({
     ? 'Alege clasa'
     : (studyTrackLabel || 'Clasa ta');
   const handleTrackPillPress = onChooseStudyTrack ?? onStudy ?? triggerTutorFromHeader;
-  const curtainShift = fromOnboardingCurtain ? 120 : 0;
 
   return (
     <View style={[styles.safe, embedded && styles.safeEmbedded]}>
@@ -895,8 +901,9 @@ export const HomeSurface = memo(function HomeSurface({
             <View style={[styles.brandRow, isVeryNarrow && styles.brandRowNarrow]}>
               <Enter
                 ready={motionReady}
-                delay={fromOnboardingCurtain ? 180 : isPostOnboarding ? 30 : 980}
-                duration={fromOnboardingCurtain ? 460 : isPostOnboarding ? 340 : 100}
+                preRasterize={useFullSplashCurtain}
+                delay={fromOnboardingCurtain ? 280 : isPostOnboarding ? 30 : 980}
+                duration={fromOnboardingCurtain ? 480 : isPostOnboarding ? 340 : 100}
                 distance={fromOnboardingCurtain ? -14 : isPostOnboarding ? -10 : 0}
                 scaleFrom={fromOnboardingCurtain ? 0.86 : isPostOnboarding ? 0.88 : 1}
               >
@@ -934,7 +941,8 @@ export const HomeSurface = memo(function HomeSurface({
               </Enter>
               <Enter
                 ready={motionReady}
-                delay={isPostOnboarding ? 60 : 340 - curtainShift}
+                preRasterize={useFullSplashCurtain}
+                delay={isPostOnboarding ? 60 : 340}
                 duration={isPostOnboarding ? 360 : 500}
                 distance={-14}
                 scaleFrom={0.9}
@@ -1022,7 +1030,8 @@ export const HomeSurface = memo(function HomeSurface({
 
             <Enter
               ready={motionReady}
-              delay={isPostOnboarding ? 90 : 420 - curtainShift}
+              preRasterize={useFullSplashCurtain}
+              delay={isPostOnboarding ? 90 : 420}
               duration={isPostOnboarding ? 360 : 500}
               distance={-14}
               scaleFrom={0.9}
@@ -1146,7 +1155,8 @@ export const HomeSurface = memo(function HomeSurface({
 
             <Enter
               ready={motionReady}
-              delay={isPostOnboarding ? 115 : 500 - curtainShift}
+              preRasterize={useFullSplashCurtain}
+              delay={isPostOnboarding ? 115 : 500}
               duration={isPostOnboarding ? 360 : 500}
               distance={-14}
               scaleFrom={0.86}
@@ -1174,7 +1184,8 @@ export const HomeSurface = memo(function HomeSurface({
           <View style={[styles.tutorRow, compact && styles.tutorRowCompact]}>
             <Enter
               ready={motionReady}
-              delay={isPostOnboarding ? 80 : 390 - curtainShift}
+              preRasterize={useFullSplashCurtain}
+              delay={isPostOnboarding ? 80 : 390}
               duration={isPostOnboarding ? 380 : 540}
               distance={16}
               scaleFrom={0.95}
@@ -1247,7 +1258,8 @@ export const HomeSurface = memo(function HomeSurface({
             </Enter>
             <Enter
               ready={motionReady}
-              delay={isPostOnboarding ? 110 : 460 - curtainShift}
+              preRasterize={useFullSplashCurtain}
+              delay={isPostOnboarding ? 110 : 460}
               duration={isPostOnboarding ? 420 : 600}
               distance={26}
               scaleFrom={0.74}
@@ -1301,7 +1313,8 @@ export const HomeSurface = memo(function HomeSurface({
 
           <Enter
             ready={motionReady}
-            delay={isPostOnboarding ? 140 : 780 - curtainShift}
+            preRasterize={useFullSplashCurtain}
+            delay={isPostOnboarding ? 140 : 780}
             duration={isPostOnboarding ? 380 : 500}
             distance={16}
             scaleFrom={0.94}
@@ -1320,7 +1333,8 @@ export const HomeSurface = memo(function HomeSurface({
 
           <Enter
             ready={motionReady}
-            delay={isPostOnboarding ? 170 : 640 - curtainShift}
+            preRasterize={useFullSplashCurtain}
+            delay={isPostOnboarding ? 170 : 640}
             duration={isPostOnboarding ? 420 : 540}
             distance={24}
             scaleFrom={0.95}
@@ -1856,7 +1870,8 @@ export const HomeSurface = memo(function HomeSurface({
             {embedded && (hasPausedExam || onQuickPractice || showTrackSetupBanner) ? (
               <Enter
                 ready={motionReady}
-                delay={isPostOnboarding ? 220 : 520 - curtainShift}
+                preRasterize={useFullSplashCurtain}
+                delay={isPostOnboarding ? 220 : 520}
                 duration={isPostOnboarding ? 420 : 520}
                 distance={22}
                 scaleFrom={0.955}

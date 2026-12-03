@@ -36,7 +36,11 @@ type Props = {
   animateCanopy?: boolean;
   /** When true (cold launch from LaunchSplash), owns the single counter-translated full-screen curtain behind live canopy elements. */
   splashCurtain?: boolean;
-  /** Fired once the full-screen Royal-Violet curtain has seamlessly covered Onboarding (or immediately under reduced motion). */
+  /** Fired immediately on confirm tap to persist age/track behind Onboarding; returns whether Home is already pre-warmed. */
+  onPrepareConfirm?: (group: AgeEligibilityGroup, track: StudyTrackId | null) => boolean;
+  /** Fired once full-screen Royal-Violet covers Onboarding so Home starts its Splash-identical curtain lift while Onboarding dissolves invisibly. */
+  onRevealHome?: () => boolean;
+  /** Fired strictly after Home reveal finishes landing (or immediately under reduced motion) to unmount Onboarding silently. */
   onConfirm: (group: AgeEligibilityGroup, track: StudyTrackId | null) => void;
   onOpenLegal: () => void;
 };
@@ -409,6 +413,8 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   ready = true,
   animateCanopy = false,
   splashCurtain = false,
+  onPrepareConfirm,
+  onRevealHome,
   onConfirm,
   onOpenLegal,
 }: Props) {
@@ -431,6 +437,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   const [mascotNudge, setMascotNudge] = useState(0);
   const [tapChatIndex, setTapChatIndex] = useState<number | null>(null);
   const [curtainSettled, setCurtainSettled] = useState(!useFullSplashCurtain);
+  const [exitCurtainArmed, setExitCurtainArmed] = useState(false);
   const [exitCurtainActive, setExitCurtainActive] = useState(false);
   const [entranceSettled, setEntranceSettled] = useState(reducedMotion);
   const [statusBarReady, setStatusBarReady] = useState(reducedMotion);
@@ -442,12 +449,14 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   const exitLock = useRef(false);
   const tapChatTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const exitFrameRef = useRef<number | null>(null);
-  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exitTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const exitAnimsRef = useRef<Animated.CompositeAnimation[]>([]);
 
   // Pure native-driver Animated values (100% Android RenderThread).
   const canopyEnter = useRef(new Animated.Value(reducedMotion || !animateCanopy ? 1 : 0)).current;
   const splashCurtainProgress = useRef(new Animated.Value(useFullSplashCurtain ? 0 : 1)).current;
+  const curtainLayerOpacity = useRef(new Animated.Value(useFullSplashCurtain ? 1 : 0.006)).current;
+  const underCurtainOpacity = useRef(new Animated.Value(1)).current;
   const brandMarkEnter = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const mascotEnter = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const heroCopyEnter = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
@@ -476,10 +485,20 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   useEffect(() => () => {
     if (tapChatTimer.current) clearTimeout(tapChatTimer.current);
     if (exitFrameRef.current !== null) cancelAnimationFrame(exitFrameRef.current);
-    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    exitTimersRef.current.forEach((timer) => clearTimeout(timer));
+    exitTimersRef.current = [];
     exitAnimsRef.current.forEach((anim) => anim.stop());
     exitAnimsRef.current = [];
   }, []);
+
+  // Quietly pre-mount and GPU-bake the exit curtain the moment the user selects
+  // an eligible age option so tapping the green CTA button incurs 0ms mount cost.
+  useEffect(() => {
+    if (reducedMotion || !canProceed || !curtainSettled || exitLock.current || exitCurtainArmed) return;
+    splashCurtainProgress.setValue(1);
+    curtainLayerOpacity.setValue(0.006);
+    setExitCurtainArmed(true);
+  }, [canProceed, curtainLayerOpacity, curtainSettled, exitCurtainArmed, reducedMotion, splashCurtainProgress]);
 
   // Retract the single continuous full-screen Royal-Violet curtain smoothly into onboardingCanopyHeight
   // right behind live header & Mascot (matching HomeSurface zero-seam cinema handoff 1:1).
@@ -801,9 +820,10 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     });
   };
 
-  // Unfold the exact same Royal-Violet curved canopy smoothly down to full screen
-  // (reverse of Splash reveal) while keeping the CTA crisp and bright, then hand
-  // off pixel-for-pixel onto HomeSurface full-screen curtain with zero flash.
+  // Sweep the Royal-Violet curved canopy smoothly down to full screen, then
+  // execute the exact same 110ms static-backdrop dissolve onto HomeSurface
+  // full-screen purple curtain as LaunchSplash -> Home, keeping Onboarding
+  // mounted until Home finishes landing so zero view teardown stalls animation.
   const handleSubmit = () => {
     if (!selectedGroup || !canProceed || exitLock.current) return;
     exitLock.current = true;
@@ -814,17 +834,30 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
     const track = selectedTrack;
 
     if (reducedMotion) {
+      onPrepareConfirm?.(group, track);
       onConfirm(group, track);
       return;
     }
 
+    const homeAlreadyWarm = onPrepareConfirm ? onPrepareConfirm(group, track) : true;
+
     setExiting(true);
     splashCurtainProgress.stopAnimation();
     splashCurtainProgress.setValue(1);
+    curtainLayerOpacity.stopAnimation();
+    curtainLayerOpacity.setValue(1);
+    underCurtainOpacity.setValue(1);
     canopyExit.setValue(0);
     bodyExit.setValue(0);
     footerExit.setValue(0);
-    setExitCurtainActive(true);
+    if (!exitCurtainArmed) {
+      setExitCurtainActive(true);
+    }
+
+    const scheduleExitTimer = (fn: () => void, ms: number) => {
+      const id = setTimeout(fn, ms);
+      exitTimersRef.current.push(id);
+    };
 
     exitFrameRef.current = requestAnimationFrame(() => {
       exitFrameRef.current = null;
@@ -836,20 +869,20 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       });
       const bodyOut = Animated.timing(bodyExit, {
         toValue: 1,
-        duration: 260,
+        duration: 230,
         easing: SILKY_EASE_OUT,
         useNativeDriver: true,
       });
       const footerOut = Animated.timing(footerExit, {
         toValue: 1,
-        duration: 240,
+        duration: 200,
         easing: SILKY_EASE_OUT,
         useNativeDriver: true,
       });
       const curtainDown = Animated.timing(splashCurtainProgress, {
         toValue: 0,
-        duration: 380,
-        easing: Easing.bezier(0.32, 0, 0.16, 1),
+        duration: 420,
+        easing: Easing.bezier(0.36, 0, 0.18, 1),
         useNativeDriver: true,
       });
       exitAnimsRef.current = [canopyOut, bodyOut, footerOut, curtainDown];
@@ -859,12 +892,40 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       curtainDown.start();
     });
 
-    exitTimerRef.current = setTimeout(() => {
-      exitTimerRef.current = null;
+    const prewarmSlackMs = homeAlreadyWarm ? 0 : 280;
+    scheduleExitTimer(() => {
       splashCurtainProgress.stopAnimation();
       splashCurtainProgress.setValue(0);
-      onConfirm(group, track);
-    }, 405);
+
+      const homeCurtainReady = onRevealHome ? onRevealHome() : false;
+      if (!homeCurtainReady) {
+        onConfirm(group, track);
+        return;
+      }
+
+      // Clear Onboarding cream backdrop & permanent dome behind the 100%-opaque
+      // purple curtain (zero React re-render) so dissolving curtainLayerOpacity
+      // melts cleanly onto HomeSurface identical full-screen purple with zero ghosting.
+      underCurtainOpacity.setValue(0);
+
+      // Identical 70..180ms static-backdrop dissolve as LaunchSplash -> Home!
+      scheduleExitTimer(() => {
+        const dissolve = Animated.timing(curtainLayerOpacity, {
+          toValue: 0,
+          duration: 110,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        });
+        exitAnimsRef.current.push(dissolve);
+        dissolve.start();
+      }, 70);
+
+      // Unmount Onboarding strictly after Home 920ms curtain lift and every
+      // staggered Enter element have finished landing (160 + 920 + 220 = 1300ms).
+      scheduleExitTimer(() => {
+        onConfirm(group, track);
+      }, 1_320);
+    }, 430 + prewarmSlackMs);
   };
 
   const chosenTrackMeta = selectedTrack
@@ -929,7 +990,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   const fullCurtainHeight = Math.round(hero.height + hero.canopyRadius + 6);
   const fullCurtainRetractY = -Math.max(100, fullCurtainHeight - canopyHeight);
   const skyGradientEndY = Math.max(0.15, Math.min(1, canopyHeight / Math.max(1, fullCurtainHeight)));
-  const isFullCurtainActive = (useFullSplashCurtain && !curtainSettled) || exitCurtainActive;
+  const isFullCurtainActive = (useFullSplashCurtain && !curtainSettled) || exitCurtainArmed || exitCurtainActive;
 
   // Strictly memoized Fabric-safe native transform interpolations.
   const canopyEnterStyle = useMemo(() => ({
@@ -950,6 +1011,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
   }), [canopyEnter]);
 
   const fullCurtainOuterStyle = useMemo(() => ({
+    opacity: curtainLayerOpacity,
     transform: [
       {
         translateY: splashCurtainProgress.interpolate({
@@ -959,7 +1021,11 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
         }),
       },
     ],
-  }), [fullCurtainRetractY, splashCurtainProgress]);
+  }), [curtainLayerOpacity, fullCurtainRetractY, splashCurtainProgress]);
+
+  const underCurtainStyle = useMemo(() => ({
+    opacity: underCurtainOpacity,
+  }), [underCurtainOpacity]);
 
   const fullCurtainInnerStyle = useMemo(() => ({
     transform: [
@@ -1101,8 +1167,8 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
   const bodyExitStyle = useMemo(() => ({
     opacity: bodyExit.interpolate({
-      inputRange: [0, 1],
-      outputRange: [1, 0.55],
+      inputRange: [0, 0.85, 1],
+      outputRange: [1, 0, 0],
       extrapolate: 'clamp',
     }),
     transform: [
@@ -1135,8 +1201,8 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 
   const footerExitStyle = useMemo(() => ({
     opacity: footerExit.interpolate({
-      inputRange: [0, 1],
-      outputRange: [1, 0.65],
+      inputRange: [0, 0.85, 1],
+      outputRange: [1, 0, 0],
       extrapolate: 'clamp',
     }),
     transform: [
@@ -1264,12 +1330,14 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
       style={styles.safe}
     >
       {statusBarReady ? <StatusBar style="light" /> : null}
-      <ComicBackdrop />
+      <Animated.View pointerEvents="none" style={[styles.canvasLayer, underCurtainStyle]}>
+        <ComicBackdrop />
+      </Animated.View>
 
-      {/* Permanent, rock-solid curved Royal-Violet 3D Liquid-Glass canopy backdrop (stays anchored at opacity 1 across onboarding -> Home handoff) */}
-      <View
+      {/* Permanent, rock-solid curved Royal-Violet 3D Liquid-Glass canopy backdrop (cleared behind opaque full-screen curtain before dissolve) */}
+      <Animated.View
         pointerEvents="none"
-        style={styles.canopyBackdropWrap}
+        style={[styles.canopyBackdropWrap, underCurtainStyle]}
       >
         <Animated.View
           style={[
@@ -1303,7 +1371,7 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
             />
           </View>
         </Animated.View>
-      </View>
+      </Animated.View>
 
       {/* Temporary full-screen counter-translated Splash curtain (zIndex: 3, strictly behind live header & in front of lower canvas).
           Unmounts cleanly once docked onto the pixel-identical permanent canopy underneath! */}
@@ -1833,7 +1901,24 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
 });
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.canvas, zIndex: 5 },
+  safe: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'transparent',
+    zIndex: 5,
+  },
+  canvasLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.canvas,
+    zIndex: 0,
+  },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   scrollExitWrap: { flex: 1, minHeight: 0, zIndex: 1 },
   scroll: { flex: 1 },

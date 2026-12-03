@@ -379,7 +379,7 @@ export const StudioTabBar = memo(function StudioTabBar({
     () => ({
       opacity: dockEnter.interpolate({
         inputRange: [0, 0.5, 1],
-        outputRange: [0, 1, 1],
+        outputRange: [0.006, 1, 1],
         extrapolate: 'clamp',
       }),
       transform: [

@@ -206,6 +206,9 @@ export function StudioScreen() {
   const [ageConsentConfirmed, setAgeConsentConfirmed] = useState<boolean>(
     () => hasConfirmedAgeEligibility(),
   );
+  const [startedOnOnboarding, setStartedOnOnboarding] = useState<boolean>(
+    () => !hasConfirmedAgeEligibility(),
+  );
   const [homePrewarmed, setHomePrewarmed] = useState<boolean>(
     () => hasConfirmedAgeEligibility(),
   );
@@ -292,7 +295,7 @@ export function StudioScreen() {
       setHomePrewarmed(true);
       return undefined;
     }
-    const delayMs = onboardingFromReset ? 980 : 1_450;
+    const delayMs = onboardingFromReset ? 760 : 1_340;
     const timer = setTimeout(() => {
       setHomePrewarmed(true);
     }, delayMs);
@@ -347,6 +350,7 @@ export function StudioScreen() {
     if (!confirmed) {
       clearCurtainHandoff();
       if (initialAgeConfirmedRef.current) setOnboardingFromReset(true);
+      setStartedOnOnboarding(true);
       setOpenedFromOnboarding(false);
       setHomePrewarmed(false);
       setOfflineCurtainVisible(false);
@@ -487,10 +491,42 @@ export function StudioScreen() {
       tone: 'neutral',
     });
   }, [navigation, refreshAccess, selectTab, showToast]);
-  // Once WelcomeOnboardingScreen has unfolded its own canopy to solid full-screen
-  // Royal-Violet (bit-for-bit identical to HomeSurface splash curtain at y = 0),
-  // persist selection, unmount Onboarding behind calm solid purple so Fabric
-  // teardown & GPU texture release complete cleanly, then lift Home identically to Splash.
+  // Persist age confirmation & optional track right on CTA tap so Home updates
+  // quietly behind Onboarding solid purple curtain before the reveal starts.
+  const handlePrepareAgeConfirm = useCallback((group: AgeEligibilityGroup, track: StudyTrackId | null): boolean => {
+    saveAgeEligibilityConfirmation(group);
+    if (track) {
+      setStudyTrack(track);
+    }
+    checkAndApplyStreakShield(todayKey);
+    initialAgeConfirmedRef.current = true;
+    coldLaunchHandoffCompleted = true;
+    setOpenedFromOnboarding(true);
+    clearCurtainHandoff();
+    const alreadyWarm = homePrewarmedRef.current;
+    if (!alreadyWarm) {
+      // Mount Home once Onboarding curtain finishes covering the screen so
+      // zero native view inflation contends with the 420ms curtain sweep down.
+      const mountTimer = setTimeout(() => {
+        setHomePrewarmed(true);
+      }, 420);
+      curtainTimersRef.current.push(mountTimer);
+    }
+    return alreadyWarm;
+  }, [clearCurtainHandoff, todayKey]);
+
+  // Arm Home full-screen curtain lift while Onboarding stays mounted and
+  // dissolves its static purple backdrop invisibly (identical to LaunchSplash).
+  const handleRevealHomeFromOnboarding = useCallback((): boolean => {
+    if (!hasAccessRef.current) {
+      return false;
+    }
+    setPostOnboardingReveal(true);
+    return true;
+  }, []);
+
+  // Finalize handoff strictly after Home reveal lands (or immediately under
+  // reduced motion / ReadinessScreen fallback), unmounting Onboarding cleanly.
   const handleConfirmAgeEligibility = useCallback((group: AgeEligibilityGroup, track: StudyTrackId | null) => {
     saveAgeEligibilityConfirmation(group);
     if (track) {
@@ -509,54 +545,34 @@ export function StudioScreen() {
       return;
     }
 
-    const completeSwap = () => {
-      if (!hasAccessRef.current) {
-        // Offline / access-resolving fallback: Home renders cream ReadinessScreen
-        // instead of HomeSurface curtain, so dissolve a solid Royal-Violet veil smoothly.
-        curtainDissolve.setValue(0);
-        setOfflineCurtainVisible(true);
-        setAgeConsentConfirmed(true);
-        setPostOnboardingReveal(true);
-        const frameId = requestAnimationFrame(() => {
-          const dissolveAnim = Animated.timing(curtainDissolve, {
-            toValue: 1,
-            duration: 220,
-            easing: Easing.linear,
-            useNativeDriver: true,
-          });
-          curtainAnimsRef.current.push(dissolveAnim);
-          dissolveAnim.start();
-          const finishTimer = setTimeout(() => {
-            setOfflineCurtainVisible(false);
-          }, 250);
-          curtainTimersRef.current.push(finishTimer);
-        });
-        curtainFramesRef.current.push(frameId);
-        return;
-      }
-
-      // Direct zero-flash pixel handoff onto HomeSurface full-screen purple curtain.
-      // Give Android a calm 160ms motionless breath on solid Royal-Violet so Onboarding
-      // view teardown, GPU texture release, and track label commit finish completely
-      // BEFORE Home lifts its curtain and cascades elements in.
+    if (!hasAccessRef.current) {
+      // Online access-resolving fallback: Home renders cream ReadinessScreen
+      // instead of HomeSurface curtain, so dissolve a solid Royal-Violet veil smoothly.
+      curtainDissolve.setValue(0);
+      setOfflineCurtainVisible(true);
       setAgeConsentConfirmed(true);
-      const revealTimer = setTimeout(() => {
-        setPostOnboardingReveal(true);
-      }, 160);
-      curtainTimersRef.current.push(revealTimer);
-    };
-
-    if (homePrewarmedRef.current) {
-      completeSwap();
+      setPostOnboardingReveal(true);
+      const frameId = requestAnimationFrame(() => {
+        const dissolveAnim = Animated.timing(curtainDissolve, {
+          toValue: 1,
+          duration: 220,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        });
+        curtainAnimsRef.current.push(dissolveAnim);
+        dissolveAnim.start();
+        const finishTimer = setTimeout(() => {
+          setOfflineCurtainVisible(false);
+        }, 250);
+        curtainTimersRef.current.push(finishTimer);
+      });
+      curtainFramesRef.current.push(frameId);
       return;
     }
 
-    // User confirmed before idle pre-warm fired: mount Home quietly behind
-    // Onboarding solid full-screen purple cover and let native view inflation
-    // settle completely before swapping and lifting the curtain.
     setHomePrewarmed(true);
-    const mountTimer = setTimeout(completeSwap, 340);
-    curtainTimersRef.current.push(mountTimer);
+    setPostOnboardingReveal(true);
+    setAgeConsentConfirmed(true);
   }, [clearCurtainHandoff, curtainDissolve, reducedMotion]);
   const handleOpenLegalFromConsent = useCallback(() => {
     beginAppTransition();
@@ -619,6 +635,8 @@ export function StudioScreen() {
   const hasStudyAlerts = wrongCount > 0 || Boolean(pausedExam);
 
   const showHomeLayer = ageConsentConfirmed || homePrewarmed;
+  const fromOnboardingFlow = startedOnOnboarding || onboardingFromReset || openedFromOnboarding;
+  const useHomeSplashCurtain = (playColdHomeSplashCurtain || fromOnboardingFlow) && homeSurfaceReady;
 
   return (
     <View style={styles.stageRoot}>
@@ -649,8 +667,8 @@ export function StudioScreen() {
                     <MemoHomePane
                       active={ageConsentConfirmed && screenFocused && settledTab === 'solve' && activeTab === 'solve'}
                       animateSkyDome={false}
-                      splashCurtain={(playColdHomeSplashCurtain || openedFromOnboarding) && homeSurfaceReady}
-                      fromOnboardingCurtain={openedFromOnboarding}
+                      splashCurtain={useHomeSplashCurtain}
+                      fromOnboardingCurtain={fromOnboardingFlow}
                       bottomClearance={dockClearance + 8}
                       studyTrackLabel={trackShortLabel}
                       studyTrackChosen={profile.hasChosenTrack}
@@ -704,8 +722,8 @@ export function StudioScreen() {
                   activeTab={activeTab}
                   ready={effectiveHomeMotionReady}
                   active={ageConsentConfirmed && screenFocused}
-                  enterDelay={openedFromOnboarding ? 320 : playColdHomeSplashCurtain ? 440 : 0}
-                  enterDuration={openedFromOnboarding || playColdHomeSplashCurtain ? 520 : 0}
+                  enterDelay={useHomeSplashCurtain ? 440 : 0}
+                  enterDuration={useHomeSplashCurtain ? 520 : 0}
                   notebookBadgeCount={notebookBadgeCount}
                   studyDot={hasStudyAlerts}
                   onSelect={selectTab}
@@ -743,6 +761,8 @@ export function StudioScreen() {
           ready={motionReady}
           animateCanopy={onboardingFromReset}
           splashCurtain={!onboardingFromReset}
+          onPrepareConfirm={handlePrepareAgeConfirm}
+          onRevealHome={handleRevealHomeFromOnboarding}
           onConfirm={handleConfirmAgeEligibility}
           onOpenLegal={handleOpenLegalFromConsent}
         />

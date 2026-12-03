@@ -94,7 +94,7 @@ export function Enter({
   const animatedStyle = useMemo(() => {
     const opacity = progress.interpolate({
       inputRange: [0, 0.58, 1],
-      outputRange: [preRasterize ? 0.01 : 0, 1, 1],
+      outputRange: [preRasterize ? 0.006 : 0, 1, 1],
       extrapolate: 'clamp',
     });
     const translateY = progress.interpolate({

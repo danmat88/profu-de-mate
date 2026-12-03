@@ -35,10 +35,11 @@ test('age eligibility serialization stores only privacy-minimized group and reje
 });
 
 test('WelcomeOnboardingScreen blocks Home exclusively until age eligibility is confirmed, links to Legal, clears on data deletion, and stays free of Reanimated', async () => {
-  const [onboardingSource, studioSource, prefsSource] = await Promise.all([
+  const [onboardingSource, studioSource, prefsSource, homeSurfaceSource] = await Promise.all([
     readFile(new URL('../../src/features/account/screens/WelcomeOnboardingScreen.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../../src/app/screens/StudioScreen.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../../src/shared/storage/localPreferences.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../../src/features/home/components/HomeSurface.tsx', import.meta.url), 'utf8'),
   ]);
 
   assert.doesNotMatch(onboardingSource, /<ComicBottomSheet/);
@@ -61,6 +62,17 @@ test('WelcomeOnboardingScreen blocks Home exclusively until age eligibility is c
   assert.match(studioSource, /navigation\.navigate\('Legal'\)/);
   assert.match(studioSource, /hasConfirmedAgeEligibility\(\)/);
   assert.match(studioSource, /saveAgeEligibilityConfirmation\(group\)/);
+  assert.match(studioSource, /useHomeSplashCurtain/);
+  assert.match(studioSource, /onPrepareConfirm=\{handlePrepareAgeConfirm\}/);
+  assert.match(studioSource, /onRevealHome=\{handleRevealHomeFromOnboarding\}/);
+
+  // Onboarding -> Home handoff must mirror Splash -> Home: pre-armed curtain, zero mid-reveal unmount, and pre-rasterized Home elements.
+  assert.match(onboardingSource, /exitCurtainArmed/);
+  assert.match(onboardingSource, /underCurtainOpacity/);
+  assert.match(onboardingSource, /curtainLayerOpacity/);
+  assert.match(homeSurfaceSource, /preRasterize=\{useFullSplashCurtain\}/);
+  assert.match(homeSurfaceSource, /splashCurtainStarted/);
+  assert.match(homeSurfaceSource, /const curtainDelay = 160;/);
 
   assert.match(prefsSource, /age-eligibility-v1\.json/);
   assert.match(prefsSource, /if \(ageEligibilityFile\.exists\) ageEligibilityFile\.delete\(\);/);
