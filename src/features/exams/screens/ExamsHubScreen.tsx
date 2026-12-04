@@ -25,6 +25,7 @@ import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { MissionCardBackdrop, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SmoothPresence, SmoothSettle } from '../../../shared/ui/SmoothReveal';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { StaggerCardSlot } from '../../../shared/ui/StaggerCardSlot';
 import { Text } from '../../../shared/ui/Typography';
@@ -355,9 +356,11 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                   </View>
                 ) : null}
               </View>
-              <Text maxFontSizeMultiplier={1.2} style={styles.canopyHeroTitle}>
-                {activeVariant?.title ?? guide.title}
-              </Text>
+              <SmoothSettle changeKey={`${examId}-${activeVariant?.id ?? ''}`} distance={5}>
+                <Text maxFontSizeMultiplier={1.2} style={styles.canopyHeroTitle}>
+                  {activeVariant?.title ?? guide.title}
+                </Text>
+              </SmoothSettle>
             </View>
 
             <View style={styles.heroMascotWrap}>
@@ -378,12 +381,14 @@ export function ExamsHubScreen({ navigation, route }: Props) {
           {EXAM_GUIDES.map((item) => {
             const active = item.id === examId;
             return (
-              <Pressable
+              <PressableScale
                 key={item.id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
+                pressedScale={0.95}
+                haptic="none"
                 onPress={() => selectExamTab(item.id)}
-                style={({ pressed }) => [styles.examPill, pressed && styles.pressed]}
+                contentStyle={styles.examPill}
               >
                 <CachedSurface
                   borderRadius={radii.pill}
@@ -398,7 +403,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                 <Text style={[styles.examPillText, active && styles.examPillTextActive]}>
                   {item.shortTitle}
                 </Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </ScrollView>
@@ -412,77 +417,79 @@ export function ExamsHubScreen({ navigation, route }: Props) {
         ]}
       >
         <View style={[styles.page, { maxWidth: contentWidth }]}>
-          {draftSummary ? (
-            <View style={styles.cardShadow}>
-              <CachedOutsetShadow
-                borderRadius={26}
-                shadow={LIQUID_SHADOWS.goldSoftOutset}
-                padTop={12}
-                padX={16}
-                padBottom={22}
-              />
-              <View style={styles.resumeCard}>
-                <MissionCardBackdrop tone="setup" />
-                <CachedInsetRelief borderRadius={25} shadow={LIQUID_SHADOWS.goldSoftInset} zIndex={1} />
-                <View style={styles.resumeRail} />
-                <View style={styles.resumeTopRow}>
-                  <View style={styles.resumeBadge}>
-                    <Text style={styles.resumeBadgeText}>
-                      ⏸ SIMULARE ÎN PAUZĂ · {draftSummary.guideShortTitle.toUpperCase()}
-                    </Text>
+          <SmoothPresence visible={Boolean(draftSummary)} distance={10} enterDuration={230} exitDuration={150}>
+            {draftSummary ? (
+              <View style={styles.cardShadow}>
+                <CachedOutsetShadow
+                  borderRadius={26}
+                  shadow={LIQUID_SHADOWS.goldSoftOutset}
+                  padTop={12}
+                  padX={16}
+                  padBottom={22}
+                />
+                <View style={styles.resumeCard}>
+                  <MissionCardBackdrop tone="setup" />
+                  <CachedInsetRelief borderRadius={25} shadow={LIQUID_SHADOWS.goldSoftInset} zIndex={1} />
+                  <View style={styles.resumeRail} />
+                  <View style={styles.resumeTopRow}>
+                    <View style={styles.resumeBadge}>
+                      <Text style={styles.resumeBadgeText}>
+                        ⏸ SIMULARE ÎN PAUZĂ · {draftSummary.guideShortTitle.toUpperCase()}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Șterge simularea salvată"
+                      hitSlop={8}
+                      onPress={() => {
+                        Haptics.selection();
+                        setDiscardSheetOpen(true);
+                      }}
+                      style={({ pressed }) => [styles.resumeDiscardBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.resumeDiscardText}>Șterge</Text>
+                    </Pressable>
                   </View>
-                  <Pressable
+                  <Text style={styles.resumeTitle}>
+                    {draftSummary.variantLabel} · {draftSummary.scopeTitle}
+                  </Text>
+                  <Text style={styles.resumeMeta}>
+                    {draftSummary.answered}/{draftSummary.total} itemi completați · ⏱ {draftSummary.remainingLabel} timp rămas
+                  </Text>
+                  <PressableScale
                     accessibilityRole="button"
-                    accessibilityLabel="Șterge simularea salvată"
-                    hitSlop={8}
-                    onPress={() => {
-                      Haptics.selection();
-                      setDiscardSheetOpen(true);
-                    }}
-                    style={({ pressed }) => [styles.resumeDiscardBtn, pressed && styles.pressed]}
+                    accessibilityLabel={`Continuă simularea salvată ${draftSummary.guideShortTitle} ${draftSummary.variantLabel}`}
+                    pressedScale={0.97}
+                    haptic="medium"
+                    onPress={resumeSavedDraft}
+                    backdrop={(
+                      <CachedOutsetShadow
+                        borderRadius={radii.pill}
+                        shadow={LIQUID_SHADOWS.limeOutset}
+                        padTop={10}
+                        padX={16}
+                        padBottom={20}
+                      />
+                    )}
+                    contentStyle={styles.resumeCta}
                   >
-                    <Text style={styles.resumeDiscardText}>Șterge</Text>
-                  </Pressable>
-                </View>
-                <Text style={styles.resumeTitle}>
-                  {draftSummary.variantLabel} · {draftSummary.scopeTitle}
-                </Text>
-                <Text style={styles.resumeMeta}>
-                  {draftSummary.answered}/{draftSummary.total} itemi completați · ⏱ {draftSummary.remainingLabel} timp rămas
-                </Text>
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={`Continuă simularea salvată ${draftSummary.guideShortTitle} ${draftSummary.variantLabel}`}
-                  pressedScale={0.97}
-                  haptic="medium"
-                  onPress={resumeSavedDraft}
-                  backdrop={(
-                    <CachedOutsetShadow
-                      borderRadius={radii.pill}
-                      shadow={LIQUID_SHADOWS.limeOutset}
-                      padTop={10}
-                      padX={16}
-                      padBottom={20}
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={['#FFE278', '#FFC02E', '#EA940A']}
+                      start={{ x: 0.08, y: 0 }}
+                      end={{ x: 0.92, y: 1 }}
+                      style={styles.fill}
                     />
-                  )}
-                  contentStyle={styles.resumeCta}
-                >
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={['#FFE278', '#FFC02E', '#EA940A']}
-                    start={{ x: 0.08, y: 0 }}
-                    end={{ x: 0.92, y: 1 }}
-                    style={styles.fill}
-                  />
-                  <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
-                  <Text style={styles.resumeCtaText}>Continuă de unde ai rămas</Text>
-                  <View style={styles.heroCtaArrow}>
-                    <MiniGlyph name="next" size={16} color={colors.paper} />
-                  </View>
-                </PressableScale>
+                    <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
+                    <Text style={styles.resumeCtaText}>Continuă de unde ai rămas</Text>
+                    <View style={styles.heroCtaArrow}>
+                      <MiniGlyph name="next" size={16} color={colors.paper} />
+                    </View>
+                  </PressableScale>
+                </View>
               </View>
-            </View>
-          ) : null}
+            ) : null}
+          </SmoothPresence>
 
           {/* Flagship 3D Liquid-Glass Simulation Launch Studio Card */}
           <StaggerCardSlot
@@ -728,21 +735,22 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                     reducedMotion={reducedMotion}
                   >
                   <View style={styles.cardShadow}>
-                    <CachedOutsetShadow
-                      borderRadius={22}
-                      shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                      padTop={10}
-                      padX={14}
-                      padBottom={18}
-                    />
-                    <Pressable
+                    <PressableScale
                       accessibilityRole="button"
                       accessibilityLabel={`Antrenament ${subject.label}, ${subject.points} puncte`}
-                      onPress={() => {
-                        Haptics.selection();
-                        launchSimulation(subject.id);
-                      }}
-                      style={({ pressed }) => [styles.subjectCard, pressed && styles.pressed]}
+                      pressedScale={0.975}
+                      haptic="selection"
+                      onPress={() => launchSimulation(subject.id)}
+                      backdrop={(
+                        <CachedOutsetShadow
+                          borderRadius={22}
+                          shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                          padTop={10}
+                          padX={14}
+                          padBottom={18}
+                        />
+                      )}
+                      contentStyle={styles.subjectCard}
                     >
                       <LinearGradient
                         pointerEvents="none"
@@ -793,7 +801,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                           <MiniGlyph name="next" size={15} color={colors.violetDeep} />
                         </View>
                       </View>
-                    </Pressable>
+                    </PressableScale>
                   </View>
                   </StaggerCardSlot>
                 );
@@ -805,11 +813,19 @@ export function ExamsHubScreen({ navigation, route }: Props) {
             <View style={styles.historyBlock}>
               <Text style={styles.sectionKicker}>ULTIMELE TALE SIMULĂRI · {guide.shortTitle}</Text>
               <View style={styles.historyList}>
-                {recentExamRecords.map((record) => {
+                {recentExamRecords.map((record, recIndex) => {
                   const recVariantIdx = variants.findIndex((item) => item.id === record.variantId);
                   const variantPrefix = recVariantIdx >= 0 ? `Varianta ${recVariantIdx + 1} · ` : '';
                   return (
-                    <View key={record.id} style={styles.cardShadow}>
+                    <StaggerCardSlot
+                      key={record.id}
+                      index={recIndex}
+                      generation={examMotion.generation}
+                      direction={examMotion.direction}
+                      motionActive={transitionSettled}
+                      reducedMotion={reducedMotion}
+                    >
+                    <View style={styles.cardShadow}>
                       <CachedOutsetShadow
                         borderRadius={20}
                         shadow={LIQUID_SHADOWS.cardOutsetSoft}
@@ -864,6 +880,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                         </View>
                       </View>
                     </View>
+                    </StaggerCardSlot>
                   );
                 })}
               </View>

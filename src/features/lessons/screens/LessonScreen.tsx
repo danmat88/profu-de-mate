@@ -40,6 +40,7 @@ import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { ProgressDots } from '../../../shared/ui/ProgressDots';
+import { SmoothPop, SmoothPresence } from '../../../shared/ui/SmoothReveal';
 import { Text } from '../../../shared/ui/Typography';
 import { resetPreservingHome, returnHomePreservingStack } from '../../../shared/utils/stackReset';
 import { useCommercial } from '../../access/context/CommercialContext';
@@ -973,6 +974,7 @@ export function LessonScreen({ navigation, route }: Props) {
                     </View>
                   </PressableScale>
 
+                  <SmoothPop trigger={isLastStep} animateOnMount={false} fromScale={0.86} fadeOnMount={false}>
                   {!isLastStep ? (
                     <PressableScale
                       accessibilityRole="button"
@@ -1016,6 +1018,7 @@ export function LessonScreen({ navigation, route }: Props) {
                       </View>
                     </View>
                   )}
+                  </SmoothPop>
                 </View>
               </View>
 
@@ -1038,7 +1041,7 @@ export function LessonScreen({ navigation, route }: Props) {
 
       <View style={[styles.actionDock, { paddingHorizontal: gutter, paddingBottom: bottomSpace }]}>
         <View style={styles.secondaryRow}>
-          {step > 0 ? (
+          <SmoothPresence visible={step > 0} distance={0} scaleFrom={0.82} enterDuration={200} exitDuration={130}>
             <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Pasul anterior"
@@ -1059,7 +1062,7 @@ export function LessonScreen({ navigation, route }: Props) {
               <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cardInsetSoft} />
               <MiniGlyph name="back" size={18} color={colors.ink} />
             </PressableScale>
-          ) : null}
+          </SmoothPresence>
 
           <PressableScale
             accessibilityRole="button"

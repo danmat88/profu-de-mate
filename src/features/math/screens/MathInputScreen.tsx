@@ -28,6 +28,7 @@ import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SmoothPop, SmoothPresence } from '../../../shared/ui/SmoothReveal';
 import { Text } from '../../../shared/ui/Typography';
 import { useCommercial } from '../../access/context/CommercialContext';
 import { isCommercialAccessExpired } from '../../access/services/commercialRefreshPolicy';
@@ -557,7 +558,7 @@ export function MathInputScreen({ navigation, route }: Props) {
       </View>
 
       <View style={[styles.workspace, { paddingHorizontal: gutter }]}>
-        {isCheck ? (
+        <SmoothPresence visible={isCheck} distance={-6} enterDuration={210} exitDuration={130}>
           <View
             collapsable={false}
             onLayout={handleFieldTrackLayout}
@@ -589,11 +590,17 @@ export function MathInputScreen({ navigation, route }: Props) {
                 pressed && styles.tabPressed,
               ]}
             >
-              <View style={[styles.step, problemValid ? styles.stepDone : field === 'problem' && styles.stepActive]}>
+              <SmoothPop
+                trigger={problemValid}
+                animateOnMount={false}
+                fromScale={0.7}
+                fadeOnMount={false}
+                style={[styles.step, problemValid ? styles.stepDone : field === 'problem' && styles.stepActive]}
+              >
                 {problemValid
                   ? <MiniGlyph name="check" size={12} color={colors.ink} />
                   : <Text style={styles.stepText}>1</Text>}
-              </View>
+              </SmoothPop>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[styles.tabText, field === 'problem' && styles.tabTextActive]}>Problema</Text>
             </Pressable>
 
@@ -608,15 +615,21 @@ export function MathInputScreen({ navigation, route }: Props) {
                 pressed && styles.tabPressed,
               ]}
             >
-              <View style={[styles.step, solutionValid ? styles.stepDone : field === 'solution' && styles.stepActiveCheck]}>
+              <SmoothPop
+                trigger={solutionValid}
+                animateOnMount={false}
+                fromScale={0.7}
+                fadeOnMount={false}
+                style={[styles.step, solutionValid ? styles.stepDone : field === 'solution' && styles.stepActiveCheck]}
+              >
                 {solutionValid
                   ? <MiniGlyph name="check" size={12} color={colors.ink} />
                   : <Text style={styles.stepText}>2</Text>}
-              </View>
+              </SmoothPop>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[styles.tabText, field === 'solution' && styles.tabTextActive]}>Rezolvarea mea</Text>
             </Pressable>
           </View>
-        ) : null}
+        </SmoothPresence>
 
         <View style={styles.editor}>
           <MathEditor

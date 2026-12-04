@@ -29,6 +29,7 @@ import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import { SmoothReveal, SmoothSettle, SmoothSwapStage } from '../../../shared/ui/SmoothReveal';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { formatRoCount } from '../../../shared/utils/romanianGrammar';
@@ -213,8 +214,10 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
         ? { ...exercise, formulaId }
         : exercise;
       busyRef.current = false;
-      setBusy(false);
-      pendingAfterCloseRef.current = () => onGenerated(enriched);
+      pendingAfterCloseRef.current = () => {
+        setBusy(false);
+        onGenerated(enriched);
+      };
       onClose();
     } catch (error) {
       if (!mountedRef.current || !visibleRef.current || requestSeqRef.current !== requestSeq) return;
@@ -260,70 +263,82 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
       onAfterClose={() => {
         const action = pendingAfterCloseRef.current;
         pendingAfterCloseRef.current = null;
+        if (busyRef.current === false) {
+          setBusy(false);
+        }
         action?.();
       }}
       maxHeight="88%"
     >
-      {busy ? (
-        <View
-          accessible
-          accessibilityLiveRegion="polite"
-          style={styles.busyStage}
-        >
-          <View style={styles.busyMascotStage}>
-            <SpotlightAura size={116} tone="violet" active={!reducedMotion} />
-            <Mascot pose="thinking" size={100} active={!reducedMotion} />
-          </View>
+      <SmoothSwapStage
+        phase={busy ? 'busy' : 'form'}
+        distance={14}
+        exitDuration={145}
+        enterDuration={260}
+        renderPhase={(phase) => (phase === 'busy' ? (
+          <View
+            accessible
+            accessibilityLiveRegion="polite"
+            style={styles.busyStage}
+          >
+            <View style={styles.busyMascotStage}>
+              <SpotlightAura size={116} tone="violet" active={!reducedMotion} />
+              <Mascot pose="thinking" size={100} active={!reducedMotion} />
+            </View>
 
-          <View style={styles.busyMetaPill}>
-            <Text style={styles.busyMetaPillText}>
-              {formulaTitle || !hasChosenTrack
-                ? `${categoryMeta.shortLabel.toUpperCase()} · ${diffMeta.label.toUpperCase()}`
-                : `${trackMeta.shortLabel.toUpperCase()} · ${categoryMeta.shortLabel.toUpperCase()} · ${diffMeta.label.toUpperCase()}`}
-            </Text>
-          </View>
-
-          <Text style={styles.busyTitle}>Profu’ AI compune exercițiul</Text>
-          <Text style={styles.busyStageText}>
-            {GENERATING_STAGES[stageIndex % GENERATING_STAGES.length]}
-          </Text>
-
-          <View style={styles.loaderBox}>
-            <PlayfulLoader compact />
-          </View>
-
-          {cancelReady ? (
-            <View style={styles.busyCancelWrap}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Anulează și revino"
-                onPress={handleCancelGenerate}
-                style={({ pressed }) => [styles.busyCancelBtn, pressed && styles.pressed]}
-              >
-                <CachedSurface
-                  borderRadius={radii.pill}
-                  backgroundColor="#FFFFFF"
-                  shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                  borderWidth={1.1}
-                  borderColor="#DFD3FA"
-                  padTop={6}
-                  padX={10}
-                  padBottom={10}
-                />
-                <Text style={styles.busyCancelBtnText}>Anulează și revino</Text>
-              </Pressable>
-              <Text style={styles.busyLockNote}>
-                Durează mai mult decât de obicei. Dacă serverul a procesat deja cererea, acțiunea AI poate rămâne consumată.
+            <View style={styles.busyMetaPill}>
+              <Text style={styles.busyMetaPillText}>
+                {formulaTitle || !hasChosenTrack
+                  ? `${categoryMeta.shortLabel.toUpperCase()} · ${diffMeta.label.toUpperCase()}`
+                  : `${trackMeta.shortLabel.toUpperCase()} · ${categoryMeta.shortLabel.toUpperCase()} · ${diffMeta.label.toUpperCase()}`}
               </Text>
             </View>
-          ) : (
-            <Text style={styles.busyLockNote}>
-              Nu închide fereastra — exercițiul se deschide automat în câteva secunde.
-            </Text>
-          )}
-        </View>
-      ) : (
-        <>
+
+            <Text style={styles.busyTitle}>Profu’ AI compune exercițiul</Text>
+            <SmoothSettle changeKey={stageIndex} distance={6}>
+              <Text style={styles.busyStageText}>
+                {GENERATING_STAGES[stageIndex % GENERATING_STAGES.length]}
+              </Text>
+            </SmoothSettle>
+
+            <View style={styles.loaderBox}>
+              <PlayfulLoader compact />
+            </View>
+
+            {cancelReady ? (
+              <SmoothReveal distance={8} style={styles.busyCancelWrap}>
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel="Anulează și revino"
+                  pressedScale={0.96}
+                  haptic="none"
+                  onPress={handleCancelGenerate}
+                  contentStyle={styles.busyCancelBtn}
+                >
+                  <CachedSurface
+                    borderRadius={radii.pill}
+                    backgroundColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                    borderWidth={1.1}
+                    borderColor="#DFD3FA"
+                    padTop={6}
+                    padX={10}
+                    padBottom={10}
+                  />
+                  <Text style={styles.busyCancelBtnText}>Anulează și revino</Text>
+                </PressableScale>
+                <Text style={styles.busyLockNote}>
+                  Durează mai mult decât de obicei. Dacă serverul a procesat deja cererea, acțiunea AI poate rămâne consumată.
+                </Text>
+              </SmoothReveal>
+            ) : (
+              <Text style={styles.busyLockNote}>
+                Nu închide fereastra — exercițiul se deschide automat în câteva secunde.
+              </Text>
+            )}
+          </View>
+        ) : (
+          <View>
           <View style={styles.header}>
             <View style={styles.headerIcon}>
               <CachedSurface
@@ -517,8 +532,9 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
               </Text>
             ) : null}
           </ScrollView>
-        </>
-      )}
+        </View>
+      ))}
+      />
     </ComicBottomSheet>
   );
 });

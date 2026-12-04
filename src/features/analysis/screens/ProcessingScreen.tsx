@@ -38,6 +38,7 @@ import {
   RoyalHeroCanopyBackdrop,
   StudioCardBackdrop,
 } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SmoothPop, SmoothSettle } from '../../../shared/ui/SmoothReveal';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { QuotaResetTimer } from '../../access/components/QuotaResetTimer';
@@ -576,32 +577,40 @@ export function ProcessingScreen({ navigation, route }: Props) {
                 <Mascot pose={preparingLesson ? 'cheer' : 'thinking'} size={isVeryShort ? 72 : 86} active={focused && sceneReady} />
               </View>
               <View style={styles.tutorCopy}>
-                <View style={[styles.guideBubble, isCheck && styles.guideBubbleCheck, preparingLesson && styles.guideBubbleReady]}>
+                <SmoothPop
+                  trigger={preparingLesson}
+                  animateOnMount={false}
+                  fromScale={0.88}
+                  fadeOnMount={false}
+                  style={[styles.guideBubble, isCheck && styles.guideBubbleCheck, preparingLesson && styles.guideBubbleReady]}
+                >
                   <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.guideText}>
                     {preparingLesson ? 'Gata! O așez…' : isCheck ? 'Verific atent…' : 'Citesc atent…'}
                   </Text>
-                </View>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.76}
-                  style={[styles.title, isNarrow && styles.titleNarrow]}
-                >
-                  {preparingLesson ? 'Lecția ta e gata!' : isCheck ? 'Verific fiecare pas.' : 'Pregătesc rezolvarea.'}
-                </Text>
-                <Text
-                  accessibilityLiveRegion="polite"
-                  numberOfLines={2}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.78}
-                  style={styles.subtitle}
-                >
-                  {preparingLesson
-                    ? 'Așez pașii și formulele frumos în pagină.'
-                    : takingLong
-                      ? 'Încă lucrez. Problemele mai lungi pot avea nevoie de puțin timp.'
-                      : 'Poate dura puțin, în funcție de problemă și de conexiune.'}
-                </Text>
+                </SmoothPop>
+                <SmoothSettle changeKey={`${preparingLesson}-${takingLong}`} distance={5}>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.76}
+                    style={[styles.title, isNarrow && styles.titleNarrow]}
+                  >
+                    {preparingLesson ? 'Lecția ta e gata!' : isCheck ? 'Verific fiecare pas.' : 'Pregătesc rezolvarea.'}
+                  </Text>
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    style={styles.subtitle}
+                  >
+                    {preparingLesson
+                      ? 'Așez pașii și formulele frumos în pagină.'
+                      : takingLong
+                        ? 'Încă lucrez. Problemele mai lungi pot avea nevoie de puțin timp.'
+                        : 'Poate dura puțin, în funcție de problemă și de conexiune.'}
+                  </Text>
+                </SmoothSettle>
               </View>
             </View>
           </View>

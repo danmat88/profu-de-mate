@@ -1,12 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii, typography } from '../../../shared/theme';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBottomSheet } from '../../../shared/ui/ComicBottomSheet';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
+import { PressableScale } from '../../../shared/ui/PressableScale';
+import { SmoothPop } from '../../../shared/ui/SmoothReveal';
 import { Text } from '../../../shared/ui/Typography';
 import { PRACTICE_BANK } from '../../practice/data/practiceBank';
 import { FORMULAS_CATALOG } from '../data/formulasCatalog';
@@ -70,37 +73,78 @@ export const StudyTrackSheet = memo(function StudyTrackSheet({
   onSelect,
   onClose,
 }: Props) {
+  const reducedMotion = useReducedMotion();
+  const [pendingTrack, setPendingTrack] = useState<StudyTrackId | null>(null);
+  const committedTrackRef = useRef<StudyTrackId | null>(null);
+  const closeDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (visible) {
+      if (closeDelayRef.current) {
+        clearTimeout(closeDelayRef.current);
+        closeDelayRef.current = null;
+      }
+      setPendingTrack(null);
+      committedTrackRef.current = null;
+    }
+  }, [visible]);
+
+  useEffect(() => () => {
+    if (closeDelayRef.current) clearTimeout(closeDelayRef.current);
+  }, []);
+
+  const displayedTrack = pendingTrack ?? selectedTrack;
+
+  const handleChooseTrack = (trackId: StudyTrackId) => {
+    if (pendingTrack !== null) return;
+    Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
+    if (reducedMotion) {
+      committedTrackRef.current = trackId;
+      onClose();
+      return;
+    }
+    setPendingTrack(trackId);
+    committedTrackRef.current = trackId;
+    // Brief confirmation beat so the user sees the chosen track highlight and
+    // checkmark spring in before the sheet glides smoothly away; onSelect runs
+    // strictly inside onAfterClose so the screen behind never jumps mid-close.
+    closeDelayRef.current = setTimeout(() => {
+      closeDelayRef.current = null;
+      onClose();
+    }, 135);
+  };
+
   const renderTrackRow = (track: StudyTrackMeta) => {
-    const active = track.id === selectedTrack;
+    const active = track.id === displayedTrack;
+    const justSelected = track.id === pendingTrack;
     const tone = TRACK_ACCENT_COLORS[track.accent];
     const counts = TRACK_COUNTS[track.id];
 
     return (
       <View key={track.id} style={styles.trackRowWrap}>
-        <CachedOutsetShadow
-          borderRadius={22}
-          shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.cardOutsetSoft}
-          padTop={9}
-          padX={12}
-          padBottom={16}
-        />
-        <Pressable
+        <PressableScale
           accessibilityRole="radio"
           accessibilityState={{ checked: active }}
-          onPress={() => {
-            Haptics.impact(Haptics.ImpactFeedbackStyle.Light);
-            onSelect(track.id);
-            onClose();
-          }}
-          style={({ pressed }) => [
+          pressedScale={0.978}
+          haptic="none"
+          onPress={() => handleChooseTrack(track.id)}
+          backdrop={(
+            <CachedOutsetShadow
+              borderRadius={22}
+              shadow={active ? LIQUID_SHADOWS.violetOutset : LIQUID_SHADOWS.cardOutsetSoft}
+              padTop={9}
+              padX={12}
+              padBottom={16}
+            />
+          )}
+          contentStyle={[
             styles.trackRow,
             active && styles.trackRowActive,
-            pressed && styles.pressed,
           ]}
         >
           <LinearGradient
             pointerEvents="none"
-            colors={active ? ['#9254FF', '#6B24F0', '#4912C4'] : ['#FFFFFF', '#FBF8FF']}
+            colors={active ? ['#7B46FF', '#5B2EFF', '#3F1AD4'] : ['#FFFFFF', '#FAF9FD']}
             start={{ x: 0.08, y: 0 }}
             end={{ x: 0.92, y: 1 }}
             style={styles.fill}
@@ -135,9 +179,13 @@ export const StudyTrackSheet = memo(function StudyTrackSheet({
                   {counts.formulas} fișe · {counts.questions} ex.
                 </Text>
                 {active ? (
-                  <View style={styles.activeCheck}>
+                  <SmoothPop
+                    animateOnMount={justSelected}
+                    fromScale={0.62}
+                    style={styles.activeCheck}
+                  >
                     <MiniGlyph name="check" size={13} color={colors.ink} />
-                  </View>
+                  </SmoothPop>
                 ) : null}
               </View>
             </View>
@@ -148,13 +196,26 @@ export const StudyTrackSheet = memo(function StudyTrackSheet({
               {track.description}
             </Text>
           </View>
-        </Pressable>
+        </PressableScale>
       </View>
     );
   };
 
   return (
-    <ComicBottomSheet visible={visible} onClose={onClose} maxHeight="86%">
+    <ComicBottomSheet
+      visible={visible}
+      dismissible={pendingTrack === null}
+      onClose={onClose}
+      onAfterClose={() => {
+        const chosen = committedTrackRef.current;
+        committedTrackRef.current = null;
+        setPendingTrack(null);
+        if (chosen) {
+          onSelect(chosen);
+        }
+      }}
+      maxHeight="86%"
+    >
       <View style={styles.header}>
         <View style={styles.headerIcon}>
           <CachedSurface
@@ -284,8 +345,8 @@ const styles = StyleSheet.create({
   },
   trackRow: {
     borderRadius: 22,
-    borderWidth: 1.3,
-    borderColor: '#FFFFFF',
+    borderWidth: 1.2,
+    borderColor: '#E4DFF2',
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     overflow: 'hidden',

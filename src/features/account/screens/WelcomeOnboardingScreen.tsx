@@ -19,7 +19,9 @@ import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { ComicButton } from '../../../shared/ui/ComicButton';
 import { Mascot, type MascotPose } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
+import { PressableScale } from '../../../shared/ui/PressableScale';
 import { ROYAL_HERO_GRADIENT, RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SmoothPop, SmoothPresence, SmoothSettle } from '../../../shared/ui/SmoothReveal';
 import { SpeechBubble, type SpeechBubbleTone } from '../../../shared/ui/SpeechBubble';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
@@ -1654,7 +1656,12 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                 ))}
               </View>
 
-              {selectedGroup === '13_15_parental' ? (
+              <SmoothPresence
+                visible={selectedGroup === '13_15_parental'}
+                distance={10}
+                enterDuration={230}
+                exitDuration={150}
+              >
                 <Animated.View style={[styles.parentalBoxWrap, parentalRevealStyle]}>
                   <CachedOutsetShadow
                     borderRadius={20}
@@ -1663,15 +1670,16 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                     padX={14}
                     padBottom={18}
                   />
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: parentalConfirmed, disabled: exiting }}
                     disabled={exiting}
+                    pressedScale={0.982}
+                    haptic="none"
                     onPress={handleToggleParental}
-                    style={({ pressed }) => [
+                    contentStyle={[
                       styles.parentalBox,
                       parentalConfirmed && styles.parentalBoxChecked,
-                      pressed && styles.pressed,
                     ]}
                   >
                     <LinearGradient
@@ -1686,15 +1694,21 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                       shadow={LIQUID_SHADOWS.cardInsetSoft}
                       zIndex={1}
                     />
-                    <View style={[styles.checkbox, parentalConfirmed && styles.checkboxChecked]}>
+                    <SmoothPop
+                      trigger={parentalConfirmed}
+                      animateOnMount={false}
+                      fromScale={0.68}
+                      fadeOnMount={false}
+                      style={[styles.checkbox, parentalConfirmed && styles.checkboxChecked]}
+                    >
                       {parentalConfirmed ? <MiniGlyph name="check" size={13} color={colors.ink} /> : null}
-                    </View>
+                    </SmoothPop>
                     <Text maxFontSizeMultiplier={1.2} style={styles.parentalText}>
                       Confirm că am acordul părintelui sau tutorelui legal pentru a folosi Profu’ de mate, inclusiv analiza AI.
                     </Text>
-                  </Pressable>
+                  </PressableScale>
                 </Animated.View>
-              ) : null}
+              </SmoothPresence>
 
               <Animated.View style={sectionOneTitleStyle}>
                 <Text maxFontSizeMultiplier={1.15} style={styles.ageNote}>
@@ -1708,13 +1722,19 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <View style={styles.sectionTitleGroup}>
-                    <View style={[styles.stepNumberPill, styles.stepNumberPillSoft, selectedTrack && styles.stepNumberPillDone]}>
+                    <SmoothPop
+                      trigger={Boolean(selectedTrack)}
+                      animateOnMount={false}
+                      fromScale={0.76}
+                      fadeOnMount={false}
+                      style={[styles.stepNumberPill, styles.stepNumberPillSoft, selectedTrack && styles.stepNumberPillDone]}
+                    >
                       {selectedTrack ? (
                         <MiniGlyph name="check" size={10} color={colors.ink} />
                       ) : (
                         <Text maxFontSizeMultiplier={1.05} style={styles.stepNumberTextSoft}>2</Text>
                       )}
-                    </View>
+                    </SmoothPop>
                     <Text maxFontSizeMultiplier={1.15} style={styles.sectionKicker}>
                       PENTRU CE TE PREGĂTEȘTI?
                     </Text>
@@ -1729,22 +1749,25 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                     const activeTrack = selectedTrack === item.id;
                     return (
                       <View key={item.id} style={styles.trackChipWrap}>
-                        <CachedOutsetShadow
-                          borderRadius={radii.pill}
-                          shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                          padTop={8}
-                          padX={10}
-                          padBottom={14}
-                        />
-                        <Pressable
+                        <PressableScale
                           accessibilityRole="button"
                           accessibilityState={{ selected: activeTrack, disabled: exiting }}
                           disabled={exiting}
+                          pressedScale={0.95}
+                          haptic="none"
                           onPress={() => handleToggleTrack(item.id)}
-                          style={({ pressed }) => [
+                          backdrop={(
+                            <CachedOutsetShadow
+                              borderRadius={radii.pill}
+                              shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                              padTop={8}
+                              padX={10}
+                              padBottom={14}
+                            />
+                          )}
+                          contentStyle={[
                             styles.trackChip,
                             activeTrack && styles.trackChipActive,
-                            pressed && styles.pressed,
                           ]}
                         >
                           {activeTrack ? (
@@ -1770,9 +1793,9 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                             zIndex={1}
                           />
                           {activeTrack ? (
-                            <View style={styles.trackCheckDot}>
+                            <SmoothPop fromScale={0.62} style={styles.trackCheckDot}>
                               <MiniGlyph name="check" size={10} color={colors.ink} />
-                            </View>
+                            </SmoothPop>
                           ) : (
                             <View style={[styles.trackAccentDot, { backgroundColor: item.dot }]} />
                           )}
@@ -1785,17 +1808,19 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                           >
                             {item.label}
                           </Text>
-                        </Pressable>
+                        </PressableScale>
                       </View>
                     );
                   })}
                 </View>
 
-                <Text maxFontSizeMultiplier={1.15} style={styles.trackHint}>
-                  {chosenTrackMeta
-                    ? `Adaptăm formulele, testele și simulările pentru ${chosenTrackMeta.shortLabel}.`
-                    : 'Poți alege acum sau mai târziu din aplicație — formulele și simulările se adaptează instant.'}
-                </Text>
+                <SmoothSettle changeKey={selectedTrack ?? 'none'} distance={4}>
+                  <Text maxFontSizeMultiplier={1.15} style={styles.trackHint}>
+                    {chosenTrackMeta
+                      ? `Adaptăm formulele, testele și simulările pentru ${chosenTrackMeta.shortLabel}.`
+                      : 'Poți alege acum sau mai târziu din aplicație — formulele și simulările se adaptează instant.'}
+                  </Text>
+                </SmoothSettle>
               </View>
 
               {/* Compact 3D Liquid-Glass privacy & safety reassurance */}

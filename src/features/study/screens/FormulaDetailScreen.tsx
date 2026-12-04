@@ -28,6 +28,7 @@ import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackd
 import { IconButton } from '../../../shared/ui/IconButton';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import { SmoothPresence, SmoothSettle } from '../../../shared/ui/SmoothReveal';
 import { StepTransitionStage } from '../../../shared/ui/StepTransitionStage';
 import { Text } from '../../../shared/ui/Typography';
 import { NativeMathFormula } from '../../math/components/NativeMathFormula';
@@ -240,7 +241,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
               <MiniGlyph name="back" size={18} color={colors.violetDeep} />
             </IconButton>
 
-            <View style={styles.canopyCopy}>
+            <SmoothSettle changeKey={formula.id} distance={4} style={styles.canopyCopy}>
               <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.canopyTitle}>
                 {categoryMeta.shortLabel}
               </Text>
@@ -250,7 +251,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
                   {eyebrowText}
                 </Text>
               </View>
-            </View>
+            </SmoothSettle>
 
             <FavoriteStarButton
               active={isFavorite}
@@ -283,7 +284,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
                 {formula.examTag ?? categoryMeta.label}
               </Text>
             </View>
-            {isFavorite ? (
+            <SmoothPresence visible={isFavorite} distance={4} enterDuration={200} exitDuration={130}>
               <View style={styles.savedPill}>
                 <CachedSurface
                   borderRadius={radii.pill}
@@ -297,7 +298,7 @@ export function FormulaDetailScreen({ navigation, route }: Props) {
                 />
                 <Text maxFontSizeMultiplier={1.15} style={styles.savedPillText}>★ Favorită</Text>
               </View>
-            ) : null}
+            </SmoothPresence>
           </View>
 
           <Pressable

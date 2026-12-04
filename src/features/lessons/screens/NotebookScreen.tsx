@@ -41,6 +41,7 @@ import { Mascot, mascotAssets } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import { SmoothPop, SmoothReveal } from '../../../shared/ui/SmoothReveal';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text, TextInput } from '../../../shared/ui/Typography';
 import { useCommercial } from '../../access/context/CommercialContext';
@@ -1513,26 +1514,28 @@ export function NotebookScreen({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.fullState, { paddingBottom: listBottomPadding }]}
           >
-            <View style={styles.emptyMascotStage}>
-              <SpotlightAura size={146} tone="lime" active={motionActive} />
-              <Mascot pose="cheer" size={132} active={motionActive} interactive />
-            </View>
-            <Chip label="ZERO GREȘELI RĂMASE" tone="lime" />
-            <View style={styles.emptyCopyWrap}>
-              <Text style={styles.fullStateTitle}>Lista „De repetat” e curată!</Text>
-              <Text style={styles.fullStateText}>
-                Orice întrebare greșită în Teste &amp; Practică AI se salvează automat aici și dispare imediat ce o rezolvi corect.
-              </Text>
-            </View>
-            <View style={styles.emptyActions}>
-              <ComicButton
-                compact
-                title="Începe un test fulger"
-                icon="practice"
-                tone="lime"
-                onPress={startQuickPractice}
-              />
-            </View>
+            <SmoothReveal distance={14} duration={240} style={{ alignItems: 'center', width: '100%' }}>
+              <View style={styles.emptyMascotStage}>
+                <SpotlightAura size={146} tone="lime" active={motionActive} />
+                <Mascot pose="cheer" size={132} active={motionActive} interactive />
+              </View>
+              <Chip label="ZERO GREȘELI RĂMASE" tone="lime" />
+              <View style={styles.emptyCopyWrap}>
+                <Text style={styles.fullStateTitle}>Lista „De repetat” e curată!</Text>
+                <Text style={styles.fullStateText}>
+                  Orice întrebare greșită în Teste &amp; Practică AI se salvează automat aici și dispare imediat ce o rezolvi corect.
+                </Text>
+              </View>
+              <View style={styles.emptyActions}>
+                <ComicButton
+                  compact
+                  title="Începe un test fulger"
+                  icon="practice"
+                  tone="lime"
+                  onPress={startQuickPractice}
+                />
+              </View>
+            </SmoothReveal>
           </ScrollView>
         ) : (
           <FlatList
@@ -1597,26 +1600,28 @@ export function NotebookScreen({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.fullState, { paddingBottom: listBottomPadding }]}
           >
-            <View style={styles.emptyMascotStage}>
-              <SpotlightAura size={146} tone="lime" active={motionActive} />
-              <Mascot pose="point" size={132} active={motionActive} interactive />
-            </View>
-            <Chip label="FORMULELE TALE OFFLINE" tone="lime" />
-            <View style={styles.emptyCopyWrap}>
-              <Text style={styles.fullStateTitle}>Păstrează formulele grele aici</Text>
-              <Text style={styles.fullStateText}>
-                Apasă pe steluța ☆ din dreptul oricărei fișe din Formule & Fișe și o găsești instant înainte de test, chiar fără internet.
-              </Text>
-            </View>
-            <View style={styles.emptyActions}>
-              <ComicButton
-                compact
-                title="Deschide Formule & Fișe"
-                icon="explain"
-                tone="lime"
-                onPress={openFormulasCatalog}
-              />
-            </View>
+            <SmoothReveal distance={14} duration={240} style={{ alignItems: 'center', width: '100%' }}>
+              <View style={styles.emptyMascotStage}>
+                <SpotlightAura size={146} tone="lime" active={motionActive} />
+                <Mascot pose="point" size={132} active={motionActive} interactive />
+              </View>
+              <Chip label="FORMULELE TALE OFFLINE" tone="lime" />
+              <View style={styles.emptyCopyWrap}>
+                <Text style={styles.fullStateTitle}>Păstrează formulele grele aici</Text>
+                <Text style={styles.fullStateText}>
+                  Apasă pe steluța ☆ din dreptul oricărei fișe din Formule & Fișe și o găsești instant înainte de test, chiar fără internet.
+                </Text>
+              </View>
+              <View style={styles.emptyActions}>
+                <ComicButton
+                  compact
+                  title="Deschide Formule & Fișe"
+                  icon="explain"
+                  tone="lime"
+                  onPress={openFormulasCatalog}
+                />
+              </View>
+            </SmoothReveal>
           </ScrollView>
         ) : (
           <FlatList
@@ -1704,23 +1709,27 @@ export function NotebookScreen({
                 </Pressable>
               )}
               {queryText ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Șterge căutarea" hitSlop={9} onPress={clearSearch} style={styles.clearSearch}>
-                  <MiniGlyph name="close" size={14} color={colors.ink} />
-                </Pressable>
+                <SmoothPop fromScale={0.7}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Șterge căutarea" hitSlop={9} onPress={clearSearch} style={styles.clearSearch}>
+                    <MiniGlyph name="close" size={14} color={colors.ink} />
+                  </Pressable>
+                </SmoothPop>
               ) : null}
               {searchFocused || keyboardVisible ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Ascunde tastatura"
-                  hitSlop={6}
-                  onPress={() => {
-                    Haptics.selection();
-                    Keyboard.dismiss();
-                  }}
-                  style={({ pressed }) => [styles.dismissSearchChip, pressed && styles.actionPressed]}
-                >
-                  <Text style={styles.dismissSearchText}>Gata</Text>
-                </Pressable>
+                <SmoothPop fromScale={0.82}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Ascunde tastatura"
+                    hitSlop={6}
+                    onPress={() => {
+                      Haptics.selection();
+                      Keyboard.dismiss();
+                    }}
+                    style={({ pressed }) => [styles.dismissSearchChip, pressed && styles.actionPressed]}
+                  >
+                    <Text style={styles.dismissSearchText}>Gata</Text>
+                  </Pressable>
+                </SmoothPop>
               ) : null}
             </View>
           </View>

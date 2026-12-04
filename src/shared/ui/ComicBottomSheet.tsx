@@ -291,7 +291,7 @@ export function ComicBottomSheet({
         >
           <LinearGradient
             pointerEvents="none"
-            colors={tone === 'paper' ? ['#FFFFFF', '#FAF6FF'] : ['#FFFDF8', '#FFF7E8']}
+            colors={tone === 'paper' ? ['#FFFFFF', '#FAF9FD'] : ['#FFFFFF', '#F5F3FA']}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(115, 78, 198, 0.28)',
+    backgroundColor: 'rgba(91, 46, 255, 0.22)',
     alignSelf: 'center',
     marginBottom: 14,
     zIndex: 2,

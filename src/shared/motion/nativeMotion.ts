@@ -1,12 +1,14 @@
 import { Animated, Easing } from 'react-native';
 
+const identityEase = (t: number) => t;
+
 /**
  * Unified critically-damped curves giving every screen, sheet, and control in
  * the app the exact same calm, snappy, zero-wobble motion signature.
  */
-export const SILKY_EASE_OUT = Easing.out(Easing.cubic);
-export const SILKY_EASE_IN = Easing.in(Easing.cubic);
-export const SILKY_EASE_IN_OUT = Easing.inOut(Easing.cubic);
+export const SILKY_EASE_OUT = Easing?.out ? Easing.out(Easing.cubic) : identityEase;
+export const SILKY_EASE_IN = Easing?.in ? Easing.in(Easing.cubic) : identityEase;
+export const SILKY_EASE_IN_OUT = Easing?.inOut ? Easing.inOut(Easing.cubic) : identityEase;
 
 /**
  * 17-point normalized phase samples [0..1] used with a single linear

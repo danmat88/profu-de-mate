@@ -801,9 +801,10 @@ export function SummaryScreen({ navigation, route }: Props) {
         />
       </View>
 
-      {showSaveCoach && !saved ? (
+      {showSaveCoach ? (
         <Animated.View
           accessibilityLiveRegion="polite"
+          pointerEvents={saved ? 'none' : 'auto'}
           style={[
             styles.saveCoach,
             {

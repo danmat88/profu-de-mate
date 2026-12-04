@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { SILKY_EASE_IN } from '../motion/nativeMotion';
 import { colors, fonts } from '../theme';
 import { CachedInsetRelief, CachedOutsetShadow, LIQUID_SHADOWS } from './CachedRelief';
 import { PlayfulLoader } from './PlayfulLoader';
@@ -20,32 +21,80 @@ type Props = {
  */
 export const BusyDockOverlay = memo(function BusyDockOverlay({ visible, label, bottomOffset }: Props) {
   const reducedMotion = useReducedMotion();
-  const enter = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const [rendered, setRendered] = useState(visible);
+  const renderedRef = useRef(visible);
+  const [displayLabel, setDisplayLabel] = useState(label);
+  const enter = useRef(new Animated.Value(visible && reducedMotion ? 1 : 0)).current;
+  const activeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
   useEffect(() => {
-    if (!visible) {
+    if (visible && label) setDisplayLabel(label);
+  }, [label, visible]);
+
+  useEffect(() => () => {
+    activeAnimRef.current?.stop();
+  }, []);
+
+  useEffect(() => {
+    activeAnimRef.current?.stop();
+    activeAnimRef.current = null;
+
+    if (visible) {
+      const wasHidden = !renderedRef.current;
+      if (wasHidden) {
+        renderedRef.current = true;
+        setRendered(true);
+      }
+      if (reducedMotion) {
+        enter.setValue(1);
+        return undefined;
+      }
       enter.stopAnimation();
-      enter.setValue(reducedMotion ? 1 : 0);
+      if (wasHidden) enter.setValue(0);
+      const anim = Animated.spring(enter, {
+        toValue: 1,
+        stiffness: 620,
+        damping: 42,
+        mass: 0.85,
+        overshootClamping: true,
+        useNativeDriver: true,
+      });
+      activeAnimRef.current = anim;
+      anim.start();
       return undefined;
     }
+
+    if (!renderedRef.current) return undefined;
     if (reducedMotion) {
-      enter.setValue(1);
+      enter.setValue(0);
+      renderedRef.current = false;
+      setRendered(false);
       return undefined;
     }
-    enter.setValue(0);
-    const anim = Animated.spring(enter, {
-      toValue: 1,
-      stiffness: 620,
-      damping: 42,
-      mass: 0.85,
-      overshootClamping: true,
+    enter.stopAnimation();
+    const anim = Animated.timing(enter, {
+      toValue: 0,
+      duration: 150,
+      easing: SILKY_EASE_IN,
+      isInteraction: false,
       useNativeDriver: true,
     });
-    anim.start();
-    return () => {
-      anim.stop();
-    };
+    activeAnimRef.current = anim;
+    anim.start(({ finished }) => {
+      if (finished) {
+        renderedRef.current = false;
+        setRendered(false);
+      }
+    });
+    return undefined;
   }, [enter, reducedMotion, visible]);
+
+  const backdropStyle = useMemo(
+    () => ({
+      opacity: enter,
+    }),
+    [enter],
+  );
 
   const pillAnimStyle = useMemo(
     () => ({
@@ -74,18 +123,18 @@ export const BusyDockOverlay = memo(function BusyDockOverlay({ visible, label, b
     [enter],
   );
 
-  if (!visible) return null;
+  if (!rendered) return null;
 
   // Lift above Android's 48dp 3-button system navigation bar when Credential
   // Manager or Play Billing temporarily reveals system chrome over edge-to-edge screens.
   const safeBottom = Math.max(bottomOffset, 68);
 
   return (
-    <View
+    <Animated.View
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      pointerEvents="auto"
-      style={styles.lockOverlay}
+      pointerEvents={visible ? 'auto' : 'none'}
+      style={[styles.lockOverlay, backdropStyle]}
     >
       <Animated.View style={[styles.pillAnchor, { bottom: safeBottom }, pillAnimStyle]}>
         <View style={styles.pillWrap}>
@@ -106,11 +155,11 @@ export const BusyDockOverlay = memo(function BusyDockOverlay({ visible, label, b
             />
             <CachedInsetRelief borderRadius={24} shadow={LIQUID_SHADOWS.darkInset} zIndex={1} />
             <PlayfulLoader micro inverse style={styles.loader} />
-            <Text style={styles.busyText}>{label}</Text>
+            <Text style={styles.busyText}>{displayLabel}</Text>
           </View>
         </View>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 });
 

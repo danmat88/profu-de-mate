@@ -1,8 +1,8 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useActionToast } from '../../../shared/hooks/useActionToast';
@@ -20,13 +20,16 @@ import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
+import { DeferredReveal } from '../../../shared/ui/DeferredReveal';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { LiquidProgressBar } from '../../../shared/ui/LiquidProgressBar';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { MissionCardBackdrop, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SmoothPresence, SmoothSettle } from '../../../shared/ui/SmoothReveal';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
+import { StaggerCardSlot } from '../../../shared/ui/StaggerCardSlot';
 import { Text } from '../../../shared/ui/Typography';
 import { formatRoCount } from '../../../shared/utils/romanianGrammar';
 import { StudyTrackSheet } from '../../study/components/StudyTrackSheet';
@@ -53,7 +56,16 @@ export function PracticeHubScreen({ navigation }: Props) {
   const [trackSheetEverOpened, setTrackSheetEverOpened] = useState(false);
   const [aiSheetOpen, setAiSheetOpen] = useState(false);
   const [aiSheetEverOpened, setAiSheetEverOpened] = useState(false);
+  const [trackMotionGen, setTrackMotionGen] = useState(0);
+  const lastTrackSigRef = useRef(`${studyProfile.hasChosenTrack}-${studyProfile.track}`);
   const navLockRef = useRef(false);
+
+  useEffect(() => {
+    const nextSig = `${studyProfile.hasChosenTrack}-${studyProfile.track}`;
+    if (lastTrackSigRef.current === nextSig) return;
+    lastTrackSigRef.current = nextSig;
+    setTrackMotionGen((current) => current + 1);
+  }, [studyProfile.hasChosenTrack, studyProfile.track]);
 
   useFocusEffect(useCallback(() => {
     navLockRef.current = false;
@@ -263,7 +275,11 @@ export function PracticeHubScreen({ navigation }: Props) {
                 </View>
               ) : null}
 
-              <View style={styles.canopyProgressWrap}>
+              <SmoothSettle
+                changeKey={`${studyProfile.hasChosenTrack}-${studyProfile.track}`}
+                distance={5}
+                style={styles.canopyProgressWrap}
+              >
                 <View style={styles.heroProgressHeader}>
                   <Text style={styles.heroProgressLabel}>
                     {studyProfile.hasChosenTrack ? `Progres ${trackMeta.shortLabel}` : 'Progres general'}
@@ -279,7 +295,7 @@ export function PracticeHubScreen({ navigation }: Props) {
                   shimmer={motionActive}
                   active={motionActive}
                 />
-              </View>
+              </SmoothSettle>
             </View>
 
             <View style={styles.heroMascotWrap}>
@@ -396,7 +412,7 @@ export function PracticeHubScreen({ navigation }: Props) {
             </View>
           </View>
 
-          {wrongCount > 0 ? (
+          <SmoothPresence visible={wrongCount > 0} distance={10} enterDuration={220} exitDuration={140}>
             <PressableScale
               accessibilityRole="button"
               accessibilityLabel={wrongCount === 1 ? 'Repetă întrebarea greșită' : `Repetă cele ${wrongCount} întrebări greșite`}
@@ -447,7 +463,7 @@ export function PracticeHubScreen({ navigation }: Props) {
                 <MiniGlyph name="next" size={16} color={colors.berryDeep} />
               </View>
             </PressableScale>
-          ) : null}
+          </SmoothPresence>
 
           <PressableScale
             accessibilityRole="button"
@@ -508,22 +524,34 @@ export function PracticeHubScreen({ navigation }: Props) {
           <View style={styles.chaptersBlock}>
             <Text style={styles.sectionKicker}>ANTRENAMENT PE CAPITOLE</Text>
             <View style={styles.chaptersList}>
-              {(transitionSettled ? categoryStats : categoryStats.slice(0, 2)).map((stat) => {
+              {categoryStats.slice(0, 2).map((stat, statIdx) => {
                 const ratio = stat.total > 0 ? stat.mastered / stat.total : 0;
                 return (
-                  <View key={stat.categoryId} style={styles.cardShadow}>
-                    <CachedOutsetShadow
-                      borderRadius={22}
-                      shadow={LIQUID_SHADOWS.cardOutsetSoft}
-                      padTop={10}
-                      padX={14}
-                      padBottom={18}
-                    />
-                    <Pressable
+                  <StaggerCardSlot
+                    key={stat.categoryId}
+                    index={statIdx}
+                    generation={trackMotionGen}
+                    direction={0}
+                    motionActive={transitionSettled}
+                    reducedMotion={reducedMotion}
+                  >
+                  <View style={styles.cardShadow}>
+                    <PressableScale
                       accessibilityRole="button"
                       accessibilityLabel={`Antrenament la ${stat.label}: ${stat.mastered} din ${stat.total} stăpânite`}
+                      pressedScale={0.975}
+                      haptic="none"
                       onPress={() => startCategoryPractice(stat.categoryId)}
-                      style={({ pressed }) => [styles.chapterCard, pressed && styles.pressed]}
+                      backdrop={(
+                        <CachedOutsetShadow
+                          borderRadius={22}
+                          shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                          padTop={10}
+                          padX={14}
+                          padBottom={18}
+                        />
+                      )}
+                      contentStyle={styles.chapterCard}
                     >
                       <LinearGradient
                         pointerEvents="none"
@@ -563,10 +591,88 @@ export function PracticeHubScreen({ navigation }: Props) {
                           </View>
                         </View>
                       </View>
-                    </Pressable>
+                    </PressableScale>
                   </View>
+                  </StaggerCardSlot>
                 );
               })}
+
+              {categoryStats.length > 2 ? (
+                <DeferredReveal visible={transitionSettled} gap={11}>
+                  {categoryStats.slice(2).map((stat, extraIdx) => {
+                    const ratio = stat.total > 0 ? stat.mastered / stat.total : 0;
+                    return (
+                      <StaggerCardSlot
+                        key={stat.categoryId}
+                        index={extraIdx + 2}
+                        generation={trackMotionGen}
+                        direction={0}
+                        motionActive={transitionSettled}
+                        reducedMotion={reducedMotion}
+                      >
+                      <View style={styles.cardShadow}>
+                        <PressableScale
+                          accessibilityRole="button"
+                          accessibilityLabel={`Antrenament la ${stat.label}: ${stat.mastered} din ${stat.total} stăpânite`}
+                          pressedScale={0.975}
+                          haptic="none"
+                          onPress={() => startCategoryPractice(stat.categoryId)}
+                          backdrop={(
+                            <CachedOutsetShadow
+                              borderRadius={22}
+                              shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                              padTop={10}
+                              padX={14}
+                              padBottom={18}
+                            />
+                          )}
+                          contentStyle={styles.chapterCard}
+                        >
+                          <LinearGradient
+                            pointerEvents="none"
+                            colors={['#FFFFFF', '#FBF8FF']}
+                            start={{ x: 0.5, y: 0 }}
+                            end={{ x: 0.5, y: 1 }}
+                            style={styles.fill}
+                          />
+                          <CachedInsetRelief borderRadius={21} shadow={LIQUID_SHADOWS.cardInsetSoft} zIndex={1} />
+                          <View style={[styles.chapterRail, { backgroundColor: stat.accent }]} />
+                          <View style={styles.chapterBody}>
+                            <View style={styles.chapterHeader}>
+                              <Text style={styles.chapterTitle}>{stat.label}</Text>
+                              <View style={styles.chapterRatioPill}>
+                                <Text style={styles.chapterRatio}>
+                                  {stat.mastered}/{stat.total}
+                                </Text>
+                              </View>
+                            </View>
+                            <LiquidProgressBar
+                              progress={Math.max(ratio, stat.mastered > 0 ? 0.12 : 0.04)}
+                              height={6}
+                              tone="studio"
+                              shimmer={false}
+                              active={motionActive}
+                            />
+                            <View style={styles.chapterFooter}>
+                              <Text style={styles.chapterMeta}>
+                                {stat.wrong > 0
+                                  ? `${stat.wrong} de repetat · ${formatRoCount(stat.total, 'exercițiu', 'exerciții')}`
+                                  : stat.total === 1
+                                    ? '1 exercițiu disponibil'
+                                    : `${formatRoCount(stat.total, 'exercițiu', 'exerciții')} disponibile`}
+                              </Text>
+                              <View style={styles.chapterStartPill}>
+                                <Text style={styles.chapterStartText}>Exersează →</Text>
+                              </View>
+                            </View>
+                          </View>
+                        </PressableScale>
+                      </View>
+                      </StaggerCardSlot>
+                    );
+                  })}
+                </DeferredReveal>
+              ) : null}
             </View>
           </View>
         </View>

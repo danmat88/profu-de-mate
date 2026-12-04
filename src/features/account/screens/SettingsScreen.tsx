@@ -20,7 +20,7 @@ import { isLikelyOffline, isOfflineError, probeConnectivity } from '../../../sha
 import { recordDiagnosticError } from '../../../shared/services/diagnostics';
 import * as Haptics from '../../../shared/services/haptics';
 import { colors, fonts, radii } from '../../../shared/theme';
-import type { RootStackParamList } from '../../../shared/types';
+import type { CommercialAccess, RootStackParamList } from '../../../shared/types';
 import { ActionToast } from '../../../shared/ui/ActionToast';
 import { AppIcon } from '../../../shared/ui/AppIcon';
 import { BusyDockOverlay } from '../../../shared/ui/BusyDockOverlay';
@@ -42,6 +42,7 @@ import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SmoothPop, SmoothReveal, SmoothSettle, SmoothSwapStage } from '../../../shared/ui/SmoothReveal';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { formatRoCount } from '../../../shared/utils/romanianGrammar';
@@ -56,6 +57,15 @@ import { GoogleAccountButton } from '../components/GoogleAccountButton';
 import { DataDeletionCancelledError } from '../services/dataManagement';
 
 type Props = StackScreenProps<RootStackParamList, 'Settings'>;
+
+type FrozenSettingsSnapshot = {
+  access: CommercialAccess | null;
+  identity: CommercialAccess['identity'] | null;
+  hasGoogleAccount: boolean;
+  studyProfile: ReturnType<typeof useStudyProfile>;
+  diagnostics: boolean;
+  online: boolean;
+};
 
 function SettingsSectionTitle({ children, tone }: { children: string; tone: string }) {
   return (
@@ -229,7 +239,6 @@ export function SettingsScreen({ navigation }: Props) {
     }
   }, [transitionSettled]);
   const studyProfile = useStudyProfile();
-  const trackMeta = getStudyTrackMeta(studyProfile.track);
   const [trackSheetVisible, setTrackSheetVisible] = useState(false);
   const [trackSheetEverOpened, setTrackSheetEverOpened] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -243,6 +252,10 @@ export function SettingsScreen({ navigation }: Props) {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [disconnectingGoogle, setDisconnectingGoogle] = useState(false);
   const [logoutFinishedInSheet, setLogoutFinishedInSheet] = useState(false);
+  const [frozenSnapshot, setFrozenSnapshot] = useState<FrozenSettingsSnapshot | null>(null);
+  const [resetCurtainVisible, setResetCurtainVisible] = useState(false);
+  const resetCurtainOpacity = useRef(new Animated.Value(0)).current;
+  const resetCurtainAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const { online } = useConnectivity();
   const { toast, showToast, hideToast } = useActionToast();
   const {
@@ -256,20 +269,39 @@ export function SettingsScreen({ navigation }: Props) {
     refresh,
   } = useCommercial();
   const googleSignInBusy = connectingGoogle || (identityTransitionBusy && !disconnectingGoogle && !deleting);
-  const accountBusy = connectingGoogle || disconnectingGoogle || deleting || identityTransitionBusy;
+  const accountBusy = connectingGoogle || disconnectingGoogle || deleting || identityTransitionBusy || resetCurtainVisible;
   const deleteSheetBusy = deleting || deleteFinishedInSheet;
   const logoutSheetBusy = disconnectingGoogle || logoutFinishedInSheet;
   const hasGoogleAccount = (access?.identity ?? identity) === 'google';
+  // Freeze the background Settings layout while account deletion or sign-out is
+  // running behind the modal scrim so nothing jumps or collapses underneath.
+  const displayAccess = frozenSnapshot ? frozenSnapshot.access : access;
+  const displayHasGoogleAccount = frozenSnapshot ? frozenSnapshot.hasGoogleAccount : hasGoogleAccount;
+  const displayStudyProfile = frozenSnapshot ? frozenSnapshot.studyProfile : studyProfile;
+  const displayDiagnostics = frozenSnapshot ? frozenSnapshot.diagnostics : diagnostics;
+  const displayOnline = frozenSnapshot ? frozenSnapshot.online : online;
+  const displayTrackMeta = getStudyTrackMeta(displayStudyProfile.track);
   const identityPulse = useRef(new Animated.Value(1)).current;
-  const previousGoogleState = useRef(hasGoogleAccount);
+  const previousGoogleState = useRef(displayHasGoogleAccount);
   const noticeDelayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingLogoutNotice = useRef(false);
   const pendingDeleteResetRef = useRef(false);
   const [deleteSheetVisible, setDeleteSheetVisible] = useState(false);
 
+  const captureFrozenSnapshot = () => {
+    setFrozenSnapshot({
+      access,
+      identity,
+      hasGoogleAccount,
+      studyProfile,
+      diagnostics,
+      online,
+    });
+  };
+
   useEffect(() => {
-    if (previousGoogleState.current === hasGoogleAccount) return undefined;
-    previousGoogleState.current = hasGoogleAccount;
+    if (previousGoogleState.current === displayHasGoogleAccount) return undefined;
+    previousGoogleState.current = displayHasGoogleAccount;
     if (reducedMotion) return undefined;
     identityPulse.stopAnimation();
     identityPulse.setValue(0.985);
@@ -284,10 +316,11 @@ export function SettingsScreen({ navigation }: Props) {
       anim.stop();
       identityPulse.stopAnimation();
     };
-  }, [hasGoogleAccount, identityPulse, reducedMotion]);
+  }, [displayHasGoogleAccount, identityPulse, reducedMotion]);
 
   useEffect(() => () => {
     if (noticeDelayTimer.current) clearTimeout(noticeDelayTimer.current);
+    resetCurtainAnimRef.current?.stop();
   }, []);
 
   const showStatusNotice = (
@@ -321,9 +354,9 @@ export function SettingsScreen({ navigation }: Props) {
     : deleting
       ? 'Șterg datele…'
       : 'Conectez contul Google…';
-  const showBusyPill = accountBusy && !confirmLogout && !confirmDelete && !deleteComplete;
-  const deletionActionTitle = hasGoogleAccount ? 'Șterge contul și datele' : 'Șterge datele temporare';
-  const deletionActionText = hasGoogleAccount
+  const showBusyPill = accountBusy && !confirmLogout && !confirmDelete && !deleteComplete && !resetCurtainVisible;
+  const deletionActionTitle = displayHasGoogleAccount ? 'Șterge contul și datele' : 'Șterge datele temporare';
+  const deletionActionText = displayHasGoogleAccount
     ? 'Șterge definitiv contul Profu’ de mate, Caietul, progresul de studiu, simulările și raportările. Abonamentul Google Play se oprește separat.'
     : 'Șterge profilul temporar, Caietul, progresul de studiu, simulările și raportările. Aplicația va porni apoi cu un spațiu temporar nou.';
   const deletionConfirmTitle = deleteModalHadGoogle ? 'Ștergi contul și datele?' : 'Ștergi datele temporare?';
@@ -336,29 +369,29 @@ export function SettingsScreen({ navigation }: Props) {
   const isInteractionLocked = () => (
     accountBusy || connectLocked.current || logoutLocked.current || deletionLocked.current
   );
-  const accountLabel = !online
-    ? access?.premium.active
-      ? access.premium.tier === 'max' ? 'PROFU’ MAX · OFFLINE' : 'PROFU’ PRO · OFFLINE'
+  const accountLabel = !displayOnline
+    ? displayAccess?.premium.active
+      ? displayAccess.premium.tier === 'max' ? 'PROFU’ MAX · OFFLINE' : 'PROFU’ PRO · OFFLINE'
       : 'MOD OFFLINE'
-    : access?.premium.active
-      ? access.premium.tier === 'max' ? 'PROFU’ MAX' : 'PROFU’ PRO'
-      : hasGoogleAccount ? 'CONT GOOGLE CONECTAT' : 'SPAȚIUL TĂU';
-  const accountTitle = !online
+    : displayAccess?.premium.active
+      ? displayAccess.premium.tier === 'max' ? 'PROFU’ MAX' : 'PROFU’ PRO'
+      : displayHasGoogleAccount ? 'CONT GOOGLE CONECTAT' : 'SPAȚIUL TĂU';
+  const accountTitle = !displayOnline
     ? 'Fără conexiune la internet'
-    : !access
-      ? hasGoogleAccount ? 'Caietul tău, în contul tău' : 'Setările tale, într-un singur loc'
-      : access.premium.active
-        ? `${access.premium.tier === 'max' ? 'Profu’ Max' : 'Profu’ Pro'} și Caietul sunt pe contul tău`
-        : access.identity === 'google'
+    : !displayAccess
+      ? displayHasGoogleAccount ? 'Caietul tău, în contul tău' : 'Setările tale, într-un singur loc'
+      : displayAccess.premium.active
+        ? `${displayAccess.premium.tier === 'max' ? 'Profu’ Max' : 'Profu’ Pro'} și Caietul sunt pe contul tău`
+        : displayAccess.identity === 'google'
           ? 'Caietul poate fi recuperat'
           : 'Caietul este legat de această instalare';
-  const accountText = !online
+  const accountText = !displayOnline
     ? 'Formulele, exersarea, simulările și calculatorul merg offline. Sincronizarea contului și acțiunile AI revin automat când ai din nou internet.'
-    : !access
+    : !displayAccess
       ? accessLoading ? 'Poți folosi setările cât timp limita de azi se actualizează în fundal.' : 'Limita de azi nu este disponibilă momentan. Verifică internetul pentru actualizare.'
-      : access.identity === 'google'
-        ? `Ai ${access.remaining} din ${formatRoCount(access.limit, 'acțiune AI disponibilă', 'acțiuni AI disponibile')} astăzi. Contul Google păstrează Caietul și abonamentul pe toate telefoanele.`
-        : `Ai ${access.remaining} din ${formatRoCount(access.limit, 'acțiune AI gratuită', 'acțiuni AI gratuite')} astăzi. Conectează-te cu Google pentru sincronizarea Caietului și pentru Pro sau Max.`;
+      : displayAccess.identity === 'google'
+        ? `Ai ${displayAccess.remaining} din ${formatRoCount(displayAccess.limit, 'acțiune AI disponibilă', 'acțiuni AI disponibile')} astăzi. Contul Google păstrează Caietul și abonamentul pe toate telefoanele.`
+        : `Ai ${displayAccess.remaining} din ${formatRoCount(displayAccess.limit, 'acțiune AI gratuită', 'acțiuni AI gratuite')} astăzi. Conectează-te cu Google pentru sincronizarea Caietului și pentru Pro sau Max.`;
 
   useEffect(() => {
     if (!accountBusy && !deleteComplete) return undefined;
@@ -435,6 +468,7 @@ export function SettingsScreen({ navigation }: Props) {
       return;
     }
     deletionLocked.current = true;
+    captureFrozenSnapshot();
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -445,6 +479,7 @@ export function SettingsScreen({ navigation }: Props) {
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
       setDeleteComplete(true);
     } catch (deletionError) {
+      setFrozenSnapshot(null);
       if (deletionError instanceof DataDeletionCancelledError) return;
       recordDiagnosticError('data_deletion', deletionError);
       const code = deletionError && typeof deletionError === 'object'
@@ -462,6 +497,28 @@ export function SettingsScreen({ navigation }: Props) {
     }
   };
 
+  const beginOnboardingResetAfterDeletion = () => {
+    if (pendingDeleteResetRef.current) return;
+    pendingDeleteResetRef.current = true;
+    setResetCurtainVisible(true);
+    if (reducedMotion) {
+      resetCurtainOpacity.setValue(1);
+    } else {
+      resetCurtainOpacity.setValue(0);
+      resetCurtainAnimRef.current?.stop();
+      const veilAnim = Animated.timing(resetCurtainOpacity, {
+        toValue: 1,
+        duration: 210,
+        easing: SILKY_EASE_OUT,
+        isInteraction: false,
+        useNativeDriver: true,
+      });
+      resetCurtainAnimRef.current = veilAnim;
+      veilAnim.start();
+    }
+    setDeleteSheetVisible(true);
+  };
+
   const disconnectAccount = async () => {
     if (isInteractionLocked()) return;
     if (isLikelyOffline() && !(await probeConnectivity({ force: true, timeoutMs: 1_800 }))) {
@@ -476,6 +533,7 @@ export function SettingsScreen({ navigation }: Props) {
       return;
     }
     logoutLocked.current = true;
+    captureFrozenSnapshot();
     setDisconnectingGoogle(true);
     hideToast();
     try {
@@ -485,6 +543,7 @@ export function SettingsScreen({ navigation }: Props) {
       setConfirmLogout(false);
       Haptics.notification(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
+      setFrozenSnapshot(null);
       recordDiagnosticError('google_disconnect', error);
       const offline = isOfflineError(error) || isLikelyOffline();
       setConfirmLogout(false);
@@ -535,26 +594,26 @@ export function SettingsScreen({ navigation }: Props) {
               <View pointerEvents="none" style={styles.identityCornerTint} />
               <View style={styles.identityTopRow}>
                 <View style={styles.identityMascotWrap}>
-                  <SpotlightAura size={76} tone={access?.premium.active ? 'lime' : 'violet'} active={ambientActive} />
-                  <Mascot pose={access?.premium.active ? 'cheer' : 'wave'} size={66} active={ambientActive} interactive={!accountBusy} />
+                  <SpotlightAura size={76} tone={displayAccess?.premium.active ? 'lime' : 'violet'} active={ambientActive} />
+                  <Mascot pose={displayAccess?.premium.active ? 'cheer' : 'wave'} size={66} active={ambientActive} interactive={!accountBusy} />
                 </View>
                 <View style={styles.identityCopy}>
                   <Chip
                     label={accountLabel}
-                    tone={!online ? 'cyanSoft' : access?.premium.active ? 'lime' : hasGoogleAccount ? 'cyanSoft' : 'violetSoft'}
-                    outlined={Boolean(online && access?.premium.active)}
+                    tone={!displayOnline ? 'cyanSoft' : displayAccess?.premium.active ? 'lime' : displayHasGoogleAccount ? 'cyanSoft' : 'violetSoft'}
+                    outlined={Boolean(displayOnline && displayAccess?.premium.active)}
                   />
                   <Text style={styles.identityTitle}>{accountTitle}</Text>
                   <Text style={styles.identityText}>{accountText}</Text>
                 </View>
               </View>
-              {online && access?.resetAt ? (
+              {displayOnline && displayAccess?.resetAt ? (
                 <QuotaResetTimer
-                  resetAt={access.resetAt}
-                  remaining={access.remaining}
-                  limit={access.limit}
-                  premium={access.premium.active}
-                  planName={access.premium.tier === 'max' ? 'Max' : access.premium.active ? 'Pro' : null}
+                  resetAt={displayAccess.resetAt}
+                  remaining={displayAccess.remaining}
+                  limit={displayAccess.limit}
+                  premium={displayAccess.premium.active}
+                  planName={displayAccess.premium.tier === 'max' ? 'Max' : displayAccess.premium.active ? 'Pro' : null}
                   variant="embedded"
                   active={ambientActive}
                   style={styles.identityTimer}
@@ -564,7 +623,7 @@ export function SettingsScreen({ navigation }: Props) {
           </Animated.View>
 
           <View style={styles.accountGroup}>
-            {!accessLoading && (!access || !online) ? (
+            {!accessLoading && (!displayAccess || !displayOnline) ? (
               <PressableScale
                 accessibilityRole="button"
                 disabled={accountBusy}
@@ -601,11 +660,11 @@ export function SettingsScreen({ navigation }: Props) {
               >
                 <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.cyanSoftInset} />
                 <MiniGlyph name="spark" size={16} color={colors.ink} />
-                <Text style={styles.accountRetryText}>{online ? 'Verifică din nou' : 'Verifică conexiunea'}</Text>
+                <Text style={styles.accountRetryText}>{displayOnline ? 'Verifică din nou' : 'Verifică conexiunea'}</Text>
               </PressableScale>
             ) : null}
 
-            {!hasGoogleAccount ? (
+            {!displayHasGoogleAccount ? (
               <GoogleAccountButton
                 busy={googleSignInBusy}
                 disabled={accountBusy && !googleSignInBusy}
@@ -616,7 +675,7 @@ export function SettingsScreen({ navigation }: Props) {
 
             <View pointerEvents={accountBusy ? 'none' : 'auto'}>
               <PorcelainGroup>
-                {hasGoogleAccount ? (
+                {displayHasGoogleAccount ? (
                   <Pressable
                     accessibilityRole="button"
                     disabled={accountBusy}
@@ -638,23 +697,23 @@ export function SettingsScreen({ navigation }: Props) {
                   onPress={() => { if (isInteractionLocked()) return; Haptics.selection(); beginAppTransition(); navigation.navigate('Paywall', { source: 'settings', ...(access ? { access } : {}) }); }}
                   style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
                 >
-                  <View style={[styles.rowIcon, { backgroundColor: access?.premium.active ? colors.lime : colors.violetSoft }]}>
+                  <View style={[styles.rowIcon, { backgroundColor: displayAccess?.premium.active ? colors.lime : colors.violetSoft }]}>
                     <AppIcon name="trophy" size={30} />
                   </View>
                   <View style={styles.rowCopy}>
                     <Text style={styles.rowTitle}>
-                      {access?.premium.active
-                        ? access.premium.tier === 'max'
+                      {displayAccess?.premium.active
+                        ? displayAccess.premium.tier === 'max'
                           ? 'Administrează Profu’ Max'
                           : 'Profu’ Pro · Vezi Max'
                         : 'Vezi Profu’ Pro & Max'}
                     </Text>
                     <Text style={styles.rowText}>
-                      {access?.premium.active
-                        ? access.premium.tier === 'max'
+                      {displayAccess?.premium.active
+                        ? displayAccess.premium.tier === 'max'
                           ? 'Vezi limita de azi sau deschide abonamentul în Google Play.'
                           : 'Vezi limita de azi, treci la Profu’ Max sau administrează în Google Play.'
-                        : `${access?.allowances.premiumDaily ?? 50} sau ${access?.allowances.maxDaily ?? 150} de acțiuni AI pe zi · Max include raționament extins.`}
+                        : `${displayAccess?.allowances.premiumDaily ?? 50} sau ${displayAccess?.allowances.maxDaily ?? 150} de acțiuni AI pe zi · Max include raționament extins.`}
                     </Text>
                   </View>
                   <MiniGlyph name="next" size={17} color={colors.violetDeep} />
@@ -669,8 +728,8 @@ export function SettingsScreen({ navigation }: Props) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  studyProfile.hasChosenTrack
-                    ? `Nivelul de studiu: ${trackMeta.label}. Apasă pentru schimbare`
+                  displayStudyProfile.hasChosenTrack
+                    ? `Nivelul de studiu: ${displayTrackMeta.label}. Apasă pentru schimbare`
                     : 'Niciun nivel ales încă. Apasă pentru a alege clasa sau examenul'
                 }
                 disabled={accountBusy}
@@ -685,29 +744,32 @@ export function SettingsScreen({ navigation }: Props) {
                 <View
                   style={[
                     styles.rowIcon,
-                    { backgroundColor: studyProfile.hasChosenTrack ? colors.violetSoft : colors.goldSoft },
+                    { backgroundColor: displayStudyProfile.hasChosenTrack ? colors.violetSoft : colors.goldSoft },
                   ]}
                 >
                   <AppIcon name="class" size={30} />
                 </View>
-                <View style={styles.rowCopy}>
+                <SmoothSettle
+                  changeKey={`${displayStudyProfile.hasChosenTrack}-${displayStudyProfile.track}`}
+                  style={styles.rowCopy}
+                >
                   <View style={styles.rowTitleRow}>
                     <Text style={styles.rowTitle}>
-                      {studyProfile.hasChosenTrack ? trackMeta.label : 'Alege nivelul de studiu'}
+                      {displayStudyProfile.hasChosenTrack ? displayTrackMeta.label : 'Alege nivelul de studiu'}
                     </Text>
-                    {!studyProfile.hasChosenTrack ? (
+                    {!displayStudyProfile.hasChosenTrack ? (
                       <View style={styles.trackUnchosenBadge}>
                         <Text style={styles.trackUnchosenBadgeText}>ALEGE</Text>
                       </View>
                     ) : null}
                   </View>
                   <Text style={styles.rowText}>
-                    {studyProfile.hasChosenTrack
-                      ? trackMeta.description
+                    {displayStudyProfile.hasChosenTrack
+                      ? displayTrackMeta.description
                       : 'Niciun nivel ales încă. Personalizează formulele, testele și simulările.'}
                   </Text>
-                </View>
-                <MiniGlyph name="next" size={17} color={studyProfile.hasChosenTrack ? colors.violetDeep : '#8A5600'} />
+                </SmoothSettle>
+                <MiniGlyph name="next" size={17} color={displayStudyProfile.hasChosenTrack ? colors.violetDeep : '#8A5600'} />
               </Pressable>
             </PorcelainGroup>
           </View>
@@ -717,7 +779,7 @@ export function SettingsScreen({ navigation }: Props) {
             <PorcelainGroup>
               <Pressable
                 accessibilityRole="switch"
-                accessibilityState={{ checked: diagnostics, disabled: accountBusy }}
+                accessibilityState={{ checked: displayDiagnostics, disabled: accountBusy }}
                 disabled={accountBusy}
                 onPress={() => void toggleDiagnostics()}
                 style={({ pressed }) => [styles.row, styles.rowBorder, pressed && styles.rowPressed]}
@@ -727,7 +789,7 @@ export function SettingsScreen({ navigation }: Props) {
                   <Text style={styles.rowTitle}>Rapoarte tehnice opționale</Text>
                   <Text style={styles.rowText}>Ne ajută să reparăm erorile aplicației. Fotografia problemei nu este inclusă.</Text>
                 </View>
-                <ComicSwitch value={diagnostics} />
+                <ComicSwitch value={displayDiagnostics} />
               </Pressable>
 
               <View style={styles.row}>
@@ -844,6 +906,8 @@ export function SettingsScreen({ navigation }: Props) {
             setDeleteSheetVisible(false);
             beginAppTransition();
             navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+          } else {
+            setFrozenSnapshot(null);
           }
         }}
       >
@@ -853,95 +917,104 @@ export function SettingsScreen({ navigation }: Props) {
           style={styles.confirmScroll}
           contentContainerStyle={styles.confirmSheetContent}
         >
-          {deleteComplete ? (
-            <>
-              <View style={styles.sheetMascotStage}>
-                <SpotlightAura size={96} tone="lime" active={deleteComplete && !deleteSheetVisible} />
-                <Mascot pose="cheer" size={86} active={deleteComplete && !deleteSheetVisible} />
+          <SmoothSwapStage
+            phase={deleteComplete ? 'complete' : 'confirm'}
+            distance={14}
+            exitDuration={150}
+            enterDuration={280}
+            style={styles.sheetPhaseStage}
+            renderPhase={(phase) => (phase === 'complete' ? (
+              <View style={styles.sheetPhaseInner}>
+                <SmoothPop fromScale={0.82} style={styles.sheetMascotStage}>
+                  <SpotlightAura size={96} tone="lime" active={deleteComplete && !deleteSheetVisible} />
+                  <Mascot pose="cheer" size={86} active={deleteComplete && !deleteSheetVisible} />
+                </SmoothPop>
+                <SmoothReveal delay={40} distance={8}>
+                  <Chip label="ȘTERGERE ÎNCHEIATĂ" tone="lime" />
+                </SmoothReveal>
+                <SmoothReveal delay={85} distance={10} style={styles.sheetCopyWrap}>
+                  <Text style={styles.confirmTitle}>Datele tale au fost șterse.</Text>
+                  <Text style={styles.confirmText}>
+                    {externalDeletionPending
+                      ? 'Datele aplicației au fost șterse. Cererea de ștergere a profilului tehnic de plăți a fost înregistrată și necesită verificarea echipei de suport.'
+                      : 'Contul sau profilul anterior și datele asociate au fost șterse. Aplicația pornește acum cu un spațiu temporar nou, fără legătură cu identitatea ștearsă.'}
+                  </Text>
+                </SmoothReveal>
+                <SmoothReveal delay={135} distance={12} style={styles.confirmActionWrap}>
+                  <PressableScale
+                    accessibilityRole="button"
+                    pressedScale={0.97}
+                    haptic="medium"
+                    onPress={beginOnboardingResetAfterDeletion}
+                    backdrop={
+                      <CachedOutsetShadow
+                        borderRadius={radii.pill}
+                        shadow={LIQUID_SHADOWS.limeOutset}
+                        padTop={4}
+                        padX={8}
+                        padBottom={12}
+                      />
+                    }
+                    contentStyle={styles.successButton}
+                  >
+                    <LinearGradient
+                      colors={['#FFE278', '#FFC02E', '#EA940A']}
+                      start={{ x: 0.08, y: 0 }}
+                      end={{ x: 0.92, y: 1 }}
+                      style={styles.fill}
+                    />
+                    <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
+                    <Text style={styles.successButtonText}>Înapoi la început</Text>
+                    <MiniGlyph name="next" size={18} color={colors.ink} />
+                  </PressableScale>
+                </SmoothReveal>
               </View>
-              <Chip label="ȘTERGERE ÎNCHEIATĂ" tone="lime" />
-              <Text style={styles.confirmTitle}>Datele tale au fost șterse.</Text>
-              <Text style={styles.confirmText}>
-                {externalDeletionPending
-                  ? 'Datele aplicației au fost șterse. Cererea de ștergere a profilului tehnic de plăți a fost înregistrată și necesită verificarea echipei de suport.'
-                  : 'Contul sau profilul anterior și datele asociate au fost șterse. Aplicația pornește acum cu un spațiu temporar nou, fără legătură cu identitatea ștearsă.'}
-              </Text>
-              <PressableScale
-                accessibilityRole="button"
-                pressedScale={0.97}
-                haptic="medium"
-                onPress={() => {
-                  pendingDeleteResetRef.current = true;
-                  setDeleteSheetVisible(true);
-                }}
-                style={styles.confirmActionWrap}
-                backdrop={
-                  <CachedOutsetShadow
-                    borderRadius={radii.pill}
-                    shadow={LIQUID_SHADOWS.limeOutset}
-                    padTop={4}
-                    padX={8}
-                    padBottom={12}
+            ) : (
+              <View style={styles.sheetPhaseInner}>
+                <View style={styles.sheetMascotStage}>
+                  <SpotlightAura size={96} tone="rose" active={confirmDelete} />
+                  <Mascot pose="oops" size={86} active={confirmDelete} />
+                </View>
+                <Chip label="ACȚIUNE DEFINITIVĂ" tone="roseSoft" />
+                <Text style={styles.confirmTitle}>{deletionConfirmTitle}</Text>
+                <Text style={styles.confirmText}>{deletionConfirmText}</Text>
+                {deleteError ? (
+                  <InlineNotice tone={online ? 'error' : 'offline'} message={deleteError} compact style={styles.confirmErrorNotice} />
+                ) : null}
+                <PressableScale
+                  accessibilityRole="button"
+                  disabled={deleteSheetBusy}
+                  pressedScale={0.97}
+                  haptic="medium"
+                  onPress={() => void deleteData()}
+                  style={styles.confirmActionWrap}
+                  backdrop={
+                    <CachedOutsetShadow
+                      borderRadius={radii.pill}
+                      shadow={LIQUID_SHADOWS.peachOutset}
+                      padTop={4}
+                      padX={8}
+                      padBottom={12}
+                    />
+                  }
+                  contentStyle={styles.confirmDelete}
+                >
+                  <LinearGradient
+                    colors={['#FF7488', '#FF4D66', '#E02D48']}
+                    start={{ x: 0.08, y: 0 }}
+                    end={{ x: 0.92, y: 1 }}
+                    style={styles.fill}
                   />
-                }
-                contentStyle={styles.successButton}
-              >
-                <LinearGradient
-                  colors={['#FFE278', '#FFC02E', '#EA940A']}
-                  start={{ x: 0.08, y: 0 }}
-                  end={{ x: 0.92, y: 1 }}
-                  style={styles.fill}
-                />
-                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} />
-                <Text style={styles.successButtonText}>Înapoi la început</Text>
-                <MiniGlyph name="next" size={18} color={colors.ink} />
-              </PressableScale>
-            </>
-          ) : (
-            <>
-              <View style={styles.sheetMascotStage}>
-                <SpotlightAura size={96} tone="rose" active={confirmDelete} />
-                <Mascot pose="oops" size={86} active={confirmDelete} />
+                  <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.peachInset} />
+                  {deleteSheetBusy ? <PlayfulLoader micro inverse /> : <MiniGlyph name="wrong" size={18} color={colors.paper} />}
+                  <Text style={styles.confirmDeleteText}>{deleteSheetBusy ? 'Șterg datele…' : deleteModalHadGoogle ? 'Da, șterge contul' : 'Da, șterge datele'}</Text>
+                </PressableScale>
+                <Pressable accessibilityRole="button" disabled={deleteSheetBusy} onPress={() => setConfirmDelete(false)} style={styles.cancel}>
+                  <Text style={styles.cancelText}>Păstrează datele</Text>
+                </Pressable>
               </View>
-              <Chip label="ACȚIUNE DEFINITIVĂ" tone="roseSoft" />
-              <Text style={styles.confirmTitle}>{deletionConfirmTitle}</Text>
-              <Text style={styles.confirmText}>{deletionConfirmText}</Text>
-              {deleteError ? (
-                <InlineNotice tone={online ? 'error' : 'offline'} message={deleteError} compact style={styles.confirmErrorNotice} />
-              ) : null}
-              <PressableScale
-                accessibilityRole="button"
-                disabled={deleteSheetBusy}
-                pressedScale={0.97}
-                haptic="medium"
-                onPress={() => void deleteData()}
-                style={styles.confirmActionWrap}
-                backdrop={
-                  <CachedOutsetShadow
-                    borderRadius={radii.pill}
-                    shadow={LIQUID_SHADOWS.peachOutset}
-                    padTop={4}
-                    padX={8}
-                    padBottom={12}
-                  />
-                }
-                contentStyle={styles.confirmDelete}
-              >
-                <LinearGradient
-                  colors={['#FF7488', '#FF4D66', '#E02D48']}
-                  start={{ x: 0.08, y: 0 }}
-                  end={{ x: 0.92, y: 1 }}
-                  style={styles.fill}
-                />
-                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.peachInset} />
-                {deleteSheetBusy ? <PlayfulLoader micro inverse /> : <MiniGlyph name="wrong" size={18} color={colors.paper} />}
-                <Text style={styles.confirmDeleteText}>{deleteSheetBusy ? 'Șterg datele…' : deleteModalHadGoogle ? 'Da, șterge contul' : 'Da, șterge datele'}</Text>
-              </PressableScale>
-              <Pressable accessibilityRole="button" disabled={deleteSheetBusy} onPress={() => setConfirmDelete(false)} style={styles.cancel}>
-                <Text style={styles.cancelText}>Păstrează datele</Text>
-              </Pressable>
-            </>
-          )}
+            ))}
+          />
         </ScrollView>
       </ComicSheetModal>
 
@@ -951,6 +1024,7 @@ export function SettingsScreen({ navigation }: Props) {
         onClose={() => setConfirmLogout(false)}
         onAfterClose={() => {
           setLogoutFinishedInSheet(false);
+          setFrozenSnapshot(null);
           if (pendingLogoutNotice.current) {
             pendingLogoutNotice.current = false;
             showStatusNotice('Te-ai deconectat din contul Google.', 'cyan', 60);
@@ -1015,6 +1089,21 @@ export function SettingsScreen({ navigation }: Props) {
           }}
           onClose={() => setTrackSheetVisible(false)}
         />
+      ) : null}
+
+      {resetCurtainVisible ? (
+        <Animated.View
+          pointerEvents="auto"
+          style={[styles.resetCurtain, { opacity: resetCurtainOpacity }]}
+        >
+          <LinearGradient
+            colors={['#EDEAF8', colors.canvas, colors.canvas]}
+            locations={[0, 0.34, 1]}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.fill}
+          />
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -1198,6 +1287,18 @@ const styles = StyleSheet.create({
   confirmSheet: { paddingHorizontal: 0 },
   confirmScroll: { width: '100%' },
   confirmSheetContent: { alignItems: 'center', paddingHorizontal: 22, paddingTop: 14, paddingBottom: 22 },
+  sheetPhaseStage: { width: '100%' },
+  sheetPhaseInner: { width: '100%', alignItems: 'center' },
+  sheetCopyWrap: { width: '100%', alignItems: 'center' },
+  resetCurtain: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.canvas,
+    zIndex: 60,
+  },
   sheetMascotStage: { width: 106, height: 100, alignItems: 'center', justifyContent: 'center', marginBottom: 6, position: 'relative' },
   confirmTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 25, lineHeight: 29, textAlign: 'center', marginTop: 10 },
   confirmText: { maxWidth: 340, fontFamily: fonts.body, color: colors.inkSoft, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6 },

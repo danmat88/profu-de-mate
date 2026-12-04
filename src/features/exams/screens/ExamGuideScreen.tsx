@@ -2,7 +2,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { InteractionManager, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, InteractionManager, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { beginAppTransition } from '../../../shared/context/TransitionMotionContext';
 import { useReducedMotion } from '../../../shared/hooks/useReducedMotion';
@@ -32,6 +32,7 @@ import { ComicTabBar, type ComicTabOption } from '../../../shared/ui/ComicTabBar
 import { IconButton } from '../../../shared/ui/IconButton';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import { SmoothPresence, SmoothSettle } from '../../../shared/ui/SmoothReveal';
 import { StepTransitionStage } from '../../../shared/ui/StepTransitionStage';
 import { Text } from '../../../shared/ui/Typography';
 import { StudyInlineText } from '../../study/components/StudyInlineText';
@@ -218,10 +219,44 @@ export function ExamGuideScreen({ navigation, route }: Props) {
     [subject.relatedFormulaIds],
   );
 
+  const strategyChevronAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      strategyChevronAnim.setValue(strategyOpen ? 1 : 0);
+      return undefined;
+    }
+    const anim = Animated.spring(strategyChevronAnim, {
+      toValue: strategyOpen ? 1 : 0,
+      stiffness: 460,
+      damping: 32,
+      mass: 0.85,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [reducedMotion, strategyChevronAnim, strategyOpen]);
+
+  const strategyChevronStyle = useMemo(
+    () => ({
+      transform: [
+        {
+          rotate: strategyChevronAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: ['0deg', '180deg'],
+          }),
+        },
+      ],
+    }),
+    [strategyChevronAnim],
+  );
+
   const selectExam = useCallback((nextId: ExamGuideId) => {
     if (nextId === examId) return;
     Haptics.selection();
-    setSubjectTransition({ direction: 0, animate: false });
+    const prevIdx = EXAM_GUIDES.findIndex((item) => item.id === examId);
+    const nextIdx = EXAM_GUIDES.findIndex((item) => item.id === nextId);
+    setSubjectTransition({ direction: nextIdx >= prevIdx ? 1 : -1, animate: true });
     setExamId(nextId);
     setSubjectId('s1');
   }, [examId]);
@@ -318,7 +353,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
             </View>
           </View>
 
-          <View style={styles.canopyMetaRow}>
+          <SmoothSettle changeKey={examId} distance={5} style={styles.canopyMetaRow}>
             <View style={styles.heroBadge}>
               <CachedSurface
                 borderRadius={radii.pill}
@@ -348,7 +383,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.canopyExamTitle}>
               {guide.shortTitle}
             </Text>
-          </View>
+          </SmoothSettle>
         </View>
       </View>
 
@@ -362,15 +397,14 @@ export function ExamGuideScreen({ navigation, route }: Props) {
           {EXAM_GUIDES.map((item) => {
             const active = item.id === examId;
             return (
-              <Pressable
+              <PressableScale
                 key={item.id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
+                pressedScale={0.95}
+                haptic="none"
                 onPress={() => selectExam(item.id)}
-                style={({ pressed }) => [
-                  styles.examPill,
-                  pressed && styles.pressed,
-                ]}
+                contentStyle={styles.examPill}
               >
                 <CachedSurface
                   borderRadius={radii.pill}
@@ -385,7 +419,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
                 <Text style={[styles.examPillText, active && styles.examPillTextActive]}>
                   {item.shortTitle}
                 </Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </ScrollView>
@@ -400,7 +434,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
       >
         <View style={[styles.page, { maxWidth: contentWidth }]}>
         {/* Pure-white 3D porcelain structure & points breakdown studio card */}
-        <View style={styles.cardWrap}>
+        <SmoothSettle changeKey={examId} distance={8} fade={false} style={styles.cardWrap}>
           <CachedOutsetShadow borderRadius={26} shadow={LIQUID_SHADOWS.cardOutset} />
           <View style={styles.overviewCard}>
             <LinearGradient
@@ -485,7 +519,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
               </View>
             </PressableScale>
           </View>
-        </View>
+        </SmoothSettle>
 
         <View style={styles.cardWrap}>
           <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.cardOutsetSoft} />
@@ -524,11 +558,13 @@ export function ExamGuideScreen({ navigation, route }: Props) {
                 <Text style={styles.cardTitle}>Strategia de timp ({guide.durationMinutes} min)</Text>
               </View>
               <View style={styles.chevronBadge}>
-                <Text style={styles.chevronText}>{strategyOpen ? '▴' : '▾'}</Text>
+                <Animated.View style={strategyChevronStyle}>
+                  <Text style={styles.chevronText}>▾</Text>
+                </Animated.View>
               </View>
             </View>
 
-            {strategyOpen ? (
+            <SmoothPresence visible={strategyOpen} distance={-6} enterDuration={220} exitDuration={130}>
               <View style={styles.strategyList}>
                 {guide.timeStrategy.map((tip, index) => (
                   <View key={tip} style={styles.tipRow}>
@@ -539,7 +575,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
                   </View>
                 ))}
               </View>
-            ) : null}
+            </SmoothPresence>
           </Pressable>
         </View>
 

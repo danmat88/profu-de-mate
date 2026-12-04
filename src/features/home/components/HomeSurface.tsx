@@ -243,7 +243,9 @@ export const HomeSurface = memo(function HomeSurface({
   const [cheer, setCheer] = useState<{ index: number; scope: string } | null>(null);
   const [mascotNudge, setMascotNudge] = useState(0);
   const cheerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const previousMode = useRef(mode);
+  const previousStageSig = useRef(`${mode}:${pending}`);
+  const previousTrackSig = useRef(`${studyTrackChosen}:${studyTrackLabel}`);
+  const previousQuestSig = useRef(`${Boolean(pausedExam)}:${!studyTrackChosen}:${wrongCount > 0}`);
   const skyDomePlayed = useRef(reducedMotion || !animateSkyDome);
   const useFullSplashCurtain = splashCurtain && !reducedMotion && !animateSkyDome;
   const isPostOnboarding = animateSkyDome && !useFullSplashCurtain;
@@ -279,6 +281,8 @@ export const HomeSurface = memo(function HomeSurface({
   const splashCurtainProgress = useRef(new Animated.Value(useFullSplashCurtain ? 0 : 1)).current;
   const stagePop = useRef(new Animated.Value(1)).current;
   const medallionPop = useRef(new Animated.Value(1)).current;
+  const trackPillPop = useRef(new Animated.Value(1)).current;
+  const questPop = useRef(new Animated.Value(1)).current;
   const modeBlend = useRef(new Animated.Value(isSolve ? 0 : 1)).current;
   const beamProgress = useRef(new Animated.Value(0)).current;
   const beamVisible = useRef(new Animated.Value(0)).current;
@@ -478,10 +482,11 @@ export const HomeSurface = memo(function HomeSurface({
       blendAnim.start();
     }
 
-    if (previousMode.current === mode) {
+    const stageSig = `${mode}:${hasPendingAnalysis}`;
+    if (previousStageSig.current === stageSig) {
       return () => anims.forEach((anim) => anim.stop());
     }
-    previousMode.current = mode;
+    previousStageSig.current = stageSig;
     if (reducedMotion || !motionReady || !focused) {
       stagePop.stopAnimation();
       medallionPop.stopAnimation();
@@ -509,6 +514,46 @@ export const HomeSurface = memo(function HomeSurface({
 
     return () => anims.forEach((anim) => anim.stop());
   }, [focused, hasPendingAnalysis, isSolve, medallionPop, mode, modeBlend, motionReady, reducedMotion, stagePop]);
+
+  useEffect(() => {
+    const sig = `${studyTrackChosen}:${studyTrackLabel}`;
+    if (previousTrackSig.current === sig) return undefined;
+    previousTrackSig.current = sig;
+    if (reducedMotion || !motionReady || !focused) {
+      trackPillPop.setValue(1);
+      return undefined;
+    }
+    trackPillPop.stopAnimation();
+    trackPillPop.setValue(0.88);
+    const anim = Animated.spring(trackPillPop, {
+      toValue: 1,
+      tension: 260,
+      friction: 18,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [focused, motionReady, reducedMotion, studyTrackChosen, studyTrackLabel, trackPillPop]);
+
+  useEffect(() => {
+    const sig = `${Boolean(pausedExam)}:${!studyTrackChosen}:${wrongCount > 0}`;
+    if (previousQuestSig.current === sig) return undefined;
+    previousQuestSig.current = sig;
+    if (reducedMotion || !motionReady || !focused) {
+      questPop.setValue(1);
+      return undefined;
+    }
+    questPop.stopAnimation();
+    questPop.setValue(0.96);
+    const anim = Animated.spring(questPop, {
+      toValue: 1,
+      tension: 240,
+      friction: 20,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [focused, motionReady, pausedExam, questPop, reducedMotion, studyTrackChosen, wrongCount]);
 
   const cycleEncouragement = () => {
     if (!reducedMotion) {
@@ -893,6 +938,7 @@ export const HomeSurface = memo(function HomeSurface({
                 scaleFrom={0.9}
                 style={styles.trackPillEnter}
               >
+                <Animated.View style={{ transform: [{ scale: trackPillPop }] }}>
                 <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -970,6 +1016,7 @@ export const HomeSurface = memo(function HomeSurface({
                     </Text>
                   </View>
                 </PressableScale>
+                </Animated.View>
               </Enter>
             </View>
 
@@ -1596,6 +1643,7 @@ export const HomeSurface = memo(function HomeSurface({
                 distance={22}
                 scaleFrom={0.955}
               >
+                <Animated.View style={{ transform: [{ scale: questPop }] }}>
                 <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -1798,6 +1846,7 @@ export const HomeSurface = memo(function HomeSurface({
                     </View>
                   </View>
                 </PressableScale>
+                </Animated.View>
               </Enter>
             ) : null}
 

@@ -43,6 +43,7 @@ import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import { SmoothPop, SmoothPresence, SmoothReveal } from '../../../shared/ui/SmoothReveal';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { StepTransitionStage } from '../../../shared/ui/StepTransitionStage';
 import { Text, TextInput } from '../../../shared/ui/Typography';
@@ -1045,7 +1046,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
             { paddingHorizontal: gutter, paddingBottom: Math.max(insets.bottom, 20) + 12 },
           ]}
         >
-          <View style={[styles.cardWrap, styles.fullWidth, { maxWidth: contentWidth }]}>
+          <SmoothReveal distance={16} scaleFrom={0.968} duration={250} style={[styles.cardWrap, styles.fullWidth, { maxWidth: contentWidth }]}>
             <CachedOutsetShadow borderRadius={28} shadow={LIQUID_SHADOWS.cardOutset} />
             <View style={styles.pauseCard}>
               <LinearGradient
@@ -1055,10 +1056,10 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 style={styles.fill}
               />
               <CachedInsetRelief borderRadius={28} shadow={LIQUID_SHADOWS.cardInset} />
-              <View style={styles.pauseMascotWrap}>
+              <SmoothPop fromScale={0.82} style={styles.pauseMascotWrap}>
                 <SpotlightAura size={96} tone="violet" active={!reducedMotion} />
                 <Mascot pose="wave" size={88} active={!reducedMotion} />
-              </View>
+              </SmoothPop>
               <View style={styles.pauseBadge}>
                 <Text style={styles.pauseBadgeText}>
                   CRONOMETRU OPRIT · {formatCountdown(displayRemainingSeconds)}{pauseCount > 0 ? ` · PAUZA #${pauseCount}` : ''}
@@ -1107,7 +1108,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 <Text style={styles.pauseSaveExitText}>Salvează și ieși pentru mai târziu</Text>
               </Pressable>
             </View>
-          </View>
+          </SmoothReveal>
         </ScrollView>
       ) : (
       <>
@@ -1217,32 +1218,32 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                     </Text>
                   </View>
                   <View style={styles.itemMetaRight}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: isCurrentFlagged }}
-                      accessibilityLabel={isCurrentFlagged ? 'Scoate marcajul de revizuit' : 'Marchează itemul de revizuit mai târziu'}
-                      disabled={gradingBusy}
-                      hitSlop={6}
-                      onPress={toggleCurrentFlag}
-                      style={({ pressed }) => [
-                        styles.flagPill,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <CachedSurface
-                        borderRadius={radii.pill}
-                        backgroundColor={isCurrentFlagged ? '#FFF7CE' : '#FAF8FF'}
-                        borderWidth={1.1}
-                        borderColor={isCurrentFlagged ? 'rgba(220, 168, 22, 0.55)' : '#FFFFFF'}
-                        shadow={LIQUID_SHADOWS.chipSurface}
-                        padTop={3}
-                        padX={5}
-                        padBottom={7}
-                      />
-                      <Text style={[styles.flagPillText, isCurrentFlagged && styles.flagPillTextActive]}>
-                        {isCurrentFlagged ? '★ De revizuit' : '☆ Revizuiește'}
-                      </Text>
-                    </Pressable>
+                    <SmoothPop trigger={isCurrentFlagged} animateOnMount={false} fromScale={0.88} fadeOnMount={false}>
+                      <PressableScale
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isCurrentFlagged }}
+                        accessibilityLabel={isCurrentFlagged ? 'Scoate marcajul de revizuit' : 'Marchează itemul de revizuit mai târziu'}
+                        disabled={gradingBusy}
+                        pressedScale={0.95}
+                        haptic="none"
+                        onPress={toggleCurrentFlag}
+                        contentStyle={styles.flagPill}
+                      >
+                        <CachedSurface
+                          borderRadius={radii.pill}
+                          backgroundColor={isCurrentFlagged ? '#FFF7CE' : '#FAF8FF'}
+                          borderWidth={1.1}
+                          borderColor={isCurrentFlagged ? 'rgba(220, 168, 22, 0.55)' : '#FFFFFF'}
+                          shadow={LIQUID_SHADOWS.chipSurface}
+                          padTop={3}
+                          padX={5}
+                          padBottom={7}
+                        />
+                        <Text style={[styles.flagPillText, isCurrentFlagged && styles.flagPillTextActive]}>
+                          {isCurrentFlagged ? '★ De revizuit' : '☆ Revizuiește'}
+                        </Text>
+                      </PressableScale>
+                    </SmoothPop>
                     <View style={styles.pointsBadge}>
                       <Text style={styles.pointsBadgeText}>{currentItem.maxPoints}p</Text>
                     </View>
@@ -1265,20 +1266,19 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               {currentItem.choices.map((label, idx) => {
                 const selected = choiceAnswers[currentItem.id] === idx;
                 return (
-                  <Pressable
+                  <PressableScale
                     key={`${currentItem.id}-c-${idx}`}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected, disabled: gradingBusy }}
                     disabled={gradingBusy}
+                    pressedScale={0.978}
+                    haptic="none"
                     onPress={() => {
                       Keyboard.dismiss();
                       Haptics.selection();
                       setChoiceAnswers((map) => ({ ...map, [currentItem.id]: idx }));
                     }}
-                    style={({ pressed }) => [
-                      styles.choiceCard,
-                      pressed && styles.pressed,
-                    ]}
+                    contentStyle={styles.choiceCard}
                   >
                     <CachedSurface
                       borderRadius={20}
@@ -1290,11 +1290,17 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                       padX={6}
                       padBottom={9}
                     />
-                    <View style={[styles.choiceBadge, selected && styles.choiceBadgeSelected]}>
+                    <SmoothPop
+                      trigger={selected}
+                      animateOnMount={false}
+                      fromScale={0.78}
+                      fadeOnMount={false}
+                      style={[styles.choiceBadge, selected && styles.choiceBadgeSelected]}
+                    >
                       <Text style={[styles.choiceBadgeText, selected && styles.choiceBadgeTextSelected]}>
                         {CHOICE_LETTERS[idx]}
                       </Text>
-                    </View>
+                    </SmoothPop>
                     <View style={styles.choiceBody}>
                       <StudyInlineText
                         text={label}
@@ -1304,7 +1310,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                         textStyle={styles.choiceLabel}
                       />
                     </View>
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
             </View>
@@ -1334,15 +1340,17 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                     style={styles.shortInput}
                   />
                   {currentTextValue ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Șterge răspunsul"
-                      hitSlop={8}
-                      onPress={() => setTextAnswers((map) => ({ ...map, [currentItem.id]: '' }))}
-                      style={styles.clearInputBtn}
-                    >
-                      <MiniGlyph name="close" size={14} color={colors.ink} />
-                    </Pressable>
+                    <SmoothPop fromScale={0.7}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Șterge răspunsul"
+                        hitSlop={8}
+                        onPress={() => setTextAnswers((map) => ({ ...map, [currentItem.id]: '' }))}
+                        style={styles.clearInputBtn}
+                      >
+                        <MiniGlyph name="close" size={14} color={colors.ink} />
+                      </Pressable>
+                    </SmoothPop>
                   ) : null}
                 </View>
               </View>
@@ -1379,12 +1387,12 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                     ))}
                   </View>
 
-                  {currentTextValue.trim() ? (
+                  <SmoothPresence visible={Boolean(currentTextValue.trim())} distance={6} enterDuration={190} exitDuration={120}>
                     <View style={styles.savedInlinePill}>
                       <MiniGlyph name="check" size={12} color={colors.limeDeep} />
                       <Text style={styles.savedInlineText}>Răspuns salvat pentru acest item</Text>
                     </View>
-                  ) : null}
+                  </SmoothPresence>
                 </>
               ) : null}
             </View>
@@ -1404,11 +1412,17 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                     <Text style={styles.cardKicker}>REDACTARE PE CAIET · {currentItem.maxPoints} PUNCTE</Text>
                     <Text style={styles.rubricTitle}>Verifică rezolvarea pe barem</Text>
                   </View>
-                  <View style={[styles.rubricPtsPill, currentRubricScore !== undefined && styles.rubricPtsPillScored]}>
+                  <SmoothPop
+                    trigger={currentRubricScore ?? -1}
+                    animateOnMount={false}
+                    fromScale={0.84}
+                    fadeOnMount={false}
+                    style={[styles.rubricPtsPill, currentRubricScore !== undefined && styles.rubricPtsPillScored]}
+                  >
                     <Text style={[styles.rubricPtsText, currentRubricScore !== undefined && styles.rubricPtsTextScored]}>
                       {currentRubricScore !== undefined ? `${currentRubricScore}/${currentItem.maxPoints}p` : `0/${currentItem.maxPoints}p`}
                     </Text>
-                  </View>
+                  </SmoothPop>
                 </View>
 
                 <Text style={styles.rubricNote}>
@@ -1474,7 +1488,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 ) : null}
 
                 {currentAiResult ? (
-                  <View style={styles.aiResultCard}>
+                  <SmoothReveal distance={14} duration={250} style={styles.aiResultCard}>
                     <LinearGradient
                       pointerEvents="none"
                       colors={['#FFFFFF', '#F6F0FF']}
@@ -1511,7 +1525,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                         <Text style={styles.aiTipText}>💡 {currentAiResult.improvementTip.trim()}</Text>
                       </View>
                     ) : null}
-                  </View>
+                  </SmoothReveal>
                 ) : null}
 
                 <Pressable
@@ -1549,7 +1563,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
         </ScrollView>
 
       {showShortKeyboardDock ? (
-        <View style={[styles.keyboardDock, { paddingHorizontal: gutter }]}>
+        <SmoothReveal distance={18} scaleFrom={1} duration={190} style={[styles.keyboardDock, { paddingHorizontal: gutter }]}>
           <View style={[styles.keyboardDockInner, { maxWidth: contentWidth }]}>
             <View style={styles.symbolChipsRow}>
               {QUICK_MATH_SYMBOLS.map((sym) => (
@@ -1662,7 +1676,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               )}
             </View>
           </View>
-        </View>
+        </SmoothReveal>
       ) : !keyboardVisible ? (
         <View
           style={[
@@ -1828,9 +1842,15 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                         pressed && styles.pressed,
                       ]}
                     >
-                      <View style={[styles.checkboxBox, checked && styles.checkboxBoxActive]}>
+                      <SmoothPop
+                        trigger={checked}
+                        animateOnMount={false}
+                        fromScale={0.72}
+                        fadeOnMount={false}
+                        style={[styles.checkboxBox, checked && styles.checkboxBoxActive]}
+                      >
                         {checked ? <MiniGlyph name="check" size={12} color={colors.ink} /> : null}
-                      </View>
+                      </SmoothPop>
                       <View style={styles.checkRowBody}>
                         <StudyInlineText
                           text={criterion.step}
@@ -2006,7 +2026,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                   : 'Salvează și continuă mai târziu'}
               </Text>
             </PressableScale>
-            {confirmMode === 'exit' ? (
+            {renderedConfirmMode === 'exit' ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Renunță la simulare și șterge progresul"
@@ -2018,12 +2038,12 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
             ) : null}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={confirmMode === 'submit' && timeExpired ? 'Verifică baremul înainte de predare' : 'Rămâi în simulare'}
+              accessibilityLabel={renderedConfirmMode === 'submit' && timeExpired ? 'Verifică baremul înainte de predare' : 'Rămâi în simulare'}
               onPress={() => setConfirmMode(null)}
               style={({ pressed }) => [styles.confirmSecondaryBtn, pressed && styles.pressed]}
             >
               <Text style={styles.confirmSecondaryText}>
-                {confirmMode === 'submit' && timeExpired ? 'Verifică baremul înainte de predare' : 'Rămâi la simulare'}
+                {renderedConfirmMode === 'submit' && timeExpired ? 'Verifică baremul înainte de predare' : 'Rămâi la simulare'}
               </Text>
             </Pressable>
           </View>

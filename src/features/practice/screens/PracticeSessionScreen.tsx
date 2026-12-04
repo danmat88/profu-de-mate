@@ -53,6 +53,7 @@ import { LiquidProgressBar } from '../../../shared/ui/LiquidProgressBar';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import { SmoothPop, SmoothPresence, SmoothReveal, SmoothSwapStage } from '../../../shared/ui/SmoothReveal';
 import { StepTransitionStage } from '../../../shared/ui/StepTransitionStage';
 import { Text, TextInput } from '../../../shared/ui/Typography';
 import { useCommercial } from '../../access/context/CommercialContext';
@@ -183,6 +184,121 @@ function extractSeedProblemText(question: PracticeQuestion): string {
  * Frame 0 with zero WebView boot lag, full keyboard ergonomics, and airtight
  * interaction locks during AI operations.
  */
+const PracticeChoiceCard = memo(function PracticeChoiceCard({
+  index,
+  label,
+  rendered,
+  isSelected,
+  showAsCorrect,
+  showAsWrong,
+  dimmed,
+  disabled,
+  readingScale,
+  innerMathWidth,
+  reducedMotion,
+  onSelect,
+}: {
+  index: number;
+  label: string;
+  rendered?: PracticeQuestion['choices'] extends readonly (infer C)[] | undefined
+    ? C extends { rendered?: infer R } ? R : undefined
+    : undefined;
+  isSelected: boolean;
+  showAsCorrect: boolean;
+  showAsWrong: boolean;
+  dimmed: boolean;
+  disabled: boolean;
+  readingScale: number;
+  innerMathWidth: number;
+  reducedMotion: boolean;
+  onSelect: (idx: number) => void;
+}) {
+  const dimOpacity = useRef(new Animated.Value(dimmed ? 0.52 : 1)).current;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      dimOpacity.setValue(dimmed ? 0.52 : 1);
+      return undefined;
+    }
+    const anim = Animated.timing(dimOpacity, {
+      toValue: dimmed ? 0.52 : 1,
+      duration: 210,
+      easing: SILKY_EASE_OUT,
+      isInteraction: false,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [dimOpacity, dimmed, reducedMotion]);
+
+  return (
+    <Animated.View style={{ opacity: dimOpacity }}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSelected, disabled }}
+        disabled={disabled}
+        dimWhenDisabled={false}
+        pressedScale={0.978}
+        haptic="none"
+        onPress={() => onSelect(index)}
+        contentStyle={styles.choiceCard}
+      >
+        <CachedSurface
+          borderRadius={20}
+          backgroundColor={showAsCorrect ? '#F4FFD2' : showAsWrong ? colors.roseSoft : '#FFFFFF'}
+          shadow={showAsCorrect ? LIQUID_SHADOWS.mintSoftOutset : showAsWrong ? LIQUID_SHADOWS.roseSoftOutset : LIQUID_SHADOWS.chipSurface}
+          borderWidth={1.2}
+          borderColor={showAsCorrect ? 'rgba(130, 184, 16, 0.48)' : showAsWrong ? 'rgba(214, 34, 92, 0.36)' : 'rgba(255, 255, 255, 0.94)'}
+          padTop={3}
+          padX={6}
+          padBottom={9}
+        />
+        <SmoothPop
+          trigger={`${showAsCorrect}-${showAsWrong}`}
+          animateOnMount={false}
+          fromScale={0.62}
+          fadeOnMount={false}
+          style={[
+            styles.choiceBadge,
+            showAsCorrect && styles.choiceBadgeCorrect,
+            showAsWrong && styles.choiceBadgeWrong,
+          ]}
+        >
+          <Text
+            style={[
+              styles.choiceBadgeText,
+              showAsCorrect && styles.choiceBadgeTextCorrect,
+              showAsWrong && styles.choiceBadgeTextWrong,
+            ]}
+          >
+            {showAsCorrect ? '✓' : showAsWrong ? '×' : CHOICE_LETTERS[index]}
+          </Text>
+        </SmoothPop>
+        <View style={styles.choiceBody}>
+          {rendered ? (
+            <NativeMathFormula
+              rendered={rendered}
+              size="choice"
+              scale={readingScale}
+              maxWidth={innerMathWidth - 58}
+              align="left"
+              accessibilityLabel={label}
+            />
+          ) : (
+            <StudyInlineText
+              text={label}
+              scale={readingScale}
+              mathSize="choice"
+              maxMathWidth={innerMathWidth - 58}
+              textStyle={styles.choiceLabel}
+            />
+          )}
+        </View>
+      </PressableScale>
+    </Animated.View>
+  );
+});
+
 export function PracticeSessionScreen({ navigation, route }: Props) {
   const isFocused = useIsFocused();
   const frame = useSafeAreaFrame();
@@ -251,7 +367,6 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
   const startedAtRef = useRef<number | null>(null);
   const pausedAtRef = useRef<number | null>(null);
   const scrollRef = useRef<ScrollView>(null);
-  const feedbackReveal = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const currentQuestion = questions[currentIndex];
 
   useLayoutEffect(() => {
@@ -281,43 +396,11 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [currentIndex]);
 
-  // Smooth pure native-driver entrance for the post-answer verdict block.
   useEffect(() => {
-    feedbackReveal.stopAnimation();
     if (!submitted) {
       feedbackScrolledRef.current = false;
-      feedbackReveal.setValue(reducedMotion ? 1 : 0);
-      return undefined;
     }
-    if (reducedMotion) {
-      feedbackReveal.setValue(1);
-      return undefined;
-    }
-    feedbackReveal.setValue(0);
-    const anim = Animated.timing(feedbackReveal, {
-      toValue: 1,
-      duration: 240,
-      easing: SILKY_EASE_OUT,
-      useNativeDriver: true,
-    });
-    anim.start();
-    return () => {
-      anim.stop();
-      feedbackReveal.stopAnimation();
-    };
-  }, [feedbackReveal, reducedMotion, submitted]);
-
-  const feedbackRevealStyle = useMemo(() => ({
-    opacity: feedbackReveal,
-    transform: [
-      {
-        translateY: feedbackReveal.interpolate({
-          inputRange: [0, 1],
-          outputRange: [14, 0],
-        }),
-      },
-    ],
-  }), [feedbackReveal]);
+  }, [submitted]);
 
   // Silently pre-parse current answer/hint + next question SVG ASTs so verdict
   // reveal and question stepping paint in 0ms with zero JS jank.
@@ -886,11 +969,11 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
               </Text>
             </View>
             {answers.length > 0 && !isNarrow ? (
-              <View style={styles.scorePill}>
+              <SmoothPop trigger={correctSoFar} fromScale={0.76} style={styles.scorePill}>
                 <Text maxFontSizeMultiplier={1.15} style={styles.scoreText}>
                   ✓ {correctSoFar}
                 </Text>
-              </View>
+              </SmoothPop>
             ) : null}
             <PracticeTimerPill
               startedAtRef={startedAtRef}
@@ -939,6 +1022,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
             key={currentQuestion.id}
             direction={stepTransition.direction}
             animate={stepTransition.animate}
+            settleKey={retryCount}
             style={[styles.stageWrap, { maxWidth: contentWidth }]}
           >
             <View style={styles.cardWrap}>
@@ -987,72 +1071,79 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
               </Pressable>
             </View>
 
-            {!submitted ? (
-              showHint ? (
-                <View style={styles.cardWrap}>
-                  <CachedOutsetShadow
-                    borderRadius={20}
-                    shadow={LIQUID_SHADOWS.goldSoftOutset}
-                    padTop={3}
-                    padX={6}
-                    padBottom={10}
-                  />
-                  <Pressable
-                    accessible={false}
-                    onPress={Keyboard.dismiss}
-                    style={styles.hintCard}
-                  >
-                    <LinearGradient
-                      colors={['#FFFDF2', '#FFF5D2']}
-                      start={{ x: 0.5, y: 0 }}
-                      end={{ x: 0.5, y: 1 }}
-                      style={styles.fill}
+            <SmoothPresence visible={!submitted} distance={8} enterDuration={210} exitDuration={140}>
+              <SmoothSwapStage
+                phase={showHint ? 'hint' : 'button'}
+                distance={10}
+                exitDuration={110}
+                enterDuration={220}
+                renderPhase={(phase) => (phase === 'hint' ? (
+                  <View style={styles.cardWrap}>
+                    <CachedOutsetShadow
+                      borderRadius={20}
+                      shadow={LIQUID_SHADOWS.goldSoftOutset}
+                      padTop={3}
+                      padX={6}
+                      padBottom={10}
                     />
-                    <CachedInsetRelief borderRadius={20} shadow={LIQUID_SHADOWS.goldSoftInset} />
-                    <Text style={styles.hintLabel}>✦ INDICIU</Text>
-                    {currentQuestion.renderedHint && currentQuestion.renderedHint.length > 0 ? (
-                      <LiveRichContentView
-                        content={currentQuestion.renderedHint}
-                        scale={readingScale * 0.94}
-                        maxWidth={innerMathWidth - 12}
+                    <Pressable
+                      accessible={false}
+                      onPress={Keyboard.dismiss}
+                      style={styles.hintCard}
+                    >
+                      <LinearGradient
+                        colors={['#FFFDF2', '#FFF5D2']}
+                        start={{ x: 0.5, y: 0 }}
+                        end={{ x: 0.5, y: 1 }}
+                        style={styles.fill}
                       />
-                    ) : (
-                      <StudyInlineText
-                        text={currentQuestion.hint}
-                        scale={readingScale * 0.94}
-                        maxMathWidth={innerMathWidth - 12}
-                        textStyle={styles.hintText}
-                      />
-                    )}
-                  </Pressable>
-                </View>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Arată un indiciu"
-                  disabled={aiBusy}
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    Haptics.selection();
-                    setShowHint(true);
-                  }}
-                  style={({ pressed }) => [styles.hintButton, pressed && styles.pressed]}
-                >
-                  <CachedSurface
-                    borderRadius={radii.pill}
-                    backgroundColor="#FFFFFF"
-                    shadow={LIQUID_SHADOWS.chipSurface}
-                    borderWidth={1.1}
-                    borderColor="rgba(255, 255, 255, 0.94)"
-                    padTop={3}
-                    padX={5}
-                    padBottom={7}
-                  />
-                  <AppIcon name="hint" size={18} />
-                  <Text style={styles.hintButtonText}>Ai nevoie de un indiciu?</Text>
-                </Pressable>
-              )
-            ) : null}
+                      <CachedInsetRelief borderRadius={20} shadow={LIQUID_SHADOWS.goldSoftInset} />
+                      <Text style={styles.hintLabel}>✦ INDICIU</Text>
+                      {currentQuestion.renderedHint && currentQuestion.renderedHint.length > 0 ? (
+                        <LiveRichContentView
+                          content={currentQuestion.renderedHint}
+                          scale={readingScale * 0.94}
+                          maxWidth={innerMathWidth - 12}
+                        />
+                      ) : (
+                        <StudyInlineText
+                          text={currentQuestion.hint}
+                          scale={readingScale * 0.94}
+                          maxMathWidth={innerMathWidth - 12}
+                          textStyle={styles.hintText}
+                        />
+                      )}
+                    </Pressable>
+                  </View>
+                ) : (
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel="Arată un indiciu"
+                    disabled={aiBusy}
+                    pressedScale={0.96}
+                    haptic="selection"
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setShowHint(true);
+                    }}
+                    contentStyle={styles.hintButton}
+                  >
+                    <CachedSurface
+                      borderRadius={radii.pill}
+                      backgroundColor="#FFFFFF"
+                      shadow={LIQUID_SHADOWS.chipSurface}
+                      borderWidth={1.1}
+                      borderColor="rgba(255, 255, 255, 0.94)"
+                      padTop={3}
+                      padX={5}
+                      padBottom={7}
+                    />
+                    <AppIcon name="hint" size={18} />
+                    <Text style={styles.hintButtonText}>Ai nevoie de un indiciu?</Text>
+                  </PressableScale>
+                ))}
+              />
+            </SmoothPresence>
 
           {currentQuestion.kind === 'choice' && currentQuestion.choices ? (
             <View style={styles.choicesStack}>
@@ -1064,66 +1155,21 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                 const dimmed = submitted && !showAsCorrect && !showAsWrong;
 
                 return (
-                  <Pressable
+                  <PracticeChoiceCard
                     key={`${currentQuestion.id}-r${retryCount}-opt-${idx}`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected, disabled: submitted || aiBusy }}
+                    index={idx}
+                    label={choice.label}
+                    rendered={choice.rendered}
+                    isSelected={isSelected}
+                    showAsCorrect={showAsCorrect}
+                    showAsWrong={showAsWrong}
+                    dimmed={dimmed}
                     disabled={submitted || aiBusy}
-                    onPress={() => handleSelectChoice(idx)}
-                    style={({ pressed }) => [
-                      styles.choiceCard,
-                      dimmed && styles.choiceCardDimmed,
-                      pressed && !submitted && styles.choiceCardPressed,
-                    ]}
-                  >
-                    <CachedSurface
-                      borderRadius={20}
-                      backgroundColor={showAsCorrect ? '#F4FFD2' : showAsWrong ? colors.roseSoft : '#FFFFFF'}
-                      shadow={showAsCorrect ? LIQUID_SHADOWS.mintSoftOutset : showAsWrong ? LIQUID_SHADOWS.roseSoftOutset : LIQUID_SHADOWS.chipSurface}
-                      borderWidth={1.2}
-                      borderColor={showAsCorrect ? 'rgba(130, 184, 16, 0.48)' : showAsWrong ? 'rgba(214, 34, 92, 0.36)' : 'rgba(255, 255, 255, 0.94)'}
-                      padTop={3}
-                      padX={6}
-                      padBottom={9}
-                    />
-                    <View
-                      style={[
-                        styles.choiceBadge,
-                        showAsCorrect && styles.choiceBadgeCorrect,
-                        showAsWrong && styles.choiceBadgeWrong,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.choiceBadgeText,
-                          showAsCorrect && styles.choiceBadgeTextCorrect,
-                          showAsWrong && styles.choiceBadgeTextWrong,
-                        ]}
-                      >
-                        {showAsCorrect ? '✓' : showAsWrong ? '×' : CHOICE_LETTERS[idx]}
-                      </Text>
-                    </View>
-                    <View style={styles.choiceBody}>
-                      {choice.rendered ? (
-                        <NativeMathFormula
-                          rendered={choice.rendered}
-                          size="choice"
-                          scale={readingScale}
-                          maxWidth={innerMathWidth - 58}
-                          align="left"
-                          accessibilityLabel={choice.label}
-                        />
-                      ) : (
-                        <StudyInlineText
-                          text={choice.label}
-                          scale={readingScale}
-                          mathSize="choice"
-                          maxMathWidth={innerMathWidth - 58}
-                          textStyle={styles.choiceLabel}
-                        />
-                      )}
-                    </View>
-                  </Pressable>
+                    readingScale={readingScale}
+                    innerMathWidth={innerMathWidth}
+                    reducedMotion={reducedMotion}
+                    onSelect={handleSelectChoice}
+                  />
                 );
               })}
             </View>
@@ -1152,15 +1198,17 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                     style={styles.shortInput}
                   />
                   {shortInput && !submitted && !submittingShort ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Șterge răspunsul"
-                      hitSlop={8}
-                      onPress={() => setShortInput('')}
-                      style={styles.clearInputBtn}
-                    >
-                      <MiniGlyph name="close" size={14} color={colors.ink} />
-                    </Pressable>
+                    <SmoothPop fromScale={0.7}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Șterge răspunsul"
+                        hitSlop={8}
+                        onPress={() => setShortInput('')}
+                        style={styles.clearInputBtn}
+                      >
+                        <MiniGlyph name="close" size={14} color={colors.ink} />
+                      </Pressable>
+                    </SmoothPop>
                   ) : null}
                 </View>
               </View>
@@ -1230,7 +1278,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
           )}
 
           {submitted ? (
-            <Animated.View
+            <View
               onLayout={() => {
                 if (feedbackScrolledRef.current) return;
                 feedbackScrolledRef.current = true;
@@ -1238,9 +1286,9 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                   scrollRef.current?.scrollToEnd({ animated: !reducedMotion });
                 });
               }}
-              style={[styles.feedbackSection, feedbackRevealStyle]}
+              style={styles.feedbackSection}
             >
-              <View style={styles.cardWrap}>
+              <SmoothReveal delay={0} distance={14} duration={240} style={styles.cardWrap}>
                 <CachedOutsetShadow
                   borderRadius={22}
                   shadow={lastCorrect ? LIQUID_SHADOWS.mintSoftOutset : LIQUID_SHADOWS.roseSoftOutset}
@@ -1261,13 +1309,16 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                     shadow={lastCorrect ? LIQUID_SHADOWS.mintSoftInset : LIQUID_SHADOWS.roseSoftInset}
                     zIndex={1}
                   />
-                  <View style={[styles.verdictIcon, lastCorrect ? styles.verdictIconCorrect : styles.verdictIconWrong]}>
+                  <SmoothPop
+                    fromScale={0.58}
+                    style={[styles.verdictIcon, lastCorrect ? styles.verdictIconCorrect : styles.verdictIconWrong]}
+                  >
                     <MiniGlyph
                       name={lastCorrect ? 'check' : 'wrong'}
                       size={14}
                       color={lastCorrect ? colors.ink : colors.paper}
                     />
-                  </View>
+                  </SmoothPop>
                   <View style={styles.verdictCopy}>
                     {lastCorrect ? (
                       <Text style={styles.verdictTitle}>
@@ -1294,41 +1345,48 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                     ) : null}
                   </View>
                 </View>
-              </View>
+              </SmoothReveal>
 
               {!lastCorrect && linkedFormula ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Recitește fișa formulei: ${linkedFormula.title}`}
-                  disabled={aiBusy}
-                  onPress={handleOpenFormula}
-                  style={({ pressed }) => [styles.quickFormulaPill, pressed && styles.pressed]}
-                >
-                  <CachedSurface
-                    borderRadius={18}
-                    backgroundColor="#FAF7FF"
-                    borderWidth={1.1}
-                    borderColor="#FFFFFF"
-                    shadow={LIQUID_SHADOWS.chipSurface}
-                    padTop={5}
-                    padX={7}
-                    padBottom={9}
-                  />
-                  <AppIcon name="bookmark" size={18} />
-                  <Text style={styles.quickFormulaText}>
-                    Recitește formula: {linkedFormula.title}
-                  </Text>
-                  <MiniGlyph name="next" size={14} color={colors.violetDeep} />
-                </Pressable>
+                <SmoothReveal delay={65} distance={10} duration={220}>
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel={`Recitește fișa formulei: ${linkedFormula.title}`}
+                    disabled={aiBusy}
+                    pressedScale={0.975}
+                    haptic="none"
+                    onPress={handleOpenFormula}
+                    contentStyle={styles.quickFormulaPill}
+                  >
+                    <CachedSurface
+                      borderRadius={18}
+                      backgroundColor="#FAF7FF"
+                      borderWidth={1.1}
+                      borderColor="#FFFFFF"
+                      shadow={LIQUID_SHADOWS.chipSurface}
+                      padTop={5}
+                      padX={7}
+                      padBottom={9}
+                    />
+                    <AppIcon name="bookmark" size={18} />
+                    <Text style={styles.quickFormulaText}>
+                      Recitește formula: {linkedFormula.title}
+                    </Text>
+                    <MiniGlyph name="next" size={14} color={colors.violetDeep} />
+                  </PressableScale>
+                </SmoothReveal>
               ) : null}
 
-              <View style={styles.postActionsRow}>
-                <Pressable
+              <SmoothReveal delay={105} distance={12} duration={230} style={styles.postActionsRow}>
+                <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel="Vezi explicația pas cu pas"
                   disabled={aiBusy}
+                  pressedScale={0.97}
+                  haptic="none"
                   onPress={handleOpenExplanation}
-                  style={({ pressed }) => [styles.secondaryActionPill, styles.explainActionPill, pressed && styles.pressed]}
+                  style={styles.explainActionPill}
+                  contentStyle={styles.secondaryActionPill}
                 >
                   <CachedSurface
                     borderRadius={18}
@@ -1344,15 +1402,17 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                   <Text style={styles.secondaryActionText}>
                     Explicație pas cu pas
                   </Text>
-                </Pressable>
+                </PressableScale>
 
                 {currentQuestion.editorLatex ? (
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel="Deschide lecția completă cu Profu AI"
                     disabled={aiBusy}
+                    pressedScale={0.97}
+                    haptic="none"
                     onPress={() => void handleExplainWithAiLesson()}
-                    style={({ pressed }) => [styles.secondaryActionPill, pressed && styles.pressed]}
+                    contentStyle={styles.secondaryActionPill}
                   >
                     <CachedSurface
                       borderRadius={18}
@@ -1368,33 +1428,38 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                     <Text style={styles.secondaryActionText}>
                       Lecție AI
                     </Text>
-                  </Pressable>
+                  </PressableScale>
                 ) : null}
-              </View>
+              </SmoothReveal>
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Generează un exercițiu asemănător cu Profu AI"
-                disabled={aiBusy}
-                onPress={() => void handleGenerateSimilar()}
-                style={({ pressed }) => [styles.similarAiBtn, pressed && styles.pressed]}
-              >
-                <CachedSurface
-                  borderRadius={18}
-                  backgroundColor="#F6F1FF"
-                  borderWidth={1.1}
-                  borderColor="#FFFFFF"
-                  shadow={LIQUID_SHADOWS.chipSurface}
-                  padTop={5}
-                  padX={7}
-                  padBottom={9}
-                />
-                <MiniGlyph name="spark" size={14} color={colors.violetDeep} />
-                <Text style={styles.similarAiText}>
-                  Dă-mi unul asemănător (Profu’ AI)
-                </Text>
-              </Pressable>
+              <SmoothReveal delay={140} distance={12} duration={230}>
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel="Generează un exercițiu asemănător cu Profu AI"
+                  disabled={aiBusy}
+                  pressedScale={0.975}
+                  haptic="none"
+                  onPress={() => void handleGenerateSimilar()}
+                  contentStyle={styles.similarAiBtn}
+                >
+                  <CachedSurface
+                    borderRadius={18}
+                    backgroundColor="#F6F1FF"
+                    borderWidth={1.1}
+                    borderColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.chipSurface}
+                    padTop={5}
+                    padX={7}
+                    padBottom={9}
+                  />
+                  <MiniGlyph name="spark" size={14} color={colors.violetDeep} />
+                  <Text style={styles.similarAiText}>
+                    Dă-mi unul asemănător (Profu’ AI)
+                  </Text>
+                </PressableScale>
+              </SmoothReveal>
 
+              <SmoothReveal delay={180} distance={14} duration={250}>
               {showTargetedPostFlow ? (
                 <>
                   <PressableScale
@@ -1502,13 +1567,14 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
                   </View>
                 </PressableScale>
               )}
-            </Animated.View>
+              </SmoothReveal>
+            </View>
           ) : null}
           </StepTransitionStage>
         </ScrollView>
 
       {showShortKeyboardDock ? (
-        <View style={[styles.keyboardDock, { paddingHorizontal: gutter }]}>
+        <SmoothReveal distance={18} scaleFrom={1} duration={190} style={[styles.keyboardDock, { paddingHorizontal: gutter }]}>
           <View style={[styles.keyboardDockInner, { maxWidth: contentWidth }]}>
             <View style={styles.symbolChipsRow}>
               {QUICK_MATH_SYMBOLS.map((sym) => (
@@ -1571,7 +1637,7 @@ export function PracticeSessionScreen({ navigation, route }: Props) {
               <MiniGlyph name="check" size={16} color={colors.ink} />
             </PressableScale>
           </View>
-        </View>
+        </SmoothReveal>
       ) : null}
       </View>
 

@@ -21,7 +21,9 @@ import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { MissionCardBackdrop, ROYAL_HERO_GRADIENT, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SmoothPresence, SmoothSettle } from '../../../shared/ui/SmoothReveal';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
+import { StaggerCardSlot } from '../../../shared/ui/StaggerCardSlot';
 import { Text } from '../../../shared/ui/Typography';
 import { formatRoCount } from '../../../shared/utils/romanianGrammar';
 import { getExamGuide } from '../../exams/data/examGuidesCatalog';
@@ -75,8 +77,17 @@ export const StudyHubScreen = memo(function StudyHubScreen({
 
   const [trackSheetOpen, setTrackSheetOpen] = useState(false);
   const [trackSheetEverOpened, setTrackSheetEverOpened] = useState(false);
+  const [trackMotionGen, setTrackMotionGen] = useState(0);
+  const lastTrackSignatureRef = useRef(`${profile.hasChosenTrack}-${profile.track}`);
   const { toast, showToast } = useActionToast();
   const navLockRef = useRef(false);
+
+  useEffect(() => {
+    const nextSignature = `${profile.hasChosenTrack}-${profile.track}`;
+    if (lastTrackSignatureRef.current === nextSignature) return;
+    lastTrackSignatureRef.current = nextSignature;
+    setTrackMotionGen((current) => current + 1);
+  }, [profile.hasChosenTrack, profile.track]);
 
   useFocusEffect(useCallback(() => {
     navLockRef.current = false;
@@ -295,7 +306,11 @@ export const StudyHubScreen = memo(function StudyHubScreen({
           </View>
 
           <View style={styles.heroRow}>
-            <View style={styles.heroCopy}>
+            <SmoothSettle
+              changeKey={`${profile.hasChosenTrack}-${profile.track}`}
+              distance={6}
+              style={styles.heroCopy}
+            >
               <View style={styles.heroEyebrowRow}>
                 <View style={styles.heroEyebrowPill}>
                   <View style={styles.heroEyebrowDot} />
@@ -339,7 +354,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   active={motionActive}
                 />
               </View>
-            </View>
+            </SmoothSettle>
 
             <View style={styles.heroMascotStage}>
               <SpotlightAura size={84} tone="onViolet" active={motionActive} />
@@ -357,7 +372,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
         ]}
       >
         <View style={[styles.page, { width: contentWidth }]}>
-          {!profile.hasChosenTrack ? (
+          <SmoothPresence visible={!profile.hasChosenTrack} distance={10} enterDuration={220} exitDuration={150}>
             <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Alege clasa sau examenul pentru a personaliza formulele, testele și simulările"
@@ -416,70 +431,79 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                 </View>
               </View>
             </PressableScale>
-          ) : null}
+          </SmoothPresence>
 
-          {draftBanner ? (
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={`Continuă simularea în pauză ${draftBanner.guideTitle}, ${draftBanner.answered} din ${draftBanner.total} itemi`}
-              pressedScale={0.975}
-              haptic="medium"
-              onPress={resumeExamDraft}
-              backdrop={(
-                <CachedOutsetShadow
-                  borderRadius={24}
-                  shadow={LIQUID_SHADOWS.mintSoftOutset}
-                  padTop={12}
-                  padX={16}
-                  padBottom={22}
-                />
-              )}
-              contentStyle={[styles.trackBannerCard, styles.draftBannerCard]}
-            >
-              <MissionCardBackdrop tone="quiz" />
-              <CachedInsetRelief borderRadius={23} shadow={LIQUID_SHADOWS.mintSoftInset} zIndex={1} />
-              <View style={[styles.trackBannerRail, { backgroundColor: colors.mint }]} />
-              <View style={styles.trackBannerIcon}>
-                <CachedSurface
-                  borderRadius={16}
-                  backgroundColor="#FFFFFF"
-                  shadow={LIQUID_SHADOWS.orbMintSurface}
-                  padTop={8}
-                  padX={10}
-                  padBottom={14}
-                />
-                <View style={styles.frontLayer}>
-                  <AppIcon name="trophy" size={30} />
+          <SmoothPresence visible={Boolean(draftBanner)} distance={10} enterDuration={220} exitDuration={150}>
+            {draftBanner ? (
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={`Continuă simularea în pauză ${draftBanner.guideTitle}, ${draftBanner.answered} din ${draftBanner.total} itemi`}
+                pressedScale={0.975}
+                haptic="medium"
+                onPress={resumeExamDraft}
+                backdrop={(
+                  <CachedOutsetShadow
+                    borderRadius={24}
+                    shadow={LIQUID_SHADOWS.mintSoftOutset}
+                    padTop={12}
+                    padX={16}
+                    padBottom={22}
+                  />
+                )}
+                contentStyle={[styles.trackBannerCard, styles.draftBannerCard]}
+              >
+                <MissionCardBackdrop tone="quiz" />
+                <CachedInsetRelief borderRadius={23} shadow={LIQUID_SHADOWS.mintSoftInset} zIndex={1} />
+                <View style={[styles.trackBannerRail, { backgroundColor: colors.mint }]} />
+                <View style={styles.trackBannerIcon}>
+                  <CachedSurface
+                    borderRadius={16}
+                    backgroundColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.orbMintSurface}
+                    padTop={8}
+                    padX={10}
+                    padBottom={14}
+                  />
+                  <View style={styles.frontLayer}>
+                    <AppIcon name="trophy" size={30} />
+                  </View>
                 </View>
-              </View>
-              <View style={styles.trackBannerCopy}>
-                <Text maxFontSizeMultiplier={1.1} style={[styles.trackBannerKicker, { color: colors.mintDeep }]}>
-                  ⏸ SIMULARE ÎN PAUZĂ · {draftBanner.guideTitle.toUpperCase()}
-                </Text>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={[styles.trackBannerTitle, { color: colors.ink }]}>
-                  Continuă simularea
-                </Text>
-                <Text style={styles.trackBannerNote}>
-                  {draftBanner.answered}/{draftBanner.total} itemi · ⏱ {draftBanner.remaining} rămas
-                </Text>
-              </View>
-              <View style={styles.trackBannerArrow}>
-                <CachedSurface
-                  borderRadius={17}
-                  backgroundColor="#FFFFFF"
-                  shadow={LIQUID_SHADOWS.orbMintSurface}
-                  padTop={6}
-                  padX={8}
-                  padBottom={10}
-                />
-                <View style={styles.frontLayer}>
-                  <MiniGlyph name="next" size={16} color={colors.ink} />
+                <View style={styles.trackBannerCopy}>
+                  <Text maxFontSizeMultiplier={1.1} style={[styles.trackBannerKicker, { color: colors.mintDeep }]}>
+                    ⏸ SIMULARE ÎN PAUZĂ · {draftBanner.guideTitle.toUpperCase()}
+                  </Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={[styles.trackBannerTitle, { color: colors.ink }]}>
+                    Continuă simularea
+                  </Text>
+                  <Text style={styles.trackBannerNote}>
+                    {draftBanner.answered}/{draftBanner.total} itemi · ⏱ {draftBanner.remaining} rămas
+                  </Text>
                 </View>
-              </View>
-            </PressableScale>
-          ) : null}
+                <View style={styles.trackBannerArrow}>
+                  <CachedSurface
+                    borderRadius={17}
+                    backgroundColor="#FFFFFF"
+                    shadow={LIQUID_SHADOWS.orbMintSurface}
+                    padTop={6}
+                    padX={8}
+                    padBottom={10}
+                  />
+                  <View style={styles.frontLayer}>
+                    <MiniGlyph name="next" size={16} color={colors.ink} />
+                  </View>
+                </View>
+              </PressableScale>
+            ) : null}
+          </SmoothPresence>
 
           {/* Tier-1 Primary Ceramic-White Quick-Start Quest Card */}
+          <StaggerCardSlot
+            index={0}
+            generation={trackMotionGen}
+            direction={0}
+            motionActive={active}
+            reducedMotion={reducedMotion}
+          >
           <View style={styles.questCardShadow}>
             <CachedOutsetShadow
               borderRadius={26}
@@ -557,8 +581,16 @@ export const StudyHubScreen = memo(function StudyHubScreen({
               </PressableScale>
             </View>
           </View>
+          </StaggerCardSlot>
 
           {/* Tier-2 Clean Architectural AI Practice Row */}
+          <StaggerCardSlot
+            index={1}
+            generation={trackMotionGen}
+            direction={0}
+            motionActive={active}
+            reducedMotion={reducedMotion}
+          >
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Deschide secțiunea Teste și Practică"
@@ -597,8 +629,16 @@ export const StudyHubScreen = memo(function StudyHubScreen({
               <MiniGlyph name="next" size={15} color={colors.violetDeep} />
             </View>
           </PressableScale>
+          </StaggerCardSlot>
 
           {/* Tier-2 Clean 2-Column Hub Cards (pure white surfaces + crisp semantic icon wells) */}
+          <StaggerCardSlot
+            index={2}
+            generation={trackMotionGen}
+            direction={0}
+            motionActive={active}
+            reducedMotion={reducedMotion}
+          >
           <View style={styles.cardsGrid}>
             <PressableScale
               accessibilityRole="button"
@@ -666,6 +706,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
               </View>
             </PressableScale>
           </View>
+          </StaggerCardSlot>
 
           <View style={styles.sectionBlock}>
             <Text style={styles.sectionKicker}>CAPITOLE RAPIDE</Text>
@@ -676,15 +717,14 @@ export const StudyHubScreen = memo(function StudyHubScreen({
               contentContainerStyle={[styles.categoriesRow, { paddingHorizontal: gutter }]}
             >
               {trackCategories.map((category) => (
-                <Pressable
+                <PressableScale
                   key={category.id}
                   accessibilityRole="button"
                   accessibilityLabel={`Formule pentru ${category.label}`}
-                  onPress={() => {
-                    Haptics.selection();
-                    openFormulas(category.id);
-                  }}
-                  style={({ pressed }) => [styles.categoryPill, pressed && styles.pressed]}
+                  pressedScale={0.95}
+                  haptic="selection"
+                  onPress={() => openFormulas(category.id)}
+                  contentStyle={styles.categoryPill}
                 >
                   <CachedSurface
                     borderRadius={radii.pill}
@@ -698,28 +738,30 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   />
                   <View style={[styles.categoryDot, { backgroundColor: category.accent }]} />
                   <Text style={styles.categoryLabel}>{category.shortLabel}</Text>
-                </Pressable>
+                </PressableScale>
               ))}
             </ScrollView>
           </View>
 
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeaderRow}>
-              <View style={styles.sectionHeaderCopy}>
+              <SmoothSettle
+                changeKey={`${profile.hasChosenTrack}-${profile.track}`}
+                distance={5}
+                style={styles.sectionHeaderCopy}
+              >
                 <Text style={styles.sectionKicker}>ESENȚIALE PENTRU TINE</Text>
                 <Text style={styles.sectionTitle}>
                   {profile.hasChosenTrack ? `Formule cheie · ${trackMeta.shortLabel}` : 'Formule cheie · EN, BAC & baze'}
                 </Text>
-              </View>
-              <Pressable
+              </SmoothSettle>
+              <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel="Vezi toate formulele"
-                hitSlop={8}
-                onPress={() => {
-                  Haptics.selection();
-                  openFormulas();
-                }}
-                style={({ pressed }) => [styles.seeAllPill, pressed && styles.pressed]}
+                pressedScale={0.95}
+                haptic="selection"
+                onPress={() => openFormulas()}
+                contentStyle={styles.seeAllPill}
               >
                 <CachedSurface
                   borderRadius={radii.pill}
@@ -732,19 +774,27 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                   padBottom={9}
                 />
                 <Text style={styles.seeAllText}>Toate ({trackFormulas.length})</Text>
-              </Pressable>
+              </PressableScale>
             </View>
 
             <View style={styles.featuredStack}>
-              {featuredFormulas.map((formula) => (
-                <FormulaCard
+              {featuredFormulas.map((formula, idx) => (
+                <StaggerCardSlot
                   key={formula.id}
-                  formula={formula}
-                  compact
-                  isFavorite={favoriteSet.has(formula.id)}
-                  onOpen={openFormulaDetail}
-                  onToggleFavorite={handleToggleFavorite}
-                />
+                  index={idx}
+                  generation={trackMotionGen}
+                  direction={0}
+                  motionActive={active}
+                  reducedMotion={reducedMotion}
+                >
+                  <FormulaCard
+                    formula={formula}
+                    compact
+                    isFavorite={favoriteSet.has(formula.id)}
+                    onOpen={openFormulaDetail}
+                    onToggleFavorite={handleToggleFavorite}
+                  />
+                </StaggerCardSlot>
               ))}
             </View>
 

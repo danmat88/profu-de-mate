@@ -30,6 +30,7 @@ import { InlineNotice } from '../../../shared/ui/InlineNotice';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
 import { RoyalHeroCanopyBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SmoothPop, SmoothPresence, SmoothReveal } from '../../../shared/ui/SmoothReveal';
 import { StaggerCardSlot } from '../../../shared/ui/StaggerCardSlot';
 import { Text } from '../../../shared/ui/Typography';
 import { formatRoCount } from '../../../shared/utils/romanianGrammar';
@@ -134,9 +135,15 @@ function PeriodCard({
             </Text>
           </View>
         </View>
-        <View style={[styles.radio, selected && (viewingMax ? styles.radioSelectedMax : styles.radioSelected)]}>
+        <SmoothPop
+          trigger={selected}
+          animateOnMount={false}
+          fromScale={0.68}
+          fadeOnMount={false}
+          style={[styles.radio, selected && (viewingMax ? styles.radioSelectedMax : styles.radioSelected)]}
+        >
           {selected ? <MiniGlyph name="check" size={12} color={colors.ink} /> : null}
-        </View>
+        </SmoothPop>
       </View>
 
       <View style={styles.periodPriceRow}>
@@ -483,7 +490,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
       >
         <View collapsable={false} pointerEvents={busy ? 'none' : 'auto'} style={styles.bodyStack}>
           {success ? (
-            <View style={styles.cardWrap}>
+            <SmoothReveal distance={16} scaleFrom={0.96} duration={260} style={styles.cardWrap}>
               <CachedOutsetShadow borderRadius={24} shadow={LIQUID_SHADOWS.mintSoftOutset} />
               <View style={styles.successCard}>
                 <LinearGradient
@@ -493,9 +500,9 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                   style={styles.fill}
                 />
                 <CachedInsetRelief borderRadius={24} shadow={LIQUID_SHADOWS.mintSoftInset} />
-                <View style={styles.activeMark}>
+                <SmoothPop fromScale={0.6} style={styles.activeMark}>
                   <MiniGlyph name="check" size={28} color={colors.ink} />
-                </View>
+                </SmoothPop>
                 <Text style={styles.successTitle}>
                   {successTier === 'max' ? 'Profu’ Max este activ!' : 'Profu’ Pro este activ!'}
                 </Text>
@@ -503,10 +510,10 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                   Ai până la {successCountLabel} pe zi. Abonamentul este salvat în contul tău Google și se administrează din Google Play.
                 </Text>
               </View>
-            </View>
+            </SmoothReveal>
           ) : (
             <>
-              {props.canContinue ? (
+              <SmoothPresence visible={Boolean(props.canContinue)} distance={8} enterDuration={210} exitDuration={130}>
                 <View style={styles.continueRow}>
                   <View style={styles.continueCopy}>
                     <Text style={styles.continueTitle}>Ai acțiuni AI disponibile.</Text>
@@ -521,7 +528,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
                     <Text style={styles.continueLabel}>Continuă</Text>
                   </Pressable>
                 </View>
-              ) : null}
+              </SmoothPresence>
 
               {/* Balanced 3-plan segmented selector with GPU-sliding spring pill */}
               <View style={styles.cardWrap}>

@@ -1,6 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { SILKY_EASE_OUT } from '../motion/nativeMotion';
 import * as Haptics from '../services/haptics';
 import { colors, fonts, radii } from '../theme';
 import { Text } from './Typography';
@@ -14,6 +16,8 @@ type Props = {
   actionLabel?: string;
   onAction?: () => void;
   compact?: boolean;
+  /** Smoothly glides the notice in on mount (default true). */
+  animate?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -98,11 +102,57 @@ export const InlineNotice = memo(function InlineNotice({
   actionLabel,
   onAction,
   compact = false,
+  animate = true,
   style,
 }: Props) {
+  const reducedMotion = useReducedMotion();
+  const shouldAnimate = animate && !reducedMotion;
+  const reveal = useRef(new Animated.Value(shouldAnimate ? 0 : 1)).current;
+
+  useLayoutEffect(() => {
+    if (!shouldAnimate) {
+      reveal.setValue(1);
+      return undefined;
+    }
+    reveal.setValue(0);
+    const anim = Animated.timing(reveal, {
+      toValue: 1,
+      duration: 210,
+      easing: SILKY_EASE_OUT,
+      isInteraction: false,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [reveal, shouldAnimate]);
+
+  const animatedStyle = useMemo(
+    () => (shouldAnimate
+      ? {
+        opacity: reveal,
+        transform: [
+          {
+            translateY: reveal.interpolate({
+              inputRange: [0, 1],
+              outputRange: [8, 0],
+            }),
+          },
+          {
+            scale: reveal.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.976, 1],
+            }),
+          },
+        ],
+      }
+      : undefined),
+    [reveal, shouldAnimate],
+  );
+
   const spec = SPECS[tone];
   return (
-    <View
+    <Animated.View
+      collapsable={false}
       accessibilityRole={spec.alertRole ? 'alert' : undefined}
       accessibilityLiveRegion={tone === 'error' ? 'polite' : 'none'}
       style={[
@@ -110,6 +160,7 @@ export const InlineNotice = memo(function InlineNotice({
         compact && styles.containerCompact,
         { borderColor: spec.border },
         style,
+        animatedStyle,
       ]}
     >
       <LinearGradient
@@ -159,7 +210,7 @@ export const InlineNotice = memo(function InlineNotice({
           <Text style={[styles.actionText, { color: spec.actionFg }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}
-    </View>
+    </Animated.View>
   );
 });
 

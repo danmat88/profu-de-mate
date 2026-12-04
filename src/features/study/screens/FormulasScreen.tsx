@@ -31,6 +31,7 @@ import { IconButton } from '../../../shared/ui/IconButton';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
+import { SmoothPop, SmoothReveal } from '../../../shared/ui/SmoothReveal';
 import { StaggerCardSlot } from '../../../shared/ui/StaggerCardSlot';
 import { Text, TextInput } from '../../../shared/ui/Typography';
 import { formatRoCount } from '../../../shared/utils/romanianGrammar';
@@ -413,30 +414,34 @@ export function FormulasScreen({ navigation, route }: Props) {
                 </Pressable>
               )}
               {queryText ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Șterge căutarea"
-                  hitSlop={9}
-                  onPress={() => setQueryText('')}
-                  style={styles.clearSearch}
-                >
-                  <MiniGlyph name="close" size={14} color={colors.ink} />
-                </Pressable>
+                <SmoothPop fromScale={0.7}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Șterge căutarea"
+                    hitSlop={9}
+                    onPress={() => setQueryText('')}
+                    style={styles.clearSearch}
+                  >
+                    <MiniGlyph name="close" size={14} color={colors.ink} />
+                  </Pressable>
+                </SmoothPop>
               ) : null}
               {searchFocused || keyboardVisible ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Ascunde tastatura"
-                  hitSlop={6}
-                  onPress={() => {
-                    Haptics.selection();
-                    Keyboard.dismiss();
-                  }}
-                  style={({ pressed }) => [styles.dismissSearchChip, pressed && styles.pressed]}
-                >
-                <Text style={styles.dismissSearchText}>Gata</Text>
-              </Pressable>
-            ) : null}
+                <SmoothPop fromScale={0.82}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Ascunde tastatura"
+                    hitSlop={6}
+                    onPress={() => {
+                      Haptics.selection();
+                      Keyboard.dismiss();
+                    }}
+                    style={({ pressed }) => [styles.dismissSearchChip, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.dismissSearchText}>Gata</Text>
+                  </Pressable>
+                </SmoothPop>
+              ) : null}
             </View>
             </View>
 
@@ -577,53 +582,55 @@ export function FormulasScreen({ navigation, route }: Props) {
           keyExtractor={keyExtractor}
           ItemSeparatorComponent={FormulaSeparator}
           ListEmptyComponent={(
-            <Pressable
-              accessible={false}
-              onPress={Keyboard.dismiss}
-              style={styles.emptyState}
-            >
-              <Mascot pose="thinking" size={108} active={motionActive} />
-              <Text style={styles.emptyTitle}>
-                {favoritesOnly && !queryText.trim()
-                  ? 'Nicio formulă favorită aici'
-                  : 'Nu am găsit această formulă'}
-              </Text>
-              <Text style={styles.emptyText}>
-                {favoritesOnly && !queryText.trim()
-                  ? profile.favoriteFormulaIds.length === 0
-                    ? 'Apasă pe steluța ☆ din dreptul formulelor importante ca să le ai la îndemână înainte de test.'
-                    : 'Nu ai favorite pentru filtrul curent. Afișează toată programa ca să vezi toate formulele salvate.'
-                  : 'Încearcă un alt cuvânt-cheie sau afișează toate formulele din programă.'}
-              </Text>
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel="Arată toate formulele"
-                pressedScale={0.97}
-                haptic="selection"
-                onPress={resetFilters}
-                backdrop={(
-                  <CachedOutsetShadow
-                    borderRadius={radii.pill}
-                    shadow={LIQUID_SHADOWS.limeOutset}
-                    padTop={8}
-                    padX={14}
-                    padBottom={16}
-                  />
-                )}
-                style={styles.resetButtonWrap}
-                contentStyle={styles.resetButton}
+            <SmoothReveal distance={14} duration={240}>
+              <Pressable
+                accessible={false}
+                onPress={Keyboard.dismiss}
+                style={styles.emptyState}
               >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['#FFE278', '#FFC02E', '#EA940A']}
-                  start={{ x: 0.08, y: 0 }}
-                  end={{ x: 0.92, y: 1 }}
-                  style={styles.fill}
-                />
-                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
-                <Text style={styles.resetButtonText}>Arată toate formulele</Text>
-              </PressableScale>
-            </Pressable>
+                <Mascot pose="thinking" size={108} active={motionActive} />
+                <Text style={styles.emptyTitle}>
+                  {favoritesOnly && !queryText.trim()
+                    ? 'Nicio formulă favorită aici'
+                    : 'Nu am găsit această formulă'}
+                </Text>
+                <Text style={styles.emptyText}>
+                  {favoritesOnly && !queryText.trim()
+                    ? profile.favoriteFormulaIds.length === 0
+                      ? 'Apasă pe steluța ☆ din dreptul formulelor importante ca să le ai la îndemână înainte de test.'
+                      : 'Nu ai favorite pentru filtrul curent. Afișează toată programa ca să vezi toate formulele salvate.'
+                    : 'Încearcă un alt cuvânt-cheie sau afișează toate formulele din programă.'}
+                </Text>
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel="Arată toate formulele"
+                  pressedScale={0.97}
+                  haptic="selection"
+                  onPress={resetFilters}
+                  backdrop={(
+                    <CachedOutsetShadow
+                      borderRadius={radii.pill}
+                      shadow={LIQUID_SHADOWS.limeOutset}
+                      padTop={8}
+                      padX={14}
+                      padBottom={16}
+                    />
+                  )}
+                  style={styles.resetButtonWrap}
+                  contentStyle={styles.resetButton}
+                >
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={['#FFE278', '#FFC02E', '#EA940A']}
+                    start={{ x: 0.08, y: 0 }}
+                    end={{ x: 0.92, y: 1 }}
+                    style={styles.fill}
+                  />
+                  <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
+                  <Text style={styles.resetButtonText}>Arată toate formulele</Text>
+                </PressableScale>
+              </Pressable>
+            </SmoothReveal>
           )}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"

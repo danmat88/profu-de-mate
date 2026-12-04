@@ -31,6 +31,7 @@ import {
   RoyalHeroCanopyBackdrop,
   StudioCardBackdrop,
 } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { SmoothPop, SmoothReveal, SmoothSettle } from '../../../shared/ui/SmoothReveal';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { QuotaResetTimer } from '../../access/components/QuotaResetTimer';
@@ -307,7 +308,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
           </View>
 
           {working ? (
-            <View style={styles.workingCopy}>
+            <SmoothSettle changeKey={`${preparingLesson}-${slow}`} distance={5} style={styles.workingCopy}>
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -325,7 +326,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
               >
                 {message}
               </Text>
-            </View>
+            </SmoothSettle>
           ) : null}
         </View>
       </View>
@@ -374,9 +375,15 @@ export function MathProcessingScreen({ route, navigation }: Props) {
               active={focused && (working ? sceneReady : true)}
             />
             {working ? (
-              <View style={[styles.bubble, isCheck && styles.bubbleCheck, preparingLesson && styles.bubbleReady]}>
+              <SmoothPop
+                trigger={preparingLesson}
+                animateOnMount={false}
+                fromScale={0.86}
+                fadeOnMount={false}
+                style={[styles.bubble, isCheck && styles.bubbleCheck, preparingLesson && styles.bubbleReady]}
+              >
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.bubbleText}>{preparingLesson ? 'Gata! O așez…' : 'Hai să vedem!'}</Text>
-              </View>
+              </SmoothPop>
             ) : null}
             <Mascot pose={mascotPose} size={working ? (isVeryShort ? 122 : 144) : 146} active={focused && (working ? sceneReady : true)} />
           </View>
@@ -435,7 +442,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
       <View style={[styles.actions, { paddingHorizontal: gutter, paddingBottom: Math.max(insets.bottom, 12) }]}>
         {working ? <AnalysisActivity preparing={preparingLesson} check={isCheck} active={focused && sceneReady} /> : null}
         {state.kind === 'error' ? (
-          <>
+          <SmoothReveal delay={110} distance={12} duration={230}>
             <ComicButton
               compact
               title={state.canEdit ? 'Editează problema' : 'Încearcă din nou'}
@@ -449,28 +456,30 @@ export function MathProcessingScreen({ route, navigation }: Props) {
                 <Text style={styles.reportText}>Înapoi la editor</Text>
               </Pressable>
             ) : null}
-          </>
+          </SmoothReveal>
         ) : null}
         {state.kind === 'commercial' ? (
-          <ComicButton
-            compact
-            title="Vezi opțiunile"
-            icon="trophy"
-            tone="lime"
-            onPress={() => {
-              returningFromPaywall.current = true;
-              beginAppTransition();
-              navigation.navigate('Paywall', { source: 'quota', ...(state.access ? { access: state.access } : {}) });
-            }}
-          />
+          <SmoothReveal delay={110} distance={12} duration={230}>
+            <ComicButton
+              compact
+              title="Vezi opțiunile"
+              icon="trophy"
+              tone="lime"
+              onPress={() => {
+                returningFromPaywall.current = true;
+                beginAppTransition();
+                navigation.navigate('Paywall', { source: 'quota', ...(state.access ? { access: state.access } : {}) });
+              }}
+            />
+          </SmoothReveal>
         ) : null}
         {state.kind === 'rejected' ? (
-          <>
+          <SmoothReveal delay={110} distance={12} duration={230}>
             <ComicButton compact title="Editează problema" icon="practice" tone="lime" onPress={edit} />
             <Pressable accessibilityRole="button" onPress={() => setFeedback(true)} style={styles.report}>
               <Text style={styles.reportText}>Raportează răspunsul</Text>
             </Pressable>
-          </>
+          </SmoothReveal>
         ) : null}
       </View>
       <FeedbackSheet visible={feedback} requestId={requestId} onClose={() => setFeedback(false)} />
