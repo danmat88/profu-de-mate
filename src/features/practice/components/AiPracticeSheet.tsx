@@ -492,7 +492,7 @@ export const AiPracticeSheet = memo(function AiPracticeSheet({
               contentStyle={styles.generateBtn}
             >
               <LinearGradient
-                colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                colors={['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0.08, y: 0 }}
                 end={{ x: 0.92, y: 1 }}
                 style={styles.fill}

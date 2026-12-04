@@ -3,8 +3,8 @@ import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CachedInsetRelief, LIQUID_SHADOWS } from './CachedRelief';
 
-export const ROYAL_HERO_GRADIENT = ['#9B58FF', '#732CF4', '#5218D2', '#3B0EA4'] as const;
-export const CHECK_HERO_GRADIENT = ['#FF7B62', '#E53574', '#B5175B', '#7C0E46'] as const;
+export const ROYAL_HERO_GRADIENT = ['#5B24E8', '#4315C0', '#2D0C90', '#1E066B'] as const;
+export const CHECK_HERO_GRADIENT = ['#B81E5E', '#93144B', '#6E0D39', '#50082B'] as const;
 
 function hexToRgba(hex: string, alpha: number): string {
   const cleaned = hex.replace('#', '').trim();
@@ -40,21 +40,19 @@ type Props = {
 };
 
 /**
- * Unified 3D Liquid-Glass Royal-Violet Hero Canopy backdrop shared identically
- * across LaunchSplash's retracting curtain, WelcomeOnboardingScreen, HomeSurface,
- * and every hero canopy across the app.
+ * Unified sculptural Royal-Indigo Hero Canopy backdrop shared across LaunchSplash,
+ * WelcomeOnboardingScreen, HomeSurface, and hero canopies across the app.
  *
- * Rendered with pure GPU LinearGradient shaders + native Views (zero full-canopy
- * SVG software bitmap allocation on Android Frame 0) for instant, jank-free
- * screen transitions.
+ * Uses crisp deep gradients, delicate architectural geometric arcs, and a single
+ * warm ambient highlight behind the right artwork stage so white typography stays
+ * razor-sharp with maximum contrast.
  */
 export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
   width,
   height,
   colors = ROYAL_HERO_GRADIENT,
   showGradient = true,
-  topLeftAccent = '#43D6E6',
-  bottomRightAccent = '#D8FF3E',
+  bottomRightAccent = '#FFC42E',
   spotlightCenterY,
   showGrid = true,
   rimRadius = 28,
@@ -64,14 +62,13 @@ export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
   const safeHeight = Math.max(1, Math.round(height ?? 220));
   const tall = safeHeight > 420;
 
-  const topLeftColors = useMemo(
-    () => [hexToRgba(topLeftAccent, 0.30), hexToRgba(topLeftAccent, 0.08), hexToRgba(topLeftAccent, 0)] as const,
-    [topLeftAccent],
-  );
   const bottomRightColors = useMemo(
-    () => [hexToRgba(bottomRightAccent, 0.25), hexToRgba(bottomRightAccent, 0.06), hexToRgba(bottomRightAccent, 0)] as const,
+    () => [hexToRgba(bottomRightAccent, 0.16), hexToRgba(bottomRightAccent, 0.04), hexToRgba(bottomRightAccent, 0)] as const,
     [bottomRightAccent],
   );
+
+  const arcPrimary = Math.round(safeWidth * (tall ? 0.92 : 0.72));
+  const arcSecondary = Math.round(safeWidth * (tall ? 0.62 : 0.48));
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -84,94 +81,56 @@ export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
         />
       ) : null}
 
-      {/* Top skylight bloom */}
-      <LinearGradient
-        colors={['rgba(244, 235, 255, 0.24)', 'rgba(184, 140, 255, 0.08)', 'rgba(115, 44, 244, 0)']}
-        locations={[0, 0.44, 0.85]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 0.88 }}
-        style={StyleSheet.absoluteFill}
-      />
-
-      {/* Top-left atmospheric accent */}
-      <LinearGradient
-        colors={topLeftColors}
-        locations={[0, 0.45, 0.82]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.72, y: 0.78 }}
-        style={StyleSheet.absoluteFill}
-      />
-
-      {/* Bottom-right atmospheric accent */}
+      {/* Focused warm ambient bloom tucked strictly on the right behind character artwork */}
       <LinearGradient
         colors={bottomRightColors}
-        locations={[0, 0.45, 0.82]}
-        start={{ x: 1, y: 1 }}
-        end={{ x: 0.32, y: 0.28 }}
+        locations={[0, 0.44, 0.78]}
+        start={{ x: 1, y: 0.92 }}
+        end={{ x: 0.42, y: 0.18 }}
         style={StyleSheet.absoluteFill}
       />
 
-      {/* Diagonal crystalline glass sheen */}
-      <LinearGradient
-        colors={['rgba(255, 255, 255, 0.14)', 'rgba(255, 255, 255, 0.025)', 'rgba(255, 255, 255, 0)', 'rgba(216, 255, 62, 0.05)']}
-        locations={[0, 0.34, 0.66, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.88, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-
-      {/* Whisper-soft optical diamond star glints (pure native Views, zero SVG bitmap) */}
+      {/* Crisp subtle geometric canopy arcs for sculptural depth without contrast washout */}
       {showGrid ? (
         <>
           <View
             style={[
-              styles.glint,
-              tall
-                ? { left: '22%', top: '28%', width: 6, height: 6 }
-                : { left: '52%', top: '42%', width: 5, height: 5 },
-            ]}
-          />
-          <View
-            style={[
-              styles.glint,
-              tall
-                ? { left: '79%', top: '32%', width: 7, height: 7 }
-                : { left: '90%', top: '56%', width: 4.5, height: 4.5 },
-            ]}
-          />
-          <View
-            style={[
-              styles.glint,
-              tall
-                ? { left: '72%', top: '66%', width: 5, height: 5 }
-                : { left: '14%', top: '74%', width: 4, height: 4 },
-            ]}
-          />
-        </>
-      ) : null}
-
-      {/* Optional center owl spotlight for LaunchSplash (pure GPU layered circles) */}
-      {spotlightCenterY !== undefined ? (
-        <>
-          <View
-            style={[
-              styles.splashSpotOuter,
+              styles.geoArc,
               {
-                width: Math.round(safeWidth * 0.92),
-                height: Math.round(safeWidth * 0.92),
-                left: Math.round(safeWidth * 0.04),
-                top: Math.round(spotlightCenterY - safeWidth * 0.46),
+                width: arcPrimary,
+                height: arcPrimary,
+                borderRadius: Math.round(arcPrimary / 2),
+                right: -Math.round(arcPrimary * 0.36),
+                top: -Math.round(arcPrimary * (tall ? 0.22 : 0.44)),
               },
             ]}
           />
           <View
             style={[
+              styles.geoArcSoft,
+              {
+                width: arcSecondary,
+                height: arcSecondary,
+                borderRadius: Math.round(arcSecondary / 2),
+                left: -Math.round(arcSecondary * 0.46),
+                bottom: -Math.round(arcSecondary * 0.56),
+              },
+            ]}
+          />
+        </>
+      ) : null}
+
+      {/* Optional single clean spotlight for LaunchSplash */}
+      {spotlightCenterY !== undefined ? (
+        <>
+          <View
+            style={[
               styles.splashSpotCore,
               {
-                width: Math.round(safeWidth * 0.56),
-                height: Math.round(safeWidth * 0.56),
-                left: Math.round(safeWidth * 0.22),
-                top: Math.round(spotlightCenterY - safeWidth * 0.28),
+                width: Math.round(safeWidth * 0.64),
+                height: Math.round(safeWidth * 0.64),
+                left: Math.round(safeWidth * 0.18),
+                top: Math.round(spotlightCenterY - safeWidth * 0.32),
               },
             ]}
           />
@@ -179,9 +138,9 @@ export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
             style={[
               styles.splashFloorShadow,
               {
-                width: Math.round(safeWidth * 0.42),
-                height: 16,
-                left: Math.round(safeWidth * 0.29),
+                width: Math.round(safeWidth * 0.38),
+                height: 14,
+                left: Math.round(safeWidth * 0.31),
                 top: Math.round(spotlightCenterY + 86),
               },
             ]}
@@ -202,9 +161,8 @@ export const RoyalHeroCanopyBackdrop = memo(function RoyalHeroCanopyBackdrop({
 });
 
 /**
- * Pure velvety Ceramic Studio backdrop for Home's Photo Studio card:
- * porcelain-white depth kissed by soft multi-tone Cyan + Violet + Electric-Lime
- * GPU gradient washes — zero SVG software bitmaps.
+ * Clean ceramic porcelain backdrop for Tier-1 primary hero studio cards:
+ * pure crisp white surface with zero competing pastel smudges.
  */
 export const StudioCardBackdrop = memo(function StudioCardBackdrop({
   checkTheme = false,
@@ -214,36 +172,9 @@ export const StudioCardBackdrop = memo(function StudioCardBackdrop({
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <LinearGradient
-        colors={checkTheme ? ['#FFFFFF', '#FFFCFD', '#FFF4F7'] : ['#FFFFFF', '#FDFDFF', '#F5F0FF']}
+        colors={checkTheme ? ['#FFFFFF', '#FFFEFE', '#FFF9FB'] : ['#FFFFFF', '#FFFFFF', '#FAF9FE']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <LinearGradient
-        colors={checkTheme
-          ? ['rgba(255, 184, 77, 0.20)', 'rgba(255, 184, 77, 0.05)', 'rgba(255, 184, 77, 0)']
-          : ['rgba(46, 214, 234, 0.18)', 'rgba(46, 214, 234, 0.045)', 'rgba(46, 214, 234, 0)']}
-        locations={[0, 0.48, 0.85]}
-        start={{ x: 0, y: 0.06 }}
-        end={{ x: 0.62, y: 0.62 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <LinearGradient
-        colors={checkTheme
-          ? ['rgba(255, 92, 141, 0.13)', 'rgba(255, 92, 141, 0.035)', 'rgba(255, 92, 141, 0)']
-          : ['rgba(124, 60, 255, 0.12)', 'rgba(124, 60, 255, 0.03)', 'rgba(124, 60, 255, 0)']}
-        locations={[0, 0.45, 0.82]}
-        start={{ x: 0.48, y: 0 }}
-        end={{ x: 0.48, y: 0.72 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <LinearGradient
-        colors={checkTheme
-          ? ['rgba(255, 216, 77, 0.18)', 'rgba(255, 216, 77, 0.045)', 'rgba(255, 216, 77, 0)']
-          : ['rgba(200, 255, 46, 0.22)', 'rgba(200, 255, 46, 0.05)', 'rgba(200, 255, 46, 0)']}
-        locations={[0, 0.48, 0.85]}
-        start={{ x: 1, y: 0.06 }}
-        end={{ x: 0.38, y: 0.62 }}
         style={StyleSheet.absoluteFill}
       />
     </View>
@@ -253,35 +184,30 @@ export const StudioCardBackdrop = memo(function StudioCardBackdrop({
 export type MissionCardTone = 'quiz' | 'setup' | 'mistakes' | 'exam';
 
 const MISSION_PALETTES: Record<MissionCardTone, {
-  gradient: readonly [string, string, string];
-  leftGlow: readonly [string, string, string];
-  rightGlow: readonly [string, string, string];
+  gradient: readonly [string, string];
+  whisper: readonly [string, string, string];
 }> = {
   quiz: {
-    gradient: ['#FFFFFF', '#EFFCF7', '#D6F6EB'],
-    leftGlow: ['rgba(46, 229, 178, 0.22)', 'rgba(46, 229, 178, 0.05)', 'rgba(46, 229, 178, 0)'],
-    rightGlow: ['rgba(216, 255, 62, 0.24)', 'rgba(216, 255, 62, 0.05)', 'rgba(216, 255, 62, 0)'],
+    gradient: ['#FFFFFF', '#FBFDFE'],
+    whisper: ['rgba(20, 184, 129, 0.08)', 'rgba(20, 184, 129, 0.02)', 'rgba(20, 184, 129, 0)'],
   },
   setup: {
-    gradient: ['#FFFFFF', '#FFFAF0', '#FFEBB0'],
-    leftGlow: ['rgba(255, 213, 90, 0.22)', 'rgba(255, 213, 90, 0.05)', 'rgba(255, 213, 90, 0)'],
-    rightGlow: ['rgba(255, 158, 104, 0.22)', 'rgba(255, 158, 104, 0.05)', 'rgba(255, 158, 104, 0)'],
+    gradient: ['#FFFFFF', '#FFFEFA'],
+    whisper: ['rgba(255, 184, 46, 0.10)', 'rgba(255, 184, 46, 0.02)', 'rgba(255, 184, 46, 0)'],
   },
   mistakes: {
-    gradient: ['#FFFFFF', '#FFF3F6', '#FFDDE8'],
-    leftGlow: ['rgba(255, 117, 152, 0.22)', 'rgba(255, 117, 152, 0.05)', 'rgba(255, 117, 152, 0)'],
-    rightGlow: ['rgba(255, 180, 110, 0.22)', 'rgba(255, 180, 110, 0.05)', 'rgba(255, 180, 110, 0)'],
+    gradient: ['#FFFFFF', '#FFFBFC'],
+    whisper: ['rgba(230, 59, 90, 0.08)', 'rgba(230, 59, 90, 0.02)', 'rgba(230, 59, 90, 0)'],
   },
   exam: {
-    gradient: ['#FFFFFF', '#F3EEFF', '#E3D5FF'],
-    leftGlow: ['rgba(141, 82, 255, 0.20)', 'rgba(141, 82, 255, 0.05)', 'rgba(141, 82, 255, 0)'],
-    rightGlow: ['rgba(50, 210, 232, 0.22)', 'rgba(50, 210, 232, 0.05)', 'rgba(50, 210, 232, 0)'],
+    gradient: ['#FFFFFF', '#FCFBFF'],
+    whisper: ['rgba(98, 40, 240, 0.08)', 'rgba(98, 40, 240, 0.02)', 'rgba(98, 40, 240, 0)'],
   },
 };
 
 /**
- * Velvety luminous pastel Quest backdrop for Home's featured Antrenament /
- * Alege clasa / Repetă greșelile card — pure GPU LinearGradient washes.
+ * Restrained Tier-2 secondary card backdrop — clean white porcelain with a
+ * subtle left edge tint so it never competes visually with Tier-1 hero cards.
  */
 export const MissionCardBackdrop = memo(function MissionCardBackdrop({
   tone = 'quiz',
@@ -294,22 +220,15 @@ export const MissionCardBackdrop = memo(function MissionCardBackdrop({
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <LinearGradient
         colors={palette.gradient}
-        start={{ x: 0.04, y: 0 }}
-        end={{ x: 0.96, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <LinearGradient
-        colors={palette.leftGlow}
-        locations={[0, 0.5, 0.85]}
         start={{ x: 0, y: 0 }}
-        end={{ x: 0.6, y: 0.85 }}
+        end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
       <LinearGradient
-        colors={palette.rightGlow}
-        locations={[0, 0.5, 0.85]}
-        start={{ x: 1, y: 1 }}
-        end={{ x: 0.4, y: 0.15 }}
+        colors={palette.whisper}
+        locations={[0, 0.35, 0.72]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 0.65, y: 0.5 }}
         style={StyleSheet.absoluteFill}
       />
     </View>
@@ -317,25 +236,26 @@ export const MissionCardBackdrop = memo(function MissionCardBackdrop({
 });
 
 const styles = StyleSheet.create({
-  glint: {
+  geoArc: {
     position: 'absolute',
-    backgroundColor: 'rgba(255, 255, 255, 0.42)',
-    borderRadius: 1.5,
-    transform: [{ rotate: '45deg' }],
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.09)',
   },
-  splashSpotOuter: {
+  geoArcSoft: {
     position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: 'rgba(216, 255, 62, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 224, 116, 0.08)',
   },
   splashSpotCore: {
     position: 'absolute',
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 224, 116, 0.16)',
   },
   splashFloorShadow: {
     position: 'absolute',
     borderRadius: 999,
-    backgroundColor: 'rgba(27, 6, 79, 0.24)',
+    backgroundColor: 'rgba(18, 4, 58, 0.24)',
   },
 });

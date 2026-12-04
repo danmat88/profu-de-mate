@@ -402,7 +402,7 @@ export const PremiumSurface = memo(function PremiumSurface(props: Props) {
           rimRadius={24}
           showGradient={false}
           topLeftAccent={viewingMax || maxActive ? '#FFD447' : '#43D6E6'}
-          bottomRightAccent={viewingMax || maxActive ? '#FFE57F' : '#D8FF3E'}
+          bottomRightAccent={viewingMax || maxActive ? '#FFE57F' : '#FFC42E'}
         />
 
         <View style={[styles.header, { paddingHorizontal: gutter }]}>
@@ -956,9 +956,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2.5,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(216, 255, 62, 0.2)',
+    backgroundColor: 'rgba(255, 196, 46, 0.2)',
     borderWidth: 1,
-    borderColor: 'rgba(216, 255, 62, 0.55)',
+    borderColor: 'rgba(255, 224, 116, 0.55)',
   },
   brandBadgeMax: {
     backgroundColor: 'rgba(255, 212, 71, 0.22)',

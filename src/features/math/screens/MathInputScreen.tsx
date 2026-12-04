@@ -490,7 +490,7 @@ export function MathInputScreen({ navigation, route }: Props) {
         <RoyalHeroCanopyBackdrop
           rimRadius={compact ? 18 : 22}
           showGradient={false}
-          bottomRightAccent={isCheck ? '#FFD447' : '#D8FF3E'}
+          bottomRightAccent={isCheck ? '#FFD447' : '#FFC42E'}
         />
 
         <View style={[styles.header, { paddingHorizontal: gutter }, compact && styles.headerCompact]}>
@@ -673,7 +673,7 @@ export function MathInputScreen({ navigation, route }: Props) {
             <LinearGradient
               colors={isCheck && !shouldAdvanceToSolution
                 ? ['#FFE580', '#FFBE48', '#F29A22']
-                : ['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                : ['#FFE278', '#FFC02E', '#EA940A']}
               start={{ x: 0.08, y: 0 }}
               end={{ x: 0.92, y: 1 }}
               style={styles.fill}

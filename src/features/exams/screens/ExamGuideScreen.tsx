@@ -337,7 +337,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
                 borderRadius={radii.pill}
                 backgroundColor={colors.lime}
                 borderWidth={1.1}
-                borderColor="#F4FFA6"
+                borderColor="#FFF0B0"
                 shadow={LIQUID_SHADOWS.limeOutset}
                 padTop={3}
                 padX={5}
@@ -468,7 +468,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
               contentStyle={styles.heroSimCta}
             >
               <LinearGradient
-                colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                colors={['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0.08, y: 0 }}
                 end={{ x: 0.92, y: 1 }}
                 style={styles.fill}
@@ -666,7 +666,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
               contentStyle={styles.modelCta}
             >
               <LinearGradient
-                colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                colors={['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0.08, y: 0 }}
                 end={{ x: 0.92, y: 1 }}
                 style={styles.fill}
@@ -853,7 +853,7 @@ export function ExamGuideScreen({ navigation, route }: Props) {
               contentStyle={styles.draftSheetPrimaryBtn}
             >
               <LinearGradient
-                colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                colors={['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0.08, y: 0 }}
                 end={{ x: 0.92, y: 1 }}
                 style={styles.fill}

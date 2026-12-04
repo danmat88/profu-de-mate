@@ -1075,7 +1075,7 @@ export function ImageCropEditor({
               <LinearGradient
                 colors={isCheck
                   ? ['#FFE98A', '#FFD04A', '#F4AA1C']
-                  : ['#F2FF82', '#D8FF3E', '#B5EB0A']}
+                  : ['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0.08, y: 0 }}
                 end={{ x: 0.92, y: 1 }}
                 style={StyleSheet.absoluteFill}
@@ -1210,7 +1210,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 4,
     borderWidth: 1.5,
-    borderColor: 'rgba(216, 255, 62, 0.92)',
+    borderColor: 'rgba(255, 196, 46, 0.92)',
     borderRadius: 2,
   },
   cropFrameCheck: {
@@ -1377,7 +1377,7 @@ const styles = StyleSheet.create({
     minHeight: 58,
     borderRadius: 999,
     borderWidth: 1.35,
-    borderColor: '#F4FFA6',
+    borderColor: '#FFF0B0',
     paddingHorizontal: 11,
     paddingVertical: 7,
     flexDirection: 'row',

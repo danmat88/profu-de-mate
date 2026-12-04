@@ -87,15 +87,15 @@ const TOPIC_DOT_TONES = [
 ] as const;
 
 const verdictTones = {
-  correct: { bg: colors.lime, color: colors.ink, mark: '✓' },
-  partial: { bg: colors.gold, color: colors.ink, mark: '◐' },
+  correct: { bg: colors.mintSoft, color: colors.mintDeep, mark: '✓' },
+  partial: { bg: colors.goldSoft, color: colors.goldDeep, mark: '◐' },
   incorrect: { bg: colors.roseSoft, color: colors.berryDeep, mark: '!' },
 } as const;
 
 const answerPreviewTones = {
-  default: { bg: '#F4FFD6', border: '#CBE289', badgeBg: colors.lime, text: colors.ink },
-  partial: { bg: '#FFF8DB', border: '#EAD07D', badgeBg: colors.gold, text: colors.ink },
-  incorrect: { bg: '#FFF1EC', border: '#F0BFB0', badgeBg: colors.peach, text: colors.peachDeep },
+  default: { bg: '#F4F1FF', border: '#DDD3F8', badgeBg: colors.gold, text: colors.ink },
+  partial: { bg: '#FFF9E6', border: '#F0D992', badgeBg: colors.gold, text: colors.ink },
+  incorrect: { bg: '#FFF2EE', border: '#F2C5B8', badgeBg: colors.peach, text: colors.peachDeep },
 } as const;
 
 const SHORT_MONTHS_RO = ['ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
@@ -1389,10 +1389,10 @@ export function NotebookScreen({
   }, []);
 
   const canopyColors: readonly [string, string, string, string] = section === 'mistakes'
-    ? ['#E04976', '#B2246C', '#7F155C', '#590D46']
+    ? ['#B81E5E', '#93144B', '#6E0D39', '#50082B']
     : section === 'formulas'
-      ? ['#7B4BFF', '#5B22EA', '#4214BE', '#300E94']
-      : ['#8E49FF', '#6A22EC', '#4F14C4', '#3A0E9B'];
+      ? ['#4F22DC', '#3A15B2', '#260C84', '#1A0662']
+      : ['#5B24E8', '#4315C0', '#2D0C90', '#1E066B'];
 
   const renderCanopyHeader = (
     rightIcon: AppIconName,
@@ -1409,7 +1409,7 @@ export function NotebookScreen({
         />
         <RoyalHeroCanopyBackdrop
           showGradient={false}
-          bottomRightAccent={section === 'formulas' ? '#FFD447' : section === 'mistakes' ? '#FF8D6B' : '#D8FF3E'}
+          bottomRightAccent={section === 'mistakes' ? '#FF947A' : '#FFC42E'}
         />
 
         <View style={[styles.canopyInner, { width: contentWidth }]}>
@@ -1983,7 +1983,7 @@ const styles = StyleSheet.create({
     borderRadius: 95,
     bottom: -86,
     left: -38,
-    backgroundColor: 'rgba(216, 255, 62, 0.16)',
+    backgroundColor: 'rgba(255, 196, 46, 0.16)',
   },
   canopyGlowGold: {
     backgroundColor: 'rgba(255, 212, 71, 0.2)',
@@ -2007,7 +2007,7 @@ const styles = StyleSheet.create({
     bottom: 28,
     fontFamily: fonts.display,
     fontSize: 13,
-    color: 'rgba(216, 255, 62, 0.38)',
+    color: 'rgba(255, 196, 46, 0.38)',
   },
   canopyGlyph: {
     position: 'absolute',
@@ -2206,8 +2206,8 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     height: 46,
-    borderWidth: 1.3,
-    borderColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E4DFF2',
     borderRadius: radii.pill,
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
@@ -2319,9 +2319,9 @@ const styles = StyleSheet.create({
   lessonRowWrap: { position: 'relative' },
   lessonCard: {
     overflow: 'hidden',
-    borderRadius: 24,
-    borderWidth: 1.3,
-    borderColor: '#FFFFFF',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#E4DFF2',
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     position: 'relative',

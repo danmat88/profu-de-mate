@@ -781,7 +781,7 @@ export function CaptureScreen({ navigation, route }: Props) {
               <LinearGradient
                 colors={isCheck
                   ? ['rgba(255,212,71,0)', 'rgba(255,212,71,0.38)', 'rgba(255,212,71,0)']
-                  : ['rgba(216,255,62,0)', 'rgba(216,255,62,0.34)', 'rgba(216,255,62,0)']}
+                  : ['rgba(255,196,46,0)', 'rgba(255,196,46,0.34)', 'rgba(255,196,46,0)']}
                 style={styles.scanAura}
               />
               <View style={[styles.scanLine, isCheck && styles.scanLineCheck]} />
@@ -814,7 +814,7 @@ export function CaptureScreen({ navigation, route }: Props) {
               <RoyalHeroCanopyBackdrop
                 colors={isCheck ? CHECK_HERO_GRADIENT : ROYAL_HERO_GRADIENT}
                 topLeftAccent={isCheck ? '#FFD84D' : '#43D6E6'}
-                bottomRightAccent={isCheck ? '#FF9E68' : '#D8FF3E'}
+                bottomRightAccent={isCheck ? '#FF947A' : '#FFC42E'}
                 rimRadius={34}
               />
               <View style={[styles.permissionMascot, isVeryShort && styles.permissionMascotShort]}>
@@ -1008,7 +1008,7 @@ export function CaptureScreen({ navigation, route }: Props) {
                     <LinearGradient
                       colors={isCheck
                         ? ['#FFE98A', '#FFD04A', '#F4AA1C']
-                        : ['#F2FF82', '#D8FF3E', '#B5EB0A']}
+                        : ['#FFE278', '#FFC02E', '#EA940A']}
                       start={{ x: 0.12, y: 0 }}
                       end={{ x: 0.88, y: 1 }}
                       style={StyleSheet.absoluteFill}
@@ -1054,7 +1054,7 @@ export function CaptureScreen({ navigation, route }: Props) {
                 <LinearGradient
                   pointerEvents="none"
                   colors={showHelp
-                    ? (isCheck ? ['#FFE98A', '#FFD04A', '#F4AA1C'] : ['#F2FF82', '#D8FF3E', '#B5EB0A'])
+                    ? (isCheck ? ['#FFE98A', '#FFD04A', '#F4AA1C'] : ['#FFE278', '#FFC02E', '#EA940A'])
                     : ['rgba(255, 255, 255, 0.28)', 'rgba(255, 255, 255, 0.12)']}
                   start={{ x: 0.5, y: 0 }}
                   end={{ x: 0.5, y: 1 }}
@@ -1265,7 +1265,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
-  sideIconActive: { borderColor: '#F4FFA6' },
+  sideIconActive: { borderColor: '#FFF0B0' },
   sideIconActiveCheck: { borderColor: '#FFF4B8' },
   sideLabel: { fontFamily: fonts.bodyBold, color: '#F5F0FF', fontSize: 11.5, letterSpacing: 0.15 },
   shutterStage: { width: 106, height: 100, alignItems: 'center', justifyContent: 'center' },
@@ -1274,7 +1274,7 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: 'rgba(216, 255, 62, 0.24)',
+    backgroundColor: 'rgba(255, 196, 46, 0.24)',
   },
   shutterAuraCheck: {
     backgroundColor: 'rgba(255, 212, 71, 0.28)',

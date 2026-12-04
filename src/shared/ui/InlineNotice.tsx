@@ -70,9 +70,9 @@ const SPECS: Record<InlineNoticeTone, VisualSpec> = {
   info: {
     gradient: ['#3A1D7A', '#241152', '#170B38'],
     border: 'rgba(196, 172, 255, 0.42)',
-    badgeBg: 'rgba(216, 255, 62, 0.22)',
+    badgeBg: 'rgba(255, 196, 46, 0.22)',
     badgeFg: colors.lime,
-    badgeBorder: 'rgba(216, 255, 62, 0.46)',
+    badgeBorder: 'rgba(255, 224, 116, 0.46)',
     titleColor: colors.paper,
     textColor: 'rgba(236, 228, 255, 0.92)',
     actionBg: colors.lime,

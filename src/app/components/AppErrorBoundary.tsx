@@ -67,7 +67,7 @@ function ErrorFallback({ onRetry }: { onRetry: () => void }) {
             contentStyle={styles.button}
           >
             <LinearGradient
-              colors={['#EDFF7A', '#D8FF3E', '#BCEF12']}
+              colors={['#FFE06E', '#FFC02E', '#EA960A']}
               start={{ x: 0.08, y: 0 }}
               end={{ x: 0.92, y: 1 }}
               style={styles.fill}
@@ -117,8 +117,8 @@ const styles = StyleSheet.create({
   cardWrap: { width: '100%', maxWidth: 356, marginTop: 18, position: 'relative' },
   card: {
     borderRadius: 28,
-    borderWidth: 1.35,
-    borderColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E6E1F4',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 22,
     paddingVertical: 20,
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     minHeight: 54,
     borderRadius: radii.pill,
     borderWidth: 1.25,
-    borderColor: '#F4FFA6',
+    borderColor: '#FFF0B0',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

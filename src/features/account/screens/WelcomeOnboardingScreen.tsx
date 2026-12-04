@@ -1558,29 +1558,6 @@ export const WelcomeOnboardingScreen = memo(function WelcomeOnboardingScreen({
                 ]}
               >
                 <SpotlightAura size={spotlightSize} tone="onViolet" active={active && entranceSettled && !exiting} />
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.mascotGlassDisc,
-                    {
-                      width: Math.round(mascotSize * 0.84),
-                      height: Math.round(mascotSize * 0.84),
-                      borderRadius: Math.round(mascotSize * 0.42),
-                    },
-                  ]}
-                >
-                  <CachedSurface
-                    borderRadius={Math.round(mascotSize * 0.42)}
-                    backgroundColor="rgba(255, 255, 255, 0.14)"
-                    borderWidth={1.15}
-                    borderColor="rgba(255, 255, 255, 0.30)"
-                    shadow={LIQUID_SHADOWS.mascotStageSurface}
-                    padTop={10}
-                    padX={14}
-                    padBottom={20}
-                  />
-                </View>
-                <View pointerEvents="none" style={styles.mascotFloorGlow} />
                 <Animated.View
                   pointerEvents="none"
                   style={[
@@ -2044,7 +2021,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: 'rgba(255, 255, 255, 0.16)',
     borderWidth: 1.1,
-    borderColor: 'rgba(216, 255, 62, 0.56)',
+    borderColor: 'rgba(255, 224, 116, 0.56)',
     position: 'relative',
     flexShrink: 0,
   },
@@ -2083,22 +2060,9 @@ const styles = StyleSheet.create({
     position: 'relative',
     flexShrink: 0,
   },
-  mascotGlassDisc: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mascotFloorGlow: {
-    position: 'absolute',
-    bottom: 2,
-    width: 58,
-    height: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(20, 6, 66, 0.28)',
-  },
   celebrateRipple: {
     position: 'absolute',
-    borderWidth: 3,
+    borderWidth: 2.5,
     borderColor: colors.lime,
   },
   celebrateSparkAnchor: {
@@ -2158,9 +2122,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.violetSoft,
   },
   stepNumberPillDone: {
-    backgroundColor: colors.lime,
-    borderWidth: 1.2,
-    borderColor: '#8BB509',
+    backgroundColor: colors.mint,
+    borderWidth: 1,
+    borderColor: colors.mintDeep,
   },
   stepNumberText: {
     fontFamily: fonts.display,
@@ -2231,8 +2195,8 @@ const styles = StyleSheet.create({
   ageCard: {
     minHeight: 114,
     borderRadius: 22,
-    borderWidth: 1.3,
-    borderColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E0F3',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 10,
     paddingVertical: 11,
@@ -2259,7 +2223,7 @@ const styles = StyleSheet.create({
     borderRadius: 48,
     bottom: -48,
     right: -28,
-    backgroundColor: 'rgba(216, 255, 62, 0.2)',
+    backgroundColor: 'rgba(255, 196, 46, 0.20)',
   },
   ageCardTop: {
     flexDirection: 'row',
@@ -2295,7 +2259,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderWidth: 1.4,
-    borderColor: 'rgba(216, 255, 62, 0.92)',
+    borderColor: 'rgba(255, 196, 46, 0.92)',
     zIndex: 1,
   },
   ageRadioSlot: {
@@ -2373,16 +2337,16 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 13,
     borderRadius: 20,
-    borderWidth: 1.3,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#EFFDFE',
+    borderWidth: 1,
+    borderColor: '#D2EEF3',
+    backgroundColor: '#F2FBFC',
     overflow: 'hidden',
     position: 'relative',
     zIndex: 1,
   },
   parentalBoxChecked: {
-    borderColor: '#E9FF9E',
-    backgroundColor: '#F4FFCC',
+    borderColor: '#B8EAD6',
+    backgroundColor: '#EDFBF5',
   },
   checkbox: {
     width: 23,
@@ -2398,8 +2362,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   checkboxChecked: {
-    borderColor: '#7EA508',
-    backgroundColor: colors.lime,
+    borderColor: colors.mintDeep,
+    backgroundColor: colors.mint,
   },
   parentalText: {
     flex: 1,
@@ -2427,8 +2391,8 @@ const styles = StyleSheet.create({
   trackChip: {
     minHeight: 38,
     borderRadius: radii.pill,
-    borderWidth: 1.2,
-    borderColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E0F3',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 13,
     paddingVertical: 7,
@@ -2484,8 +2448,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderRadius: 20,
-    borderWidth: 1.25,
-    borderColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E0F3',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
     paddingVertical: 10,

@@ -339,7 +339,7 @@ export function prepareNativeMathSvg(rawSvg: string, color: string): string {
       if (isDashed && !hasDashArray) nextAttrs += ' stroke-dasharray="40,40"';
       return `<line ${nextAttrs}/>`;
     })
-    .replace(/font-family="serif"/g, 'font-family="FiraSans_500Medium"');
+    .replace(/font-family="serif"/g, 'font-family="PlusJakartaSans_500Medium"');
 
   // 3. Ensure root <svg> scales cleanly to its layout box without cropping.
   if (!svg.includes('preserveAspectRatio=')) {

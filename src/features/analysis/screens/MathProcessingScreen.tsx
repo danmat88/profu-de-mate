@@ -262,7 +262,7 @@ export function MathProcessingScreen({ route, navigation }: Props) {
           <RoyalHeroCanopyBackdrop
             colors={isCheck ? CHECK_HERO_GRADIENT : ROYAL_HERO_GRADIENT}
             topLeftAccent={isCheck ? '#FFD84D' : '#43D6E6'}
-            bottomRightAccent={isCheck ? '#FF9E68' : '#D8FF3E'}
+            bottomRightAccent={isCheck ? '#FF947A' : '#FFC42E'}
             rimRadius={30}
           />
           <View style={styles.header}>
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: 'rgba(216, 255, 62, 0.24)',
+    backgroundColor: 'rgba(255, 196, 46, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
   },

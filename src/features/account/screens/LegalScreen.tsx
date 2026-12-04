@@ -517,7 +517,7 @@ const styles = StyleSheet.create({
     width: 170,
     height: 8,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(216, 255, 62, 0.65)',
+    backgroundColor: 'rgba(255, 196, 46, 0.65)',
   },
   heroTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 26, lineHeight: 30, textAlign: 'center' },
   heroText: { maxWidth: 320, fontFamily: fonts.body, color: colors.inkSoft, fontSize: 13.5, lineHeight: 19, textAlign: 'center', marginTop: 6 },

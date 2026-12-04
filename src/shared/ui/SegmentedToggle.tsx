@@ -12,7 +12,7 @@ import {
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { colors, fonts, radii } from '../theme';
 import { AppIcon, type AppIconName } from './AppIcon';
-import { CachedInsetRelief, CachedOutsetShadow, CachedSurface } from './CachedRelief';
+import { CachedInsetRelief, CachedOutsetShadow } from './CachedRelief';
 import { Text } from './Typography';
 
 export type SegmentedOption<T extends string> = {
@@ -38,12 +38,10 @@ type Props<T extends string> = {
   style?: StyleProp<ViewStyle>;
 };
 
-const TRACK_OUTSET_SHADOW = '0 5px 10px -2px rgba(56, 18, 160, 0.14), 0 2px 4px rgba(56, 18, 160, 0.08)';
-const TRACK_RECESS_SHADOW = 'inset 0 2.5px 6px rgba(66, 22, 178, 0.13), inset 0 -2px 4px rgba(255, 255, 255, 0.94)';
-const PILL_OUTSET_SHADOW = '0 2px 5px -1px rgba(60, 16, 176, 0.28), 0 1px 2px rgba(28, 6, 98, 0.16)';
-const PILL_INSET_SHADOW = 'inset 0 3px 5px rgba(255, 255, 255, 0.44), inset 0 -4px 8px rgba(18, 4, 68, 0.34)';
-const ICON_WELL_ACTIVE_SHADOW = '0 2px 4px rgba(34, 8, 108, 0.18), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -2px 3.5px rgba(108, 66, 212, 0.15)';
-const ICON_WELL_INACTIVE_SHADOW = '0 2px 4px rgba(64, 24, 172, 0.11), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -2px 3.5px rgba(114, 72, 220, 0.12)';
+const TRACK_OUTSET_SHADOW = '0 6px 14px -3px rgba(20, 12, 58, 0.12)';
+const TRACK_RECESS_SHADOW = 'inset 0 2px 4px rgba(34, 18, 92, 0.08), inset 0 -1.5px 3px rgba(255, 255, 255, 0.94)';
+const PILL_OUTSET_SHADOW = '0 3px 8px -2px rgba(42, 14, 134, 0.26)';
+const PILL_INSET_SHADOW = 'inset 0 2px 4px rgba(255, 255, 255, 0.34), inset 0 -3px 6px rgba(18, 4, 64, 0.28)';
 
 const TRACK_PADDING = 4.5;
 const TRACK_BORDER = 1.5;
@@ -85,18 +83,14 @@ function SegmentItem<T extends string>({
       ]}
     >
       <View pointerEvents="none" style={styles.tabContent}>
-        <View style={[styles.iconWell, compact && styles.iconWellCompact]}>
-          <CachedSurface
-            borderRadius={compact ? 9 : 12}
-            backgroundColor="#FFFFFF"
-            shadow={active ? ICON_WELL_ACTIVE_SHADOW : ICON_WELL_INACTIVE_SHADOW}
-            padTop={8}
-            padX={9}
-            padBottom={12}
-          />
-          <View style={styles.iconFront}>
-            <AppIcon name={option.icon} size={compact ? 19 : 23} />
-          </View>
+        <View
+          style={[
+            styles.iconWell,
+            active ? styles.iconWellActive : styles.iconWellInactive,
+            compact && styles.iconWellCompact,
+          ]}
+        >
+          <AppIcon name={option.icon} size={compact ? 19 : 22} />
         </View>
         <View style={styles.labelColumn}>
           <View style={styles.labelRow}>
@@ -224,7 +218,7 @@ export function SegmentedToggle<T extends string>({
         <View pointerEvents="none" style={[styles.trackClip, hasSubtitle && styles.trackRich]}>
           <LinearGradient
             pointerEvents="none"
-            colors={['#EFE7FF', '#F7F3FF', '#FFFFFF']}
+            colors={['#F5F3FA', '#FAF9FD', '#FFFFFF']}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -318,8 +312,8 @@ const styles = StyleSheet.create({
     padding: TRACK_PADDING,
     borderRadius: 25,
     borderWidth: TRACK_BORDER,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#F6F1FF',
+    borderColor: '#E8E3F5',
+    backgroundColor: '#F7F5FC',
     position: 'relative',
   },
   trackClip: {
@@ -369,23 +363,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   iconWell: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
   },
+  iconWellActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+  },
+  iconWellInactive: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E7E2F3',
+  },
   iconWellCompact: {
     width: 26,
     height: 26,
     borderRadius: 9,
-  },
-  iconFront: {
-    zIndex: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   labelColumn: {
     flexShrink: 1,

@@ -138,6 +138,6 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   knobDotActive: {
-    backgroundColor: colors.limeDeep,
+    backgroundColor: colors.violet,
   },
 });

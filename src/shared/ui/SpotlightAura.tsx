@@ -5,49 +5,35 @@ export type SpotlightAuraTone = 'violet' | 'lime' | 'peach' | 'rose' | 'cyan' | 
 
 const PALETTES: Record<
   SpotlightAuraTone,
-  { outer: string; mid: string; inner: string; core: string }
+  { fill: string; border: string }
 > = {
   violet: {
-    outer: 'rgba(104, 46, 240, 0.05)',
-    mid: 'rgba(104, 46, 240, 0.09)',
-    inner: 'rgba(255, 255, 255, 0.34)',
-    core: 'rgba(255, 255, 255, 0.54)',
+    fill: 'rgba(98, 40, 240, 0.09)',
+    border: 'rgba(98, 40, 240, 0.14)',
   },
   lime: {
-    outer: 'rgba(216, 255, 62, 0.09)',
-    mid: 'rgba(216, 255, 62, 0.16)',
-    inner: 'rgba(255, 255, 255, 0.36)',
-    core: 'rgba(255, 255, 255, 0.58)',
+    fill: 'rgba(255, 196, 46, 0.14)',
+    border: 'rgba(255, 196, 46, 0.24)',
   },
   peach: {
-    outer: 'rgba(255, 132, 92, 0.07)',
-    mid: 'rgba(255, 132, 92, 0.13)',
-    inner: 'rgba(255, 255, 255, 0.34)',
-    core: 'rgba(255, 255, 255, 0.56)',
+    fill: 'rgba(240, 106, 74, 0.10)',
+    border: 'rgba(240, 106, 74, 0.18)',
   },
   rose: {
-    outer: 'rgba(235, 64, 118, 0.07)',
-    mid: 'rgba(235, 64, 118, 0.12)',
-    inner: 'rgba(255, 255, 255, 0.34)',
-    core: 'rgba(255, 255, 255, 0.54)',
+    fill: 'rgba(230, 59, 90, 0.14)',
+    border: 'rgba(255, 190, 204, 0.28)',
   },
   cyan: {
-    outer: 'rgba(54, 214, 232, 0.07)',
-    mid: 'rgba(54, 214, 232, 0.13)',
-    inner: 'rgba(255, 255, 255, 0.36)',
-    core: 'rgba(255, 255, 255, 0.58)',
+    fill: 'rgba(28, 168, 190, 0.10)',
+    border: 'rgba(28, 168, 190, 0.18)',
   },
   dark: {
-    outer: 'rgba(54, 214, 232, 0.06)',
-    mid: 'rgba(148, 92, 255, 0.12)',
-    inner: 'rgba(148, 92, 255, 0.16)',
-    core: 'rgba(255, 255, 255, 0.14)',
+    fill: 'rgba(255, 255, 255, 0.10)',
+    border: 'rgba(255, 224, 116, 0.22)',
   },
   onViolet: {
-    outer: 'rgba(216, 255, 62, 0.06)',
-    mid: 'rgba(216, 255, 62, 0.10)',
-    inner: 'rgba(255, 255, 255, 0.14)',
-    core: 'rgba(255, 255, 255, 0.22)',
+    fill: 'rgba(255, 255, 255, 0.13)',
+    border: 'rgba(255, 255, 255, 0.24)',
   },
 };
 
@@ -60,8 +46,8 @@ type Props = {
 };
 
 /**
- * Pure-GPU soft concentric studio spotlight halo — zero SVG software bitmap
- * allocation on Frame 0 and zero per-frame animation overhead.
+ * Single clean translucent bubble behind the character artwork — zero layered
+ * target rings, zero SVG bitmap cost, and crisp separation from the backdrop.
  */
 export const SpotlightAura = memo(function SpotlightAura({
   size,
@@ -69,42 +55,27 @@ export const SpotlightAura = memo(function SpotlightAura({
   style,
 }: Props) {
   const palette = PALETTES[tone];
-  const haloSize = Math.round(size * 1.42);
-  const midSize = Math.round(haloSize * 0.78);
-  const innerSize = Math.round(haloSize * 0.56);
-  const coreSize = Math.round(haloSize * 0.36);
+  const bubbleSize = Math.round(size * 0.92);
 
   return (
     <View
       pointerEvents="none"
       style={[
         styles.center,
-        { width: haloSize, height: haloSize },
+        { width: bubbleSize, height: bubbleSize },
         style,
       ]}
     >
       <View
         style={[
-          styles.disc,
-          { width: haloSize, height: haloSize, backgroundColor: palette.outer },
-        ]}
-      />
-      <View
-        style={[
-          styles.disc,
-          { width: midSize, height: midSize, backgroundColor: palette.mid },
-        ]}
-      />
-      <View
-        style={[
-          styles.disc,
-          { width: innerSize, height: innerSize, backgroundColor: palette.inner },
-        ]}
-      />
-      <View
-        style={[
-          styles.disc,
-          { width: coreSize, height: coreSize, backgroundColor: palette.core },
+          styles.bubble,
+          {
+            width: bubbleSize,
+            height: bubbleSize,
+            borderRadius: Math.round(bubbleSize / 2),
+            backgroundColor: palette.fill,
+            borderColor: palette.border,
+          },
         ]}
       />
     </View>
@@ -117,8 +88,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disc: {
-    position: 'absolute',
-    borderRadius: 999,
+  bubble: {
+    borderWidth: 1,
   },
 });

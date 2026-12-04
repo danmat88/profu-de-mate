@@ -1,7 +1,7 @@
-import { BalsamiqSans_700Bold } from '@expo-google-fonts/balsamiq-sans/700Bold';
-import { FiraSans_400Regular } from '@expo-google-fonts/fira-sans/400Regular';
-import { FiraSans_500Medium } from '@expo-google-fonts/fira-sans/500Medium';
-import { FiraSans_600SemiBold } from '@expo-google-fonts/fira-sans/600SemiBold';
+import { Outfit_700Bold } from '@expo-google-fonts/outfit/700Bold';
+import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
+import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
 import { Asset } from 'expo-asset';
 import type { MathDocumentFonts } from '../utils/mathDocument';
 import { withDeadline } from '../../../shared/utils/latestTask';
@@ -38,10 +38,10 @@ async function resolveLocalFontUri(moduleId: number): Promise<string> {
 export function preloadDocumentFonts(): Promise<MathDocumentFonts> {
   if (cachedFonts) return Promise.resolve(cachedFonts);
   pending ??= withDeadline(Promise.all([
-    resolveLocalFontUri(FiraSans_400Regular),
-    resolveLocalFontUri(FiraSans_500Medium),
-    resolveLocalFontUri(FiraSans_600SemiBold),
-    resolveLocalFontUri(BalsamiqSans_700Bold),
+    resolveLocalFontUri(PlusJakartaSans_400Regular),
+    resolveLocalFontUri(PlusJakartaSans_500Medium),
+    resolveLocalFontUri(PlusJakartaSans_600SemiBold),
+    resolveLocalFontUri(Outfit_700Bold),
   ]).then(([bodyRegular, bodyMedium, bodySemibold, display]) => {
     cachedFonts = { bodyRegular, bodyMedium, bodySemibold, display };
     return cachedFonts;

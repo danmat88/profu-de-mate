@@ -39,7 +39,7 @@ export function AnalysisActivity({
   const effectiveWidth = trackWidth > 0 ? trackWidth : 280;
   const barWidth = effectiveWidth * 0.38;
   const glyphGradient: readonly [string, string, string] = preparing
-    ? (check ? ['#FFE98A', '#FFD04A', '#F4AA1C'] : ['#F2FF82', '#D8FF3E', '#B5EB0A'])
+    ? (check ? ['#FFE98A', '#FFD04A', '#F4AA1C'] : ['#FFE278', '#FFC02E', '#EA940A'])
     : (check ? ['#FF7B62', '#E53574', '#B5175B'] : ['#9B58FF', '#732CF4', '#5218D2']);
   const glyphIconColor = preparing ? colors.ink : colors.paper;
 

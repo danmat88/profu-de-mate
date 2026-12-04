@@ -26,38 +26,38 @@ type Props = {
 };
 
 const gradients: Record<Tone, readonly [string, string, string]> = {
-  lime: ['#F2FF82', '#D8FF3E', '#B4EC0C'],
-  violet: ['#9556FF', '#6F2CFF', '#4D14CC'],
-  ink: ['#332868', '#1F164A', '#130D32'],
-  paper: ['#FFFFFF', '#FCF9FF', '#F3ECFF'],
-  peach: ['#FFB292', '#FF8762', '#EA613D'],
-  gold: ['#FFEC8E', '#FFD245', '#F3AE12'],
-  cyan: ['#7BF0FA', '#3ED2E4', '#18B2C6'],
+  lime: ['#FFE06E', '#FFC02E', '#EA960A'],
+  violet: ['#7A42FF', '#581EE6', '#3D10B2'],
+  ink: ['#2C215C', '#1B1342', '#120C2E'],
+  paper: ['#FFFFFF', '#FFFFFF', '#F7F5FC'],
+  peach: ['#FF9B7E', '#F06A4A', '#D64D2F'],
+  gold: ['#FFE06E', '#FFC02E', '#EA960A'],
+  cyan: ['#46C7D9', '#1CA8BE', '#0E8599'],
 };
 
 const borderTones: Record<Tone, string> = {
-  lime: '#F4FFA6',
-  violet: 'rgba(255, 255, 255, 0.34)',
-  ink: 'rgba(180, 156, 255, 0.28)',
-  paper: '#FFFFFF',
-  peach: '#FFD6C4',
-  gold: '#FFF4B8',
-  cyan: '#BDF8FE',
+  lime: '#FFF0B0',
+  violet: 'rgba(255, 255, 255, 0.28)',
+  ink: 'rgba(180, 156, 255, 0.24)',
+  paper: '#E4DFF2',
+  peach: '#FFD6C8',
+  gold: '#FFF0B0',
+  cyan: '#B4EDF5',
 };
 
 const reliefTones: Record<Tone, { outset: string; inset: string }> = {
-  lime: { outset: LIQUID_SHADOWS.limeOutset, inset: LIQUID_SHADOWS.limeInset },
+  lime: { outset: LIQUID_SHADOWS.goldOutset, inset: LIQUID_SHADOWS.goldInset },
   violet: { outset: LIQUID_SHADOWS.violetOutset, inset: LIQUID_SHADOWS.violetInset },
   ink: { outset: LIQUID_SHADOWS.darkOutset, inset: LIQUID_SHADOWS.darkInset },
-  paper: { outset: LIQUID_SHADOWS.cardOutsetSoft, inset: LIQUID_SHADOWS.cardInset },
+  paper: { outset: LIQUID_SHADOWS.cardOutsetSoft, inset: LIQUID_SHADOWS.cardInsetSoft },
   peach: { outset: LIQUID_SHADOWS.peachOutset, inset: LIQUID_SHADOWS.peachInset },
   gold: { outset: LIQUID_SHADOWS.goldOutset, inset: LIQUID_SHADOWS.goldInset },
   cyan: { outset: LIQUID_SHADOWS.cyanOutset, inset: LIQUID_SHADOWS.cyanInset },
 };
 
-const ARROW_SHADOW_DARK = '0 2px 4px rgba(23, 19, 55, 0.24), inset 0 1.5px 2px rgba(255, 255, 255, 0.22), inset 0 -2px 3px rgba(6, 4, 22, 0.4)';
-const ARROW_SHADOW_LIME = '0 2px 4px rgba(68, 98, 0, 0.22), inset 0 1.5px 2px rgba(255, 255, 232, 0.85), inset 0 -2px 3px rgba(80, 116, 0, 0.32)';
-const ICON_WELL_SHADOW = '0 2px 4px rgba(42, 16, 116, 0.16), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(96, 56, 200, 0.14)';
+const ARROW_SHADOW_DARK = '0 2px 4px rgba(18, 13, 43, 0.24), inset 0 1.5px 2px rgba(255, 255, 255, 0.20), inset 0 -2px 3px rgba(6, 4, 22, 0.36)';
+const ARROW_SHADOW_LIME = '0 2px 4px rgba(168, 96, 0, 0.24), inset 0 1.5px 2px rgba(255, 252, 230, 0.85), inset 0 -2px 3px rgba(168, 96, 0, 0.30)';
+const ICON_WELL_SHADOW = '0 2px 4px rgba(24, 14, 68, 0.12), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -1.5px 2.5px rgba(56, 32, 140, 0.08)';
 
 export function ComicButton({
   title,

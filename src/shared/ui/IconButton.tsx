@@ -18,9 +18,9 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-const LIGHT_INSET = 'inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(102, 58, 214, 0.16)';
-const DARK_INSET = 'inset 0 1.5px 3px rgba(255, 255, 255, 0.34), inset 0 -2px 4px rgba(14, 4, 48, 0.28)';
-const ACTIVE_INSET = 'inset 0 2px 3px rgba(255, 255, 240, 0.8), inset 0 -3px 5px rgba(82, 118, 0, 0.28)';
+const LIGHT_INSET = 'inset 0 1.5px 2.5px rgba(255, 255, 255, 1), inset 0 -2px 4px rgba(34, 18, 92, 0.08)';
+const DARK_INSET = 'inset 0 1.5px 3px rgba(255, 255, 255, 0.28), inset 0 -2px 4px rgba(14, 4, 48, 0.24)';
+const ACTIVE_INSET = 'inset 0 1.5px 2.5px rgba(255, 252, 232, 0.8), inset 0 -2.5px 4px rgba(168, 96, 0, 0.26)';
 
 /** Featherlight frosted studio icon button with GPU-cached 3D relief and zero elevation overdraw. */
 export function IconButton({
@@ -74,7 +74,7 @@ export function IconButton({
 const styles = StyleSheet.create({
   face: {
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#E7E2F4',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -87,6 +87,6 @@ const styles = StyleSheet.create({
   },
   faceActive: {
     backgroundColor: colors.lime,
-    borderColor: 'rgba(86, 120, 0, 0.22)',
+    borderColor: 'rgba(168, 96, 0, 0.26)',
   },
 });

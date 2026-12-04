@@ -112,8 +112,8 @@ const DOCK_IMPACT_SPARKS: readonly DockSparkSpec[] = [
 ];
 
 const MOOD_SPOTLIGHT: Record<SplashTimeOfDay, string> = {
-  morning: '#FFE46B',
-  day: '#D8FF3E',
+  morning: '#FFE074',
+  day: '#FFC42E',
   evening: '#FF9E7D',
 };
 
@@ -176,10 +176,10 @@ const OwlFlightAuraSvg = memo(function OwlFlightAuraSvg({ size }: { size: number
     <Svg pointerEvents="none" width={size} height={size}>
       <Defs>
         <RadialGradient id={auraId} cx="50%" cy="50%" rx="50%" ry="50%">
-          <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.64" />
-          <Stop offset="42%" stopColor="#D8FF3E" stopOpacity="0.34" />
-          <Stop offset="76%" stopColor="#43D6E6" stopOpacity="0.12" />
-          <Stop offset="100%" stopColor="#732CF4" stopOpacity="0" />
+          <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.62" />
+          <Stop offset="42%" stopColor="#FFC42E" stopOpacity="0.34" />
+          <Stop offset="76%" stopColor="#9D6BFF" stopOpacity="0.14" />
+          <Stop offset="100%" stopColor="#5218D2" stopOpacity="0" />
         </RadialGradient>
       </Defs>
       <Rect x={0} y={0} width={size} height={size} fill={`url(#${auraId})`} />
@@ -1719,7 +1719,7 @@ export function LaunchSplash({
           <CachedInsetRelief borderRadius={radii.pill} shadow={SPLASH_SHADOWS.ribbonRecess} zIndex={2} />
           <Animated.View style={[styles.ribbonFill, ribbonFillStyle]}>
             <LinearGradient
-              colors={['#F4FF8C', '#D8FF3E', '#43E6DE']}
+              colors={['#FFE88A', '#FFC02E', '#B388FF']}
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={StyleSheet.absoluteFill}
@@ -1796,7 +1796,7 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: 'rgba(216, 255, 62, 0.24)',
+    backgroundColor: 'rgba(255, 196, 46, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,

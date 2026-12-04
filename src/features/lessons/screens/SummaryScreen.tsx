@@ -489,8 +489,8 @@ export function SummaryScreen({ navigation, route }: Props) {
         >
           <LinearGradient
             colors={isPositive
-              ? ['#823EFF', '#5A1EE0', '#380E9F']
-              : ['#C83B67', '#8622A2', '#44138F']}
+              ? ['#5B24E8', '#4315C0', '#2D0C90']
+              : ['#B81E5E', '#8E1448', '#5E0C34']}
             start={{ x: 0.06, y: 0 }}
             end={{ x: 0.94, y: 1 }}
             style={styles.fill}
@@ -498,24 +498,12 @@ export function SummaryScreen({ navigation, route }: Props) {
           <RoyalHeroCanopyBackdrop
             rimRadius={28}
             showGradient={false}
-            bottomRightAccent={isPositive ? '#D8FF3E' : '#FFD447'}
+            bottomRightAccent="#FFC42E"
           />
 
           <View style={[styles.heroRow, { paddingHorizontal: gutter }, isShort && styles.heroRowShort]}>
           <Animated.View style={[styles.celebration, isShort && styles.celebrationShort, { transform: [{ scale: heroPop }] }]}>
             <SpotlightAura size={isShort ? 74 : 86} tone="onViolet" active={motionActive} />
-            <View pointerEvents="none" style={[styles.mascotGlassDisc, isShort && styles.mascotGlassDiscShort]}>
-              <CachedSurface
-                borderRadius={isShort ? 31 : 35}
-                backgroundColor="rgba(255, 255, 255, 0.14)"
-                borderWidth={1.1}
-                borderColor="rgba(255, 255, 255, 0.28)"
-                shadow={LIQUID_SHADOWS.mascotStageSurface}
-                padTop={8}
-                padX={14}
-                padBottom={20}
-              />
-            </View>
             <Mascot pose={mascotPose} size={isShort ? 68 : 78} active={motionActive} interactive style={styles.mascot} />
           </Animated.View>
 
@@ -524,15 +512,15 @@ export function SummaryScreen({ navigation, route }: Props) {
               <View style={styles.verdictPill}>
                 <CachedSurface
                   borderRadius={radii.pill}
-                  backgroundColor={isPositive ? colors.lime : colors.gold}
+                  backgroundColor={isPositive ? colors.mint : colors.gold}
                   borderWidth={1.1}
-                  borderColor={isPositive ? '#F4FFA6' : '#FFF1A6'}
-                  shadow={isPositive ? LIQUID_SHADOWS.limeOutset : LIQUID_SHADOWS.goldSoftOutset}
+                  borderColor={isPositive ? '#88ECC8' : '#FFF1A6'}
+                  shadow={isPositive ? LIQUID_SHADOWS.mintOutset : LIQUID_SHADOWS.goldSoftOutset}
                   padTop={6}
                   padX={10}
                   padBottom={16}
                 />
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.verdictPillText}>{sticker}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.verdictPillText, isPositive && styles.verdictPillTextPositive]}>{sticker}</Text>
               </View>
               <Text style={styles.eyebrow}>{verdictEyebrow}</Text>
             </View>
@@ -940,19 +928,6 @@ const styles = StyleSheet.create({
   },
   celebration: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', position: 'relative', zIndex: 2 },
   celebrationShort: { width: 74, height: 74 },
-  mascotGlassDisc: {
-    position: 'absolute',
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mascotGlassDiscShort: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-  },
   mascot: { zIndex: 6 },
   heroCopy: { flex: 1, minWidth: 0, gap: 3, zIndex: 8 },
   heroBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -970,6 +945,9 @@ const styles = StyleSheet.create({
     color: colors.ink,
     includeFontPadding: false,
     zIndex: 2,
+  },
+  verdictPillTextPositive: {
+    color: colors.paper,
   },
   eyebrow: { flexShrink: 1, ...typography.kicker, fontSize: 10, color: 'rgba(242, 240, 255, 0.92)', includeFontPadding: false },
   title: {

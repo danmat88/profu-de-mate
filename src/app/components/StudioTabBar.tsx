@@ -22,13 +22,13 @@ export type StudioTabId = 'solve' | 'study' | 'notebook';
 const PILL_HEIGHT = 64;
 const CAMERA_ORB_SIZE = 64;
 
-const DOCK_OUTSET_SHADOW = '0 6px 12px -3px rgba(24, 8, 82, 0.34), 0 2px 5px rgba(12, 4, 48, 0.20)';
-const DOCK_INSET_SHADOW = 'inset 0 2.5px 5px rgba(214, 188, 255, 0.34), inset 0 -5px 10px rgba(4, 1, 18, 0.65)';
-const ACTIVE_PILL_INSET_SHADOW = 'inset 0 3px 5px rgba(255, 255, 255, 1), inset 0 -4px 7px rgba(120, 68, 228, 0.22)';
-const INACTIVE_ORB_SHADOW = '0 3px 6px rgba(6, 2, 26, 0.32), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(114, 68, 220, 0.22)';
-const CAMERA_ORB_OUTSET_SHADOW = '0 6px 12px -2px rgba(96, 140, 0, 0.34), 0 2px 5px rgba(56, 86, 0, 0.20)';
-const CAMERA_ORB_INSET_SHADOW = 'inset 0 4px 8px rgba(255, 255, 236, 0.86), inset 0 -6px 11px rgba(84, 124, 0, 0.40)';
-const SPARK_BADGE_SHADOW = '0 2px 4px rgba(36, 8, 108, 0.30), inset 0 1.5px 2px rgba(255, 255, 255, 0.4), inset 0 -2px 3px rgba(20, 4, 72, 0.36)';
+const DOCK_OUTSET_SHADOW = '0 7px 14px -3px rgba(18, 6, 62, 0.32)';
+const DOCK_INSET_SHADOW = 'inset 0 2px 4px rgba(214, 194, 255, 0.24), inset 0 -4px 8px rgba(4, 1, 18, 0.58)';
+const ACTIVE_PILL_INSET_SHADOW = 'inset 0 2px 4px rgba(255, 255, 255, 1), inset 0 -3px 6px rgba(64, 34, 152, 0.14)';
+const INACTIVE_ORB_SHADOW = '0 2px 5px rgba(6, 2, 26, 0.26), inset 0 1.5px 2.5px rgba(255, 255, 255, 1), inset 0 -2px 4px rgba(72, 42, 168, 0.14)';
+const CAMERA_ORB_OUTSET_SHADOW = '0 7px 14px -2px rgba(176, 108, 0, 0.34)';
+const CAMERA_ORB_INSET_SHADOW = 'inset 0 3.5px 7px rgba(255, 252, 230, 0.86), inset 0 -5px 10px rgba(164, 88, 0, 0.36)';
+const SPARK_BADGE_SHADOW = '0 2px 4px rgba(28, 8, 92, 0.30), inset 0 1.5px 2px rgba(255, 255, 255, 0.36), inset 0 -2px 3px rgba(18, 4, 64, 0.34)';
 
 export const STUDIO_DOCK_HEIGHT = PILL_HEIGHT + 16;
 
@@ -501,7 +501,7 @@ export const StudioTabBar = memo(function StudioTabBar({
             style={styles.pillIsland}
           >
             <LinearGradient
-              colors={['#3A198E', '#240D61', '#15063D']}
+              colors={['#2C1272', '#1C0A4E', '#110532']}
               start={{ x: 0.04, y: 0 }}
               end={{ x: 0.96, y: 1 }}
               style={StyleSheet.absoluteFill}
@@ -516,14 +516,14 @@ export const StudioTabBar = memo(function StudioTabBar({
             >
               <Defs>
                 <RadialGradient id={dockCyanId} cx="18%" cy="10%" rx="48%" ry="85%">
-                  <Stop offset="0%" stopColor="#8F54FF" stopOpacity="0.4" />
-                  <Stop offset="62%" stopColor="#43D6E6" stopOpacity="0.1" />
-                  <Stop offset="100%" stopColor="#43D6E6" stopOpacity="0" />
+                  <Stop offset="0%" stopColor="#8252FF" stopOpacity="0.34" />
+                  <Stop offset="62%" stopColor="#6228F0" stopOpacity="0.08" />
+                  <Stop offset="100%" stopColor="#6228F0" stopOpacity="0" />
                 </RadialGradient>
                 <RadialGradient id={dockLimeId} cx="94%" cy="55%" rx="34%" ry="80%">
-                  <Stop offset="0%" stopColor="#D8FF3E" stopOpacity="0.22" />
-                  <Stop offset="60%" stopColor="#D8FF3E" stopOpacity="0.05" />
-                  <Stop offset="100%" stopColor="#D8FF3E" stopOpacity="0" />
+                  <Stop offset="0%" stopColor="#FFC42E" stopOpacity="0.18" />
+                  <Stop offset="60%" stopColor="#FFC42E" stopOpacity="0.04" />
+                  <Stop offset="100%" stopColor="#FFC42E" stopOpacity="0" />
                 </RadialGradient>
               </Defs>
               <Rect x={0} y={0} width={280} height={64} fill={`url(#${dockCyanId})`} />
@@ -553,7 +553,7 @@ export const StudioTabBar = memo(function StudioTabBar({
           </View>
         </View>
 
-        {/* Right Detached Island: Always-Ready Floating Electric-Lime 3D Quick-Camera Orb */}
+        {/* Right Detached Island: Always-Ready Floating Warm-Gold Quick-Camera Orb */}
         <View style={styles.cameraIslandWrap}>
           <Animated.View pointerEvents="none" style={[styles.cameraPulseRing, orbHaloStyle]} />
           <Pressable
@@ -578,7 +578,7 @@ export const StudioTabBar = memo(function StudioTabBar({
               />
               <View style={styles.cameraOrb}>
                 <LinearGradient
-                  colors={['#F2FF82', '#D8FF3E', '#B2E408']}
+                  colors={['#FFE47A', '#FFC02E', '#EA9408']}
                   start={{ x: 0.14, y: 0 }}
                   end={{ x: 0.86, y: 1 }}
                   style={StyleSheet.absoluteFill}
@@ -784,7 +784,7 @@ const styles = StyleSheet.create({
     borderRadius: (CAMERA_ORB_SIZE + 8) / 2,
     borderWidth: 2,
     borderColor: colors.lime,
-    backgroundColor: 'rgba(216, 255, 62, 0.18)',
+    backgroundColor: 'rgba(255, 196, 46, 0.18)',
   },
   cameraHitTarget: {
     width: CAMERA_ORB_SIZE,

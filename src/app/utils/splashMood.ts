@@ -41,7 +41,7 @@ export function resolveSplashMood(hour: number, seed: number): SplashMood {
       greeting: pickItem(MORNING_GREETINGS, seed),
       formula,
       auraOuter: 'rgba(255, 212, 71, 0.16)',
-      auraMid: 'rgba(216, 255, 62, 0.25)',
+      auraMid: 'rgba(255, 196, 46, 0.24)',
       orbitColor: 'rgba(124, 60, 255, 0.2)',
     };
   }

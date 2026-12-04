@@ -355,7 +355,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
             <RoyalHeroCanopyBackdrop
               colors={isCheck ? CHECK_HERO_GRADIENT : ROYAL_HERO_GRADIENT}
               topLeftAccent={isCheck ? '#FFD84D' : '#43D6E6'}
-              bottomRightAccent={isCheck ? '#FF9E68' : '#D8FF3E'}
+              bottomRightAccent={isCheck ? '#FF947A' : '#FFC42E'}
               rimRadius={28}
             />
             <View style={styles.top}>
@@ -528,7 +528,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
             <RoyalHeroCanopyBackdrop
               colors={isCheck ? CHECK_HERO_GRADIENT : ROYAL_HERO_GRADIENT}
               topLeftAccent={isCheck ? '#FFD84D' : '#43D6E6'}
-              bottomRightAccent={isCheck ? '#FF9E68' : '#D8FF3E'}
+              bottomRightAccent={isCheck ? '#FF947A' : '#FFC42E'}
               rimRadius={30}
             />
             <View style={styles.top}>
@@ -640,7 +640,7 @@ export function ProcessingScreen({ navigation, route }: Props) {
                   <LinearGradient
                     colors={isCheck
                       ? ['rgba(255,212,71,0)', 'rgba(255,212,71,0.42)', 'rgba(255,212,71,0)']
-                      : ['rgba(216,255,62,0)', 'rgba(216,255,62,0.40)', 'rgba(216,255,62,0)']}
+                      : ['rgba(255,196,46,0)', 'rgba(255,196,46,0.40)', 'rgba(255,196,46,0)']}
                     style={styles.analysisScanHalo}
                   />
                   <View style={[styles.analysisScanCore, isCheck && styles.analysisScanCoreCheck]} />
@@ -687,7 +687,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: 'rgba(216, 255, 62, 0.24)',
+    backgroundColor: 'rgba(255, 196, 46, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
   },

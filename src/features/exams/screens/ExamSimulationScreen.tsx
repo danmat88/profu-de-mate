@@ -1087,7 +1087,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                 contentStyle={styles.pauseResumeBtn}
               >
                 <LinearGradient
-                  colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                  colors={['#FFE278', '#FFC02E', '#EA940A']}
                   start={{ x: 0.08, y: 0 }}
                   end={{ x: 0.92, y: 1 }}
                   style={styles.fill}
@@ -1436,7 +1436,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                     contentStyle={styles.cameraBtn}
                   >
                     <LinearGradient
-                      colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                      colors={['#FFE278', '#FFC02E', '#EA940A']}
                       start={{ x: 0.08, y: 0 }}
                       end={{ x: 0.92, y: 1 }}
                       style={styles.fill}
@@ -1618,7 +1618,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                   contentStyle={styles.dockNextBtn}
                 >
                   <LinearGradient
-                    colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                    colors={['#FFE278', '#FFC02E', '#EA940A']}
                     start={{ x: 0.08, y: 0 }}
                     end={{ x: 0.92, y: 1 }}
                     style={styles.fill}
@@ -1649,7 +1649,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
                   contentStyle={styles.dockNextBtn}
                 >
                   <LinearGradient
-                    colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                    colors={['#FFE278', '#FFC02E', '#EA940A']}
                     start={{ x: 0.08, y: 0 }}
                     end={{ x: 0.92, y: 1 }}
                     style={styles.fill}
@@ -1715,7 +1715,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               contentStyle={styles.mainNavBtn}
             >
               <LinearGradient
-                colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                colors={['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0.08, y: 0 }}
                 end={{ x: 0.92, y: 1 }}
                 style={styles.fill}
@@ -1747,7 +1747,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               contentStyle={styles.mainNavBtn}
             >
               <LinearGradient
-                colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                colors={['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0.08, y: 0 }}
                 end={{ x: 0.92, y: 1 }}
                 style={styles.fill}
@@ -1868,7 +1868,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
             contentStyle={styles.rubricSaveBtn}
           >
             <LinearGradient
-              colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+              colors={['#FFE278', '#FFC02E', '#EA940A']}
               start={{ x: 0.08, y: 0 }}
               end={{ x: 0.92, y: 1 }}
               style={styles.fill}
@@ -1992,7 +1992,7 @@ export function ExamSimulationScreen({ navigation, route }: Props) {
               contentStyle={styles.confirmPrimaryBtn}
             >
               <LinearGradient
-                colors={['#F0FF88', '#D8FF3E', '#B8EB0E']}
+                colors={['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0.08, y: 0 }}
                 end={{ x: 0.92, y: 1 }}
                 style={styles.fill}

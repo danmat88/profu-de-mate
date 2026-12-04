@@ -32,12 +32,12 @@ type Props = {
 };
 
 const SPARKLE_SPECS = [
-  { angle: -90, dist: 24, color: '#FFD43B', size: 6.5 },
-  { angle: -30, dist: 23, color: '#D8FF3E', size: 5.5 },
-  { angle: 30, dist: 24, color: '#FF9E57', size: 6 },
-  { angle: 90, dist: 22, color: '#FFD43B', size: 5.5 },
-  { angle: 150, dist: 24, color: '#6CE5FF', size: 5.5 },
-  { angle: 210, dist: 23, color: '#D8FF3E', size: 6.5 },
+  { angle: -90, dist: 24, color: '#FFD245', size: 6.5 },
+  { angle: -30, dist: 23, color: '#FFC02E', size: 5.5 },
+  { angle: 30, dist: 24, color: '#FF9466', size: 6 },
+  { angle: 90, dist: 22, color: '#FFE074', size: 5.5 },
+  { angle: 150, dist: 24, color: '#9D6BFF', size: 5.5 },
+  { angle: 210, dist: 23, color: '#FFC02E', size: 6.5 },
 ] as const;
 
 /**

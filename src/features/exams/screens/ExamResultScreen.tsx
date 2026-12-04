@@ -197,9 +197,9 @@ export function ExamResultScreen({ navigation, route }: Props) {
                 <View style={styles.conditionPill}>
                   <CachedSurface
                     borderRadius={radii.pill}
-                    backgroundColor={pauseCount === 0 ? 'rgba(216, 255, 62, 0.22)' : 'rgba(255, 255, 255, 0.16)'}
+                    backgroundColor={pauseCount === 0 ? 'rgba(255, 196, 46, 0.22)' : 'rgba(255, 255, 255, 0.16)'}
                     borderWidth={1}
-                    borderColor={pauseCount === 0 ? 'rgba(216, 255, 62, 0.56)' : 'rgba(255, 255, 255, 0.30)'}
+                    borderColor={pauseCount === 0 ? 'rgba(255, 224, 116, 0.56)' : 'rgba(255, 255, 255, 0.30)'}
                     shadow={LIQUID_SHADOWS.canopyGlassOutset}
                     padTop={5}
                     padX={7}
@@ -218,18 +218,6 @@ export function ExamResultScreen({ navigation, route }: Props) {
 
             <View style={styles.mascotStage}>
               <SpotlightAura size={94} tone="onViolet" active={motionActive} />
-              <View pointerEvents="none" style={styles.mascotGlassDisc}>
-                <CachedSurface
-                  borderRadius={39}
-                  backgroundColor="rgba(255, 255, 255, 0.14)"
-                  borderWidth={1.15}
-                  borderColor="rgba(255, 255, 255, 0.30)"
-                  shadow={LIQUID_SHADOWS.mascotStageSurface}
-                  padTop={10}
-                  padX={12}
-                  padBottom={16}
-                />
-              </View>
               {celebrate && confettiReady ? <ConfettiBurst /> : null}
               <Mascot pose={celebrate ? 'cheer' : 'wave'} size={88} active={motionActive} interactive />
             </View>
@@ -368,7 +356,7 @@ export function ExamResultScreen({ navigation, route }: Props) {
             >
               <LinearGradient
                 pointerEvents="none"
-                colors={['#F2FF82', '#D8FF3E', '#B4EC0C']}
+                colors={['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0.08, y: 0 }}
                 end={{ x: 0.92, y: 1 }}
                 style={styles.fill}
@@ -545,7 +533,7 @@ const styles = StyleSheet.create({
     borderRadius: 95,
     bottom: -70,
     left: -35,
-    backgroundColor: 'rgba(216, 255, 62, 0.16)',
+    backgroundColor: 'rgba(255, 196, 46, 0.16)',
   },
   canopyOrbitArc: {
     position: 'absolute',
@@ -572,7 +560,7 @@ const styles = StyleSheet.create({
     bottom: 12,
     fontFamily: fonts.display,
     fontSize: 18,
-    color: 'rgba(216, 255, 62, 0.28)',
+    color: 'rgba(255, 196, 46, 0.28)',
   },
   canopyInner: {
     maxWidth: 560,
@@ -679,14 +667,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
-  },
-  mascotGlassDisc: {
-    position: 'absolute',
-    width: 78,
-    height: 78,
-    borderRadius: 39,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   gradeBadge: {
     paddingHorizontal: 16,
@@ -839,7 +819,7 @@ const styles = StyleSheet.create({
     minHeight: 54,
     borderRadius: radii.pill,
     borderWidth: 1.25,
-    borderColor: '#F4FFA6',
+    borderColor: '#FFF0B0',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,

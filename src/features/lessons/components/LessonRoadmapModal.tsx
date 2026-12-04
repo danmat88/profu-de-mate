@@ -258,7 +258,7 @@ export function LessonRoadmapModal({
           <View collapsable={false} style={styles.finaleArrow}>
             <LinearGradient
               pointerEvents="none"
-              colors={['#F0FF88', '#D8FF3E', '#B7E80A']}
+              colors={['#FFE278', '#FFC02E', '#EA940A']}
               start={{ x: 0.1, y: 0 }}
               end={{ x: 0.9, y: 1 }}
               style={styles.fill}

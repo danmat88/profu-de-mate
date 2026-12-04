@@ -21,39 +21,25 @@ export const ComicBackdrop = memo(function ComicBackdrop({ dark = false }: { dar
       {dark ? (
         <>
           <LinearGradient
-            colors={['#1D0D4A', '#130833', '#0E0626']}
+            colors={['#190B40', '#12072E', '#0B0420']}
             start={{ x: 0.12, y: 0 }}
             end={{ x: 0.88, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
           <LinearGradient
-            colors={['rgba(124, 60, 255, 0.22)', 'rgba(124, 60, 255, 0)', 'rgba(67, 214, 230, 0.14)']}
+            colors={['rgba(98, 40, 240, 0.22)', 'rgba(98, 40, 240, 0)', 'rgba(255, 196, 46, 0.09)']}
             start={{ x: 0.92, y: 0.04 }}
             end={{ x: 0.08, y: 0.96 }}
             style={StyleSheet.absoluteFill}
           />
         </>
       ) : (
-        <>
-          <LinearGradient
-            colors={['#FFFBF4', '#FFF8EC', '#FDF4E6']}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            colors={['rgba(124, 60, 255, 0.075)', 'rgba(255, 248, 236, 0)', 'rgba(216, 255, 62, 0.14)']}
-            start={{ x: 0.95, y: 0.03 }}
-            end={{ x: 0.05, y: 0.97 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            colors={['rgba(181, 142, 255, 0.055)', 'rgba(255, 248, 236, 0)', 'rgba(67, 214, 230, 0.07)']}
-            start={{ x: 0.04, y: 0.42 }}
-            end={{ x: 0.96, y: 0.72 }}
-            style={StyleSheet.absoluteFill}
-          />
-        </>
+        <LinearGradient
+          colors={['#F5F4FA', '#F2F0F7', '#ECEAF5']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
       )}
 
       <Text maxFontSizeMultiplier={1} style={[styles.symbol, styles.symbolTopLeft, dark && styles.symbolDark]}>+</Text>
@@ -64,9 +50,9 @@ export const ComicBackdrop = memo(function ComicBackdrop({ dark = false }: { dar
 });
 
 const styles = StyleSheet.create({
-  symbol: { position: 'absolute', fontFamily: fonts.display, color: colors.violet, opacity: 0.042 },
-  symbolTopLeft: { left: 12, top: 92, fontSize: 28, transform: [{ rotate: '-14deg' }] },
-  symbolMidRight: { right: 12, top: '48%', fontSize: 30, transform: [{ rotate: '14deg' }] },
-  symbolBottomRight: { right: 18, bottom: 28, fontSize: 32, transform: [{ rotate: '-10deg' }] },
-  symbolDark: { color: colors.lime, opacity: 0.08 },
+  symbol: { position: 'absolute', fontFamily: fonts.display, color: colors.violetDeep, opacity: 0.032 },
+  symbolTopLeft: { left: 14, top: 96, fontSize: 28, transform: [{ rotate: '-14deg' }] },
+  symbolMidRight: { right: 14, top: '48%', fontSize: 30, transform: [{ rotate: '14deg' }] },
+  symbolBottomRight: { right: 20, bottom: 28, fontSize: 32, transform: [{ rotate: '-10deg' }] },
+  symbolDark: { color: colors.gold, opacity: 0.065 },
 });

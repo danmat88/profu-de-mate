@@ -615,7 +615,7 @@ export function FormulasScreen({ navigation, route }: Props) {
               >
                 <LinearGradient
                   pointerEvents="none"
-                  colors={['#F2FF82', '#D8FF3E', '#B4EC0C']}
+                  colors={['#FFE278', '#FFC02E', '#EA940A']}
                   start={{ x: 0.08, y: 0 }}
                   end={{ x: 0.92, y: 1 }}
                   style={styles.fill}
@@ -684,7 +684,7 @@ const styles = StyleSheet.create({
     borderRadius: 100,
     top: -40,
     right: -40,
-    backgroundColor: 'rgba(216, 255, 62, 0.14)',
+    backgroundColor: 'rgba(255, 196, 46, 0.14)',
   },
   canopyOrbitArc: {
     position: 'absolute',
@@ -711,7 +711,7 @@ const styles = StyleSheet.create({
     bottom: 10,
     fontFamily: fonts.display,
     fontSize: 22,
-    color: 'rgba(216, 255, 62, 0.24)',
+    color: 'rgba(255, 196, 46, 0.24)',
   },
   canopyInner: {
     maxWidth: 560,
@@ -959,7 +959,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     borderRadius: radii.pill,
     borderWidth: 1.25,
-    borderColor: '#F4FFA6',
+    borderColor: '#FFF0B0',
     backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',

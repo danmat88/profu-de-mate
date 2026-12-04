@@ -17,11 +17,11 @@ const palettes: Record<SpeechBubbleTone, {
   inset: string;
   accent: string;
 }> = {
-  paper: { gradient: ['#FFFFFF', '#FBF8FF'], border: '#FFFFFF', outset: LIQUID_SHADOWS.cardOutsetSoft, inset: LIQUID_SHADOWS.cardInsetSoft, accent: colors.violet },
-  limeSoft: { gradient: ['#FAFFE8', '#ECFFB9'], border: '#FFFFFF', outset: LIQUID_SHADOWS.mintSoftOutset, inset: LIQUID_SHADOWS.mintSoftInset, accent: colors.limeDeep },
-  peachSoft: { gradient: ['#FFF9F6', '#FFEBE3'], border: '#FFFFFF', outset: LIQUID_SHADOWS.peachSoftOutset, inset: LIQUID_SHADOWS.peachSoftInset, accent: colors.peach },
-  roseSoft: { gradient: ['#FFF6F8', '#FFE3EA'], border: '#FFFFFF', outset: LIQUID_SHADOWS.roseSoftOutset, inset: LIQUID_SHADOWS.roseSoftInset, accent: colors.rose },
-  violetSoft: { gradient: ['#FAF7FF', '#EDE3FF'], border: '#FFFFFF', outset: LIQUID_SHADOWS.cardOutsetSoft, inset: LIQUID_SHADOWS.cardInset, accent: colors.violet },
+  paper: { gradient: ['#FFFFFF', '#FAF9FD'], border: '#E6E1F4', outset: LIQUID_SHADOWS.cardOutsetSoft, inset: LIQUID_SHADOWS.cardInsetSoft, accent: colors.violet },
+  limeSoft: { gradient: ['#FFFDF6', '#FFF6DA'], border: '#F5E4B2', outset: LIQUID_SHADOWS.goldSoftOutset, inset: LIQUID_SHADOWS.goldSoftInset, accent: colors.goldRich },
+  peachSoft: { gradient: ['#FFFBF9', '#FFF1EB'], border: '#F6DBD0', outset: LIQUID_SHADOWS.peachSoftOutset, inset: LIQUID_SHADOWS.peachSoftInset, accent: colors.peach },
+  roseSoft: { gradient: ['#FFF8FA', '#FFE9EE'], border: '#F7CED8', outset: LIQUID_SHADOWS.roseSoftOutset, inset: LIQUID_SHADOWS.roseSoftInset, accent: colors.rose },
+  violetSoft: { gradient: ['#FAF8FF', '#F0EAFF'], border: '#E1D7FA', outset: LIQUID_SHADOWS.cardOutsetSoft, inset: LIQUID_SHADOWS.cardInsetSoft, accent: colors.violet },
 };
 
 type Props = {
@@ -89,33 +89,21 @@ export function SpeechBubble({
 
   const copyAnimatedStyle = useMemo(() => ({ opacity: copyOpacity }), [copyOpacity]);
 
-  const skyDotColor = tone === 'peachSoft'
-    ? '#FFD447'
-    : tone === 'roseSoft'
-      ? colors.rose
-      : colors.lime;
-
-  const skyGlassRadius = compact ? 16 : 20;
-
   const cardInner = isSky && !isSkyError ? (
-    <View style={styles.skyCopy}>
-      <View style={styles.skyTitleRow}>
-        <View style={[styles.skyDotHalo, { backgroundColor: tone === 'peachSoft' ? 'rgba(255, 212, 71, 0.28)' : 'rgba(216, 255, 62, 0.26)' }]}>
-          <View style={[styles.skyDot, { backgroundColor: skyDotColor }]} />
-        </View>
-        <Text
-          maxFontSizeMultiplier={1.3}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.78}
-          style={[styles.skyTitle, compact && styles.skyTitleCompact]}
-        >
-          {title}
-        </Text>
-      </View>
+    <View style={[styles.skyCopy, compact && styles.skyCopyCompact]}>
+      <Text
+        maxFontSizeMultiplier={1.3}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
+        style={[styles.skyTitle, compact && styles.skyTitleCompact]}
+      >
+        {title}
+      </Text>
       {body ? (
         <Text
           maxFontSizeMultiplier={1.3}
+          numberOfLines={2}
           style={[styles.skyBody, compact && styles.skyBodyCompact]}
         >
           {body}
@@ -147,15 +135,38 @@ export function SpeechBubble({
     </View>
   );
 
-  const shellStyle = !cardMode
-    ? [styles.skyShell, compact && styles.skyShellCompact]
-    : [
-        styles.card,
-        compact && styles.cardCompact,
-        { borderColor: border },
-      ];
+  // Borderless high-contrast typography directly over the dark Royal Hero canopy.
+  if (!cardMode) {
+    return (
+      <View style={[styles.outer, style]}>
+        {onPress ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel ?? (body ? `${title}. ${body}` : title)}
+            pressedScale={0.985}
+            onPress={onPress}
+            contentStyle={styles.skyBarePress}
+          >
+            <Animated.View style={[styles.copyFade, copyAnimatedStyle]}>
+              {cardInner}
+            </Animated.View>
+          </PressableScale>
+        ) : (
+          <Animated.View style={[styles.copyFade, copyAnimatedStyle]}>
+            {cardInner}
+          </Animated.View>
+        )}
+      </View>
+    );
+  }
 
-  const cardSurface = cardMode ? (
+  const shellStyle = [
+    styles.card,
+    compact && styles.cardCompact,
+    { borderColor: border },
+  ];
+
+  const cardSurface = (
     <>
       <LinearGradient
         pointerEvents="none"
@@ -166,27 +177,12 @@ export function SpeechBubble({
       />
       <CachedInsetRelief borderRadius={Math.max(4, cardRadius - 1)} shadow={inset} zIndex={1} />
     </>
-  ) : (
-    <>
-      <LinearGradient
-        pointerEvents="none"
-        colors={['rgba(255, 255, 255, 0.28)', 'rgba(255, 255, 255, 0.10)']}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={styles.fill}
-      />
-      <CachedInsetRelief
-        borderRadius={Math.max(4, skyGlassRadius - 1)}
-        shadow={LIQUID_SHADOWS.canopyHeroGlassInset}
-        zIndex={1}
-      />
-    </>
   );
 
   const shadowBackdrop = (
     <CachedOutsetShadow
-      borderRadius={cardMode ? cardRadius : skyGlassRadius}
-      shadow={cardMode ? outset : LIQUID_SHADOWS.canopyGlassOutset}
+      borderRadius={cardRadius}
+      shadow={outset}
       padTop={8}
       padX={14}
       padBottom={18}
@@ -230,8 +226,8 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   card: {
     borderRadius: 20,
-    borderWidth: 1.25,
-    paddingHorizontal: 13,
+    borderWidth: 1,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     overflow: 'hidden',
     position: 'relative',
@@ -242,81 +238,48 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 7,
   },
-  cardPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.985 }],
-  },
-  skyShell: {
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.34)',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    overflow: 'hidden',
-    position: 'relative',
-    zIndex: 1,
-  },
-  skyShellCompact: {
-    borderRadius: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  skyBarePress: {
+    width: '100%',
+    minWidth: 0,
   },
   skyCopy: {
     minWidth: 0,
     alignItems: 'flex-start',
+    paddingVertical: 2,
+    paddingRight: 4,
     zIndex: 2,
   },
-  skyTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    width: '100%',
-  },
-  skyDotHalo: {
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  skyDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    flexShrink: 0,
+  skyCopyCompact: {
+    paddingVertical: 0,
   },
   skyTitle: {
-    flex: 1,
-    minWidth: 0,
     fontFamily: fonts.display,
-    color: colors.paper,
-    fontSize: 21.5,
-    lineHeight: 25,
-    letterSpacing: -0.35,
-    textShadowColor: 'rgba(20, 4, 62, 0.28)',
+    color: '#FFFFFF',
+    fontSize: 25,
+    lineHeight: 29,
+    letterSpacing: -0.45,
+    textShadowColor: 'rgba(14, 4, 48, 0.34)',
     textShadowOffset: { width: 0, height: 1.5 },
-    textShadowRadius: 3,
+    textShadowRadius: 4,
   },
   skyTitleCompact: {
-    fontSize: 16.5,
-    lineHeight: 20,
+    fontSize: 19,
+    lineHeight: 22.5,
   },
   skyBody: {
-    marginTop: 2,
-    minHeight: 26,
+    marginTop: 4,
+    minHeight: 34,
     fontFamily: fonts.bodyMedium,
-    color: 'rgba(248, 243, 255, 0.94)',
-    fontSize: 12.2,
-    lineHeight: 15.5,
+    color: 'rgba(242, 236, 255, 0.94)',
+    fontSize: 13.5,
+    lineHeight: 18,
+    letterSpacing: -0.05,
   },
   skyBodyCompact: {
-    marginTop: 1.5,
-    paddingLeft: 22,
-    minHeight: 15,
-    fontSize: 11,
-    lineHeight: 14.5,
+    marginTop: 2,
+    minHeight: 16,
+    fontSize: 12,
+    lineHeight: 15.5,
   },
   innerRow: {
     flexDirection: 'row',
@@ -352,8 +315,8 @@ const styles = StyleSheet.create({
     minHeight: 32,
     fontFamily: fonts.bodyMedium,
     color: colors.inkSoft,
-    fontSize: 12.5,
-    lineHeight: 16,
+    fontSize: 12.8,
+    lineHeight: 16.5,
   },
   bodyCompact: {
     marginTop: 1,

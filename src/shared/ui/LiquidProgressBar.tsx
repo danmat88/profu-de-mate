@@ -8,10 +8,10 @@ import { colors, radii } from '../theme';
 export type LiquidProgressTone = 'studio' | 'warm' | 'lime' | 'dark';
 
 const GRADIENT_STOPS: Record<LiquidProgressTone, readonly [string, string, string, string]> = {
-  studio: ['#7C3CFF', '#5C9DFF', '#43D6E6', '#D8FF3E'],
-  warm: ['#FF7B54', '#FF9F68', '#FFD447', '#FFE885'],
-  lime: ['#4ED686', '#9BE83B', '#D8FF3E', '#E9FF82'],
-  dark: ['#9158FF', '#5C9DFF', '#43D6E6', '#D8FF3E'],
+  studio: ['#6228F0', '#8F54FF', '#FFB82E', '#FFE074'],
+  warm: ['#E85D43', '#F58549', '#FFB82E', '#FFE074'],
+  lime: ['#0E9F6E', '#14B881', '#3CD6A0', '#79ECC3'],
+  dark: ['#9D6BFF', '#C084FC', '#FFB82E', '#FFE074'],
 };
 
 type Props = {

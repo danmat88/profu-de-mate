@@ -20,7 +20,7 @@ import { LiquidProgressBar } from '../../../shared/ui/LiquidProgressBar';
 import { Mascot } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PressableScale } from '../../../shared/ui/PressableScale';
-import { MissionCardBackdrop, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { MissionCardBackdrop, ROYAL_HERO_GRADIENT, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { SpotlightAura } from '../../../shared/ui/SpotlightAura';
 import { Text } from '../../../shared/ui/Typography';
 import { formatRoCount } from '../../../shared/utils/romanianGrammar';
@@ -241,10 +241,10 @@ export const StudyHubScreen = memo(function StudyHubScreen({
     <View style={styles.safe}>
       <ComicBackdrop />
 
-      {/* Full-bleed curved Sapphire-Violet sky canopy matching Home architectural language */}
+      {/* Full-bleed curved Royal-Indigo academy canopy matching Home architectural language */}
       <View style={[styles.canopy, { paddingTop: (insets.top ?? 0) + 4 }]}>
         <LinearGradient
-          colors={['#7344FF', '#5225EE', '#3B19C8', '#2C119F']}
+          colors={ROYAL_HERO_GRADIENT}
           start={{ x: 0.08, y: 0 }}
           end={{ x: 0.92, y: 1 }}
           style={styles.fill}
@@ -298,16 +298,6 @@ export const StudyHubScreen = memo(function StudyHubScreen({
             <View style={styles.heroCopy}>
               <View style={styles.heroEyebrowRow}>
                 <View style={styles.heroEyebrowPill}>
-                  <CachedSurface
-                    borderRadius={radii.pill}
-                    backgroundColor="rgba(255, 255, 255, 0.16)"
-                    borderWidth={1}
-                    borderColor="rgba(255, 255, 255, 0.3)"
-                    shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                    padTop={5}
-                    padX={7}
-                    padBottom={9}
-                  />
                   <View style={styles.heroEyebrowDot} />
                   <Text maxFontSizeMultiplier={1.1} style={styles.heroEyebrowText}>
                     {profile.hasChosenTrack ? trackMeta.eyebrow : 'EN & BAC · RECAPITULARE V–XII'}
@@ -321,16 +311,6 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                     onPress={openTrackPicker}
                     style={({ pressed }) => [styles.heroSwitchPill, pressed && styles.pressed]}
                   >
-                    <CachedSurface
-                      borderRadius={radii.pill}
-                      backgroundColor="rgba(255, 255, 255, 0.24)"
-                      borderWidth={1}
-                      borderColor="rgba(255, 255, 255, 0.4)"
-                      shadow={LIQUID_SHADOWS.canopyGlassOutset}
-                      padTop={5}
-                      padX={7}
-                      padBottom={9}
-                    />
                     <Text maxFontSizeMultiplier={1.1} style={styles.heroSwitchText}>
                       Schimbă ▾
                     </Text>
@@ -363,19 +343,6 @@ export const StudyHubScreen = memo(function StudyHubScreen({
 
             <View style={styles.heroMascotStage}>
               <SpotlightAura size={84} tone="onViolet" active={motionActive} />
-              <View pointerEvents="none" style={styles.mascotGlassDisc}>
-                <CachedSurface
-                  borderRadius={36}
-                  backgroundColor="rgba(255, 255, 255, 0.14)"
-                  borderWidth={1.15}
-                  borderColor="rgba(255, 255, 255, 0.30)"
-                  shadow={LIQUID_SHADOWS.mascotStageSurface}
-                  padTop={10}
-                  padX={12}
-                  padBottom={16}
-                />
-              </View>
-              <View pointerEvents="none" style={styles.mascotFloorGlow} />
               <Mascot pose="cheer" size={86} active={motionActive} interactive />
             </View>
           </View>
@@ -471,7 +438,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
             >
               <MissionCardBackdrop tone="quiz" />
               <CachedInsetRelief borderRadius={23} shadow={LIQUID_SHADOWS.mintSoftInset} zIndex={1} />
-              <View style={[styles.trackBannerRail, { backgroundColor: colors.limeDeep }]} />
+              <View style={[styles.trackBannerRail, { backgroundColor: colors.mint }]} />
               <View style={styles.trackBannerIcon}>
                 <CachedSurface
                   borderRadius={16}
@@ -486,7 +453,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                 </View>
               </View>
               <View style={styles.trackBannerCopy}>
-                <Text maxFontSizeMultiplier={1.1} style={[styles.trackBannerKicker, { color: colors.limeDeep }]}>
+                <Text maxFontSizeMultiplier={1.1} style={[styles.trackBannerKicker, { color: colors.mintDeep }]}>
                   ⏸ SIMULARE ÎN PAUZĂ · {draftBanner.guideTitle.toUpperCase()}
                 </Text>
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={[styles.trackBannerTitle, { color: colors.ink }]}>
@@ -512,10 +479,10 @@ export const StudyHubScreen = memo(function StudyHubScreen({
             </PressableScale>
           ) : null}
 
-          {/* Flagship ceramic 3D Liquid-Glass Quick-Start Quest Card matching Home Studio */}
+          {/* Tier-1 Primary Ceramic-White Quick-Start Quest Card */}
           <View style={styles.questCardShadow}>
             <CachedOutsetShadow
-              borderRadius={28}
+              borderRadius={26}
               shadow={LIQUID_SHADOWS.cardOutset}
               padTop={14}
               padX={18}
@@ -523,18 +490,10 @@ export const StudyHubScreen = memo(function StudyHubScreen({
             />
             <View style={styles.questCard}>
               <StudioCardBackdrop />
-              <CachedInsetRelief borderRadius={27} shadow={LIQUID_SHADOWS.cardInset} zIndex={1} />
+              <CachedInsetRelief borderRadius={25} shadow={LIQUID_SHADOWS.cardInset} zIndex={1} />
 
               <View style={styles.questTopRow}>
                 <View style={styles.questStatusPill}>
-                  <CachedSurface
-                    borderRadius={radii.pill}
-                    backgroundColor="#F4EEFF"
-                    shadow={LIQUID_SHADOWS.chipSurface}
-                    padTop={6}
-                    padX={8}
-                    padBottom={10}
-                  />
                   <Text accessible={false} style={styles.questSpark}>✦</Text>
                   <Text maxFontSizeMultiplier={1.15} style={styles.questStatusLabel}>
                     ANTRENAMENT RAPID
@@ -570,7 +529,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                 backdrop={(
                   <CachedOutsetShadow
                     borderRadius={radii.pill}
-                    shadow={LIQUID_SHADOWS.limeOutset}
+                    shadow={LIQUID_SHADOWS.goldOutset}
                     padTop={10}
                     padX={16}
                     padBottom={20}
@@ -580,24 +539,14 @@ export const StudyHubScreen = memo(function StudyHubScreen({
               >
                 <LinearGradient
                   pointerEvents="none"
-                  colors={['#F2FF82', '#D8FF3E', '#B4EC0C']}
+                  colors={['#FFE278', '#FFC02E', '#EA940A']}
                   start={{ x: 0.08, y: 0 }}
                   end={{ x: 0.92, y: 1 }}
                   style={styles.fill}
                 />
-                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.limeInset} zIndex={1} />
+                <CachedInsetRelief borderRadius={radii.pill} shadow={LIQUID_SHADOWS.goldInset} zIndex={1} />
                 <View style={styles.heroCtaBadge}>
-                  <CachedSurface
-                    borderRadius={18}
-                    backgroundColor={colors.paper}
-                    shadow={LIQUID_SHADOWS.orbMintSurface}
-                    padTop={6}
-                    padX={8}
-                    padBottom={10}
-                  />
-                  <View style={styles.frontLayer}>
-                    <AppIcon name="test" size={24} />
-                  </View>
+                  <AppIcon name="test" size={24} />
                 </View>
                 <Text style={styles.heroCtaText}>
                   Test fulger · 5 întrebări
@@ -609,7 +558,7 @@ export const StudyHubScreen = memo(function StudyHubScreen({
             </View>
           </View>
 
-          {/* Full-width 3D Liquid-Glass soft-violet AI Practice banner */}
+          {/* Tier-2 Clean Architectural AI Practice Row */}
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Deschide secțiunea Teste și Practică"
@@ -618,36 +567,18 @@ export const StudyHubScreen = memo(function StudyHubScreen({
             onPress={openPracticeHub}
             backdrop={(
               <CachedOutsetShadow
-                borderRadius={24}
-                shadow={LIQUID_SHADOWS.cardOutset}
-                padTop={12}
-                padX={16}
-                padBottom={22}
+                borderRadius={22}
+                shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                padTop={10}
+                padX={14}
+                padBottom={18}
               />
             )}
             contentStyle={styles.practiceCard}
           >
-            <LinearGradient
-              pointerEvents="none"
-              colors={['#FFFFFF', '#F7F1FF', '#ECE0FF']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.fill}
-            />
-            <CachedInsetRelief borderRadius={23} shadow={LIQUID_SHADOWS.cardInset} zIndex={1} />
             <View style={styles.practiceRail} />
             <View style={styles.practiceIcon}>
-              <CachedSurface
-                borderRadius={16}
-                backgroundColor="#FFFFFF"
-                shadow={LIQUID_SHADOWS.orbSurface}
-                padTop={8}
-                padX={10}
-                padBottom={14}
-              />
-              <View style={styles.frontLayer}>
-                <AppIcon name="practice" size={32} />
-              </View>
+              <AppIcon name="practice" size={30} />
             </View>
             <View style={styles.practiceCopy}>
               <View style={styles.practiceTitleRow}>
@@ -663,21 +594,11 @@ export const StudyHubScreen = memo(function StudyHubScreen({
               </Text>
             </View>
             <View style={styles.practiceArrow}>
-              <CachedSurface
-                borderRadius={17}
-                backgroundColor="#FFFFFF"
-                shadow={LIQUID_SHADOWS.orbSurface}
-                padTop={6}
-                padX={8}
-                padBottom={10}
-              />
-              <View style={styles.frontLayer}>
-                <MiniGlyph name="next" size={16} color={colors.violetDeep} />
-              </View>
+              <MiniGlyph name="next" size={15} color={colors.violetDeep} />
             </View>
           </PressableScale>
 
-          {/* 2-Column 3D Liquid-Glass Sky-Cyan & Warm-Gold Hub Cards */}
+          {/* Tier-2 Clean 2-Column Hub Cards (pure white surfaces + crisp semantic icon wells) */}
           <View style={styles.cardsGrid}>
             <PressableScale
               accessibilityRole="button"
@@ -687,54 +608,26 @@ export const StudyHubScreen = memo(function StudyHubScreen({
               onPress={() => openFormulas()}
               backdrop={(
                 <CachedOutsetShadow
-                  borderRadius={24}
-                  shadow={LIQUID_SHADOWS.cyanSoftOutset}
-                  padTop={12}
-                  padX={16}
-                  padBottom={22}
+                  borderRadius={22}
+                  shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                  padTop={10}
+                  padX={14}
+                  padBottom={18}
                 />
               )}
               style={styles.gridTileWrap}
               contentStyle={[styles.gridTile, styles.formulasTile]}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['#FFFFFF', '#F3FDFF', '#DCF7FE']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.fill}
-              />
-              <CachedInsetRelief borderRadius={23} shadow={LIQUID_SHADOWS.cyanSoftInset} zIndex={1} />
-              <View style={styles.tileIcon}>
-                <CachedSurface
-                  borderRadius={16}
-                  backgroundColor="#FFFFFF"
-                  shadow={LIQUID_SHADOWS.orbCyanSurface}
-                  padTop={8}
-                  padX={10}
-                  padBottom={14}
-                />
-                <View style={styles.frontLayer}>
-                  <AppIcon name="formulas" size={32} />
-                </View>
+              <View style={[styles.tileIcon, styles.tileIconFormulas]}>
+                <AppIcon name="formulas" size={30} />
               </View>
               <Text style={styles.tileTitle}>Formule & Fișe</Text>
               <Text style={styles.tileNote}>
                 {trackFormulas.length} fișe offline · exemple & capcane
               </Text>
               <View style={styles.tileFooterPill}>
-                <CachedSurface
-                  borderRadius={radii.pill}
-                  backgroundColor="#FFFFFF"
-                  shadow={LIQUID_SHADOWS.orbCyanSurface}
-                  padTop={5}
-                  padX={7}
-                  padBottom={9}
-                />
                 <Text style={styles.tileLinkText}>Deschide</Text>
-                <View style={styles.frontLayer}>
-                  <MiniGlyph name="next" size={13} color={colors.cyanDeep} />
-                </View>
+                <MiniGlyph name="next" size={12} color={colors.cyanDeep} />
               </View>
             </PressableScale>
 
@@ -746,36 +639,18 @@ export const StudyHubScreen = memo(function StudyHubScreen({
               onPress={openExamsHub}
               backdrop={(
                 <CachedOutsetShadow
-                  borderRadius={24}
-                  shadow={LIQUID_SHADOWS.goldSoftOutset}
-                  padTop={12}
-                  padX={16}
-                  padBottom={22}
+                  borderRadius={22}
+                  shadow={LIQUID_SHADOWS.cardOutsetSoft}
+                  padTop={10}
+                  padX={14}
+                  padBottom={18}
                 />
               )}
               style={styles.gridTileWrap}
               contentStyle={[styles.gridTile, styles.examTile]}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['#FFFFFF', '#FFFCF0', '#FFEFBA']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.fill}
-              />
-              <CachedInsetRelief borderRadius={23} shadow={LIQUID_SHADOWS.goldSoftInset} zIndex={1} />
-              <View style={styles.tileIcon}>
-                <CachedSurface
-                  borderRadius={16}
-                  backgroundColor="#FFFFFF"
-                  shadow={LIQUID_SHADOWS.orbGoldSurface}
-                  padTop={8}
-                  padX={10}
-                  padBottom={14}
-                />
-                <View style={styles.frontLayer}>
-                  <AppIcon name="trophy" size={32} />
-                </View>
+              <View style={[styles.tileIcon, styles.tileIconExam]}>
+                <AppIcon name="trophy" size={30} />
               </View>
               <Text style={styles.tileTitle}>EN & BAC</Text>
               <Text style={styles.tileNote}>
@@ -786,18 +661,8 @@ export const StudyHubScreen = memo(function StudyHubScreen({
                     : 'Simulări cronometrate, barem & ghid'}
               </Text>
               <View style={styles.tileFooterPillGold}>
-                <CachedSurface
-                  borderRadius={radii.pill}
-                  backgroundColor="#FFFFFF"
-                  shadow={LIQUID_SHADOWS.orbGoldSurface}
-                  padTop={5}
-                  padX={7}
-                  padBottom={9}
-                />
                 <Text style={styles.tileLinkTextGold}>{draftBanner ? 'Continuă' : 'Simulări'}</Text>
-                <View style={styles.frontLayer}>
-                  <MiniGlyph name="next" size={13} color={colors.goldDeep} />
-                </View>
+                <MiniGlyph name="next" size={12} color={colors.goldDeep} />
               </View>
             </PressableScale>
           </View>
@@ -937,7 +802,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
 
-  // Full-bleed curved Sapphire-Violet academy canopy
+  // Full-bleed curved Royal-Indigo academy canopy
   canopy: {
     width: '100%',
     borderBottomLeftRadius: 28,
@@ -946,69 +811,6 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     position: 'relative',
     zIndex: 4,
-  },
-  canopyGlowCyan: {
-    position: 'absolute',
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    top: -70,
-    left: -60,
-    backgroundColor: 'rgba(67, 214, 230, 0.2)',
-  },
-  canopyGlowRight: {
-    position: 'absolute',
-    width: 210,
-    height: 210,
-    borderRadius: 105,
-    top: -20,
-    right: -36,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-  },
-  canopyGlowLime: {
-    position: 'absolute',
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    bottom: -80,
-    right: 28,
-    backgroundColor: 'rgba(216, 255, 62, 0.14)',
-  },
-  canopyOrbitArc: {
-    position: 'absolute',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    top: -120,
-    right: -90,
-  },
-  canopyStarA: {
-    position: 'absolute',
-    left: 24,
-    bottom: 24,
-    fontFamily: fonts.display,
-    fontSize: 13,
-    color: 'rgba(216, 255, 62, 0.36)',
-  },
-  canopyGlyphDelta: {
-    position: 'absolute',
-    right: 118,
-    top: 58,
-    fontFamily: fonts.display,
-    fontSize: 28,
-    color: 'rgba(67, 214, 230, 0.18)',
-    transform: [{ rotate: '12deg' }],
-  },
-  canopyGlyphSum: {
-    position: 'absolute',
-    left: '44%',
-    bottom: 12,
-    fontFamily: fonts.display,
-    fontSize: 26,
-    color: 'rgba(255, 255, 255, 0.08)',
-    transform: [{ rotate: '-8deg' }],
   },
   canopyInner: {
     maxWidth: 560,
@@ -1093,7 +895,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: radii.pill,
-    position: 'relative',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
   },
   heroSwitchPill: {
     flexDirection: 'row',
@@ -1101,7 +905,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: radii.pill,
-    position: 'relative',
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
   },
   heroSwitchText: {
     fontFamily: fonts.bodyBold,
@@ -1164,22 +970,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     flexShrink: 0,
   },
-  mascotGlassDisc: {
-    position: 'absolute',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mascotFloorGlow: {
-    position: 'absolute',
-    bottom: 2,
-    width: 56,
-    height: 10,
-    borderRadius: 999,
-    backgroundColor: 'rgba(16, 4, 58, 0.26)',
-  },
 
   scrollContent: {
     flexGrow: 1,
@@ -1188,20 +978,20 @@ const styles = StyleSheet.create({
   page: {
     maxWidth: 560,
     alignSelf: 'center',
-    gap: 13,
+    gap: 12,
   },
 
-  // Flagship 3D Liquid-Glass Quick-Start Quest Card
+  // Tier-1 Primary Ceramic-White Quick-Start Quest Card
   questCardShadow: {
     position: 'relative',
   },
   questCard: {
-    borderRadius: 28,
-    borderWidth: 1.4,
-    borderColor: '#FFFFFF',
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: '#E4DFF2',
     backgroundColor: '#FFFFFF',
     padding: 16,
-    paddingBottom: 20,
+    paddingBottom: 18,
     gap: 11,
     overflow: 'hidden',
     position: 'relative',
@@ -1218,21 +1008,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 11,
+    paddingHorizontal: 10,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
-    position: 'relative',
+    backgroundColor: '#F3EEFF',
+    borderWidth: 1,
+    borderColor: '#E4D9FA',
   },
   questSpark: {
     fontFamily: fonts.display,
-    fontSize: 12,
-    lineHeight: 14,
+    fontSize: 11,
+    lineHeight: 13,
     color: colors.violet,
     zIndex: 2,
   },
   questStatusLabel: {
     fontFamily: fonts.bodyBold,
-    fontSize: 10,
+    fontSize: 9.5,
     letterSpacing: 0.85,
     color: colors.violetDeep,
     includeFontPadding: false,
@@ -1244,7 +1036,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.roseSoft,
     borderWidth: 1,
-    borderColor: '#FAC0CE',
+    borderColor: '#F6CAD6',
   },
   questWrongText: {
     fontFamily: fonts.bodyBold,
@@ -1258,7 +1050,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.goldSoft,
     borderWidth: 1,
-    borderColor: '#F6D778',
+    borderColor: '#F4DFA0',
   },
   questRecordText: {
     fontFamily: fonts.bodyBold,
@@ -1270,14 +1062,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyMedium,
     color: colors.inkSoft,
     fontSize: 13,
-    lineHeight: 17.5,
+    lineHeight: 18,
     zIndex: 2,
   },
   heroCta: {
     minHeight: 54,
     borderRadius: radii.pill,
-    borderWidth: 1.25,
-    borderColor: '#F4FFA6',
+    borderWidth: 1,
+    borderColor: '#FFF0B0',
     backgroundColor: colors.lime,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1292,6 +1084,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -1305,6 +1098,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 17.5,
     lineHeight: 21,
+    letterSpacing: -0.25,
     zIndex: 2,
   },
   heroCtaArrow: {
@@ -1318,17 +1112,17 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
 
-  // Full-width 3D Liquid-Glass AI Practice banner
+  // Tier-2 Clean White AI Practice Row
   practiceCard: {
-    borderRadius: 24,
-    borderWidth: 1.3,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#F4EEFF',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#E4DFF2',
+    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 11,
+    paddingVertical: 12,
     paddingLeft: 14,
-    paddingRight: 13,
+    paddingRight: 12,
     gap: 11,
     overflow: 'hidden',
     position: 'relative',
@@ -1339,20 +1133,22 @@ const styles = StyleSheet.create({
     left: 0,
     top: 12,
     bottom: 12,
-    width: 4.5,
+    width: 4,
     borderTopRightRadius: 4,
     borderBottomRightRadius: 4,
     backgroundColor: colors.violet,
     zIndex: 2,
   },
   practiceIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#F3EEFF',
+    borderWidth: 1,
+    borderColor: '#E3D9FA',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    position: 'relative',
     zIndex: 2,
   },
   practiceCopy: {
@@ -1367,10 +1163,11 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   practiceTitle: {
-    fontFamily: fonts.display,
+    fontFamily: fonts.displaySemi,
     color: colors.ink,
-    fontSize: 17.5,
-    lineHeight: 21,
+    fontSize: 17,
+    lineHeight: 20.5,
+    letterSpacing: -0.2,
   },
   practiceWrongBadge: {
     paddingHorizontal: 8,
@@ -1392,16 +1189,18 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   practiceArrow: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F4F1FA',
+    borderWidth: 1,
+    borderColor: '#E5E0F3',
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
     zIndex: 2,
   },
 
-  // 2-Column 3D Liquid-Glass Hub Cards
+  // Tier-2 Clean 2-Column Hub Cards
   cardsGrid: {
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -1413,9 +1212,10 @@ const styles = StyleSheet.create({
   },
   gridTile: {
     flex: 1,
-    borderRadius: 24,
-    borderWidth: 1.3,
-    borderColor: '#FFFFFF',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#E4DFF2',
+    backgroundColor: '#FFFFFF',
     padding: 14,
     gap: 6,
     overflow: 'hidden',
@@ -1423,26 +1223,36 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   formulasTile: {
-    backgroundColor: '#EBFBFF',
+    backgroundColor: '#FFFFFF',
   },
   examTile: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFFFF',
   },
   tileIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
-    position: 'relative',
     zIndex: 2,
   },
+  tileIconFormulas: {
+    backgroundColor: '#E9F7FA',
+    borderWidth: 1,
+    borderColor: '#CBEBF2',
+  },
+  tileIconExam: {
+    backgroundColor: '#FFF6D8',
+    borderWidth: 1,
+    borderColor: '#F5E1A6',
+  },
   tileTitle: {
-    fontFamily: fonts.display,
+    fontFamily: fonts.displaySemi,
     color: colors.ink,
-    fontSize: 17.5,
-    lineHeight: 21,
+    fontSize: 17,
+    lineHeight: 20.5,
+    letterSpacing: -0.2,
     zIndex: 2,
   },
   tileNote: {
@@ -1455,25 +1265,29 @@ const styles = StyleSheet.create({
   tileFooterPill: {
     marginTop: 'auto',
     alignSelf: 'flex-start',
-    paddingHorizontal: 11,
-    paddingVertical: 5.5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: radii.pill,
+    backgroundColor: '#EDF9FC',
+    borderWidth: 1,
+    borderColor: '#CDECF2',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    position: 'relative',
     zIndex: 2,
   },
   tileFooterPillGold: {
     marginTop: 'auto',
     alignSelf: 'flex-start',
-    paddingHorizontal: 11,
-    paddingVertical: 5.5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: radii.pill,
+    backgroundColor: '#FFF6D8',
+    borderWidth: 1,
+    borderColor: '#F4DFA0',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    position: 'relative',
     zIndex: 2,
   },
   tileLinkText: {

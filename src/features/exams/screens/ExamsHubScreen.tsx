@@ -362,18 +362,6 @@ export function ExamsHubScreen({ navigation, route }: Props) {
 
             <View style={styles.heroMascotWrap}>
               <SpotlightAura size={76} tone="onViolet" active={motionActive} />
-              <View pointerEvents="none" style={styles.mascotGlassDisc}>
-                <CachedSurface
-                  borderRadius={33}
-                  backgroundColor="rgba(255, 255, 255, 0.14)"
-                  borderWidth={1.15}
-                  borderColor="rgba(255, 255, 255, 0.30)"
-                  shadow={LIQUID_SHADOWS.mascotStageSurface}
-                  padTop={9}
-                  padX={11}
-                  padBottom={14}
-                />
-              </View>
               <Mascot pose="cheer" size={78} active={motionActive} />
             </View>
           </View>
@@ -481,7 +469,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
                 >
                   <LinearGradient
                     pointerEvents="none"
-                    colors={['#F2FF82', '#D8FF3E', '#B4EC0C']}
+                    colors={['#FFE278', '#FFC02E', '#EA940A']}
                     start={{ x: 0.08, y: 0 }}
                     end={{ x: 0.92, y: 1 }}
                     style={styles.fill}
@@ -625,7 +613,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
               >
                 <LinearGradient
                   pointerEvents="none"
-                  colors={['#F2FF82', '#D8FF3E', '#B4EC0C']}
+                  colors={['#FFE278', '#FFC02E', '#EA940A']}
                   start={{ x: 0.08, y: 0 }}
                   end={{ x: 0.92, y: 1 }}
                   style={styles.fill}
@@ -927,7 +915,7 @@ export function ExamsHubScreen({ navigation, route }: Props) {
             >
               <LinearGradient
                 pointerEvents="none"
-                colors={['#EEFF7D', '#D8FF3E', '#BBEA1B']}
+                colors={['#FFE278', '#FFC02E', '#EA940A']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.fill}
@@ -1036,7 +1024,7 @@ const styles = StyleSheet.create({
     borderRadius: 95,
     bottom: -75,
     right: 20,
-    backgroundColor: 'rgba(216, 255, 62, 0.16)',
+    backgroundColor: 'rgba(255, 196, 46, 0.16)',
   },
   canopyOrbitArc: {
     position: 'absolute',
@@ -1063,7 +1051,7 @@ const styles = StyleSheet.create({
     bottom: 24,
     fontFamily: fonts.display,
     fontSize: 13,
-    color: 'rgba(216, 255, 62, 0.34)',
+    color: 'rgba(255, 196, 46, 0.34)',
   },
   canopyInner: {
     maxWidth: 560,
@@ -1198,14 +1186,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     flexShrink: 0,
   },
-  mascotGlassDisc: {
-    position: 'absolute',
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
   examPickerWrap: { marginTop: -20, paddingBottom: 6, zIndex: 8 },
   examPickerRow: { gap: 8, alignItems: 'center', paddingTop: 6, paddingBottom: 12 },
@@ -1230,9 +1210,9 @@ const styles = StyleSheet.create({
   page: { width: '100%', alignSelf: 'center', gap: 13 },
 
   simStudioCard: {
-    borderRadius: 28,
-    borderWidth: 1.4,
-    borderColor: '#FFFFFF',
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: '#E4DFF2',
     backgroundColor: '#FFFFFF',
     padding: 16,
     paddingBottom: 20,
@@ -1347,7 +1327,7 @@ const styles = StyleSheet.create({
     minHeight: 54,
     borderRadius: radii.pill,
     borderWidth: 1.25,
-    borderColor: '#F4FFA6',
+    borderColor: '#FFF0B0',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
@@ -1700,7 +1680,7 @@ const styles = StyleSheet.create({
     minHeight: 50,
     borderRadius: radii.pill,
     borderWidth: 1.25,
-    borderColor: '#F4FFA6',
+    borderColor: '#FFF0B0',
     backgroundColor: colors.lime,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1756,7 +1736,7 @@ const styles = StyleSheet.create({
     minHeight: 50,
     borderRadius: radii.pill,
     borderWidth: 1.25,
-    borderColor: '#F4FFA6',
+    borderColor: '#FFF0B0',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,

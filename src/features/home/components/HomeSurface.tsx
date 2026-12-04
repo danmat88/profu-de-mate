@@ -16,7 +16,7 @@ import { bundledImageSource } from '../../../shared/services/bundledImages';
 import { colors, fonts, radii } from '../../../shared/theme';
 import type { FlowMode } from '../../../shared/types';
 import { AppIcon } from '../../../shared/ui/AppIcon';
-import { CachedInsetRelief, CachedOutsetShadow, CachedSurface, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
+import { CachedInsetRelief, CachedOutsetShadow, LIQUID_SHADOWS } from '../../../shared/ui/CachedRelief';
 import { ComicBackdrop } from '../../../shared/ui/ComicBackdrop';
 import { Enter } from '../../../shared/ui/Enter';
 import { IconButton } from '../../../shared/ui/IconButton';
@@ -24,7 +24,7 @@ import { Mascot, type MascotPose } from '../../../shared/ui/Mascot';
 import { MiniGlyph } from '../../../shared/ui/MiniGlyph';
 import { PlayfulLoader } from '../../../shared/ui/PlayfulLoader';
 import { PressableScale } from '../../../shared/ui/PressableScale';
-import { MissionCardBackdrop, type MissionCardTone, ROYAL_HERO_GRADIENT, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
+import { CHECK_HERO_GRADIENT, MissionCardBackdrop, type MissionCardTone, ROYAL_HERO_GRADIENT, RoyalHeroCanopyBackdrop, StudioCardBackdrop } from '../../../shared/ui/RoyalHeroCanopyBackdrop';
 import { SegmentedToggle, type SegmentedOption } from '../../../shared/ui/SegmentedToggle';
 import { SpeechBubble, type SpeechBubbleTone } from '../../../shared/ui/SpeechBubble';
 import { SpotlightAura, type SpotlightAuraTone } from '../../../shared/ui/SpotlightAura';
@@ -85,67 +85,24 @@ type Props = {
 };
 
 const SHADOWS = {
-  headerOutset: '0 4px 8px -1px rgba(20, 4, 66, 0.28)',
-  logoInset: 'inset 0 2px 4px rgba(255, 255, 255, 0.96), inset 0 -3px 5px rgba(82, 24, 210, 0.16)',
-  trackOutset: '0 4px 8px -1px rgba(20, 4, 66, 0.24)',
-  trackInset: 'inset 0 2px 4px rgba(255, 255, 255, 0.48), inset 0 -3px 5px rgba(22, 5, 72, 0.26)',
-  allowanceInset: 'inset 0 2.5px 4px rgba(255, 255, 255, 0.98), inset 0 -4px 7px rgba(102, 58, 214, 0.20)',
-  allowanceInsetPremium: 'inset 0 2.5px 4px rgba(255, 255, 240, 0.98), inset 0 -4px 7px rgba(108, 152, 0, 0.24)',
-  allowanceInsetExhausted: 'inset 0 2.5px 4px rgba(255, 255, 255, 0.98), inset 0 -4px 7px rgba(212, 92, 62, 0.22)',
-  stageOutsetSolve: '0 6px 12px -2px rgba(58, 18, 168, 0.17)',
-  stageOutsetCheck: '0 6px 12px -2px rgba(168, 28, 84, 0.17)',
-  stageInsetSolve: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -6px 12px rgba(108, 66, 216, 0.12)',
-  stageInsetCheck: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -6px 12px rgba(196, 36, 98, 0.12)',
-  eyebrowSolve: '0 2px 5px -1px rgba(72, 26, 184, 0.12), inset 0 1.5px 2.5px rgba(255, 255, 255, 0.98), inset 0 -2px 3.5px rgba(114, 62, 232, 0.13)',
-  eyebrowCheck: '0 2px 5px -1px rgba(180, 26, 86, 0.12), inset 0 1.5px 2.5px rgba(255, 255, 255, 0.98), inset 0 -2px 3.5px rgba(214, 38, 102, 0.13)',
-  eyebrowPending: '0 2px 5px -1px rgba(86, 120, 0, 0.14), inset 0 1.5px 2.5px rgba(255, 255, 255, 0.98), inset 0 -2px 3.5px rgba(110, 154, 0, 0.14)',
-  scopeSolve: '0 2px 5px -1px rgba(72, 26, 184, 0.10), inset 0 1.5px 2.5px rgba(255, 255, 255, 1), inset 0 -2px 3.5px rgba(120, 74, 224, 0.10)',
-  scopeCheck: '0 2px 5px -1px rgba(176, 26, 86, 0.10), inset 0 1.5px 2.5px rgba(255, 255, 255, 1), inset 0 -2px 3.5px rgba(210, 42, 102, 0.10)',
-  scopePending: '0 2px 5px -1px rgba(86, 120, 0, 0.12), inset 0 1.5px 2.5px rgba(255, 255, 255, 1), inset 0 -2px 3.5px rgba(110, 154, 0, 0.12)',
-  lensOutsetSolve: '0 5px 10px -2px rgba(68, 18, 192, 0.32)',
-  lensOutsetCheck: '0 5px 10px -2px rgba(178, 22, 82, 0.32)',
-  lensInset: 'inset 0 3px 6px rgba(255, 255, 255, 0.44), inset 0 -5px 10px rgba(18, 4, 68, 0.44)',
-  lensPlate: '0 3px 6px rgba(20, 4, 66, 0.24), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(96, 48, 220, 0.16)',
-  ctaOutsetSolve: '0 5px 10px -2px rgba(108, 152, 0, 0.36)',
-  ctaOutsetCheck: '0 5px 10px -2px rgba(186, 118, 0, 0.34)',
-  ctaInsetSolve: 'inset 0 3.5px 6px rgba(255, 255, 236, 0.85), inset 0 -5px 9px rgba(80, 116, 0, 0.36)',
-  ctaInsetCheck: 'inset 0 3.5px 6px rgba(255, 252, 232, 0.88), inset 0 -5px 9px rgba(162, 92, 0, 0.34)',
-  ctaBadge: '0 2px 4px rgba(68, 98, 0, 0.18), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(86, 120, 0, 0.14)',
-  ctaArrow: '0 2px 4px rgba(23, 19, 55, 0.24), inset 0 1.5px 2px rgba(255, 255, 255, 0.22), inset 0 -2px 3px rgba(6, 4, 22, 0.4)',
-  splitOutsetCyan: '0 4px 8px -2px rgba(11, 130, 158, 0.19)',
-  splitOutsetAmber: '0 4px 8px -2px rgba(176, 114, 0, 0.19)',
-  splitOutsetDiscard: '0 4px 8px -2px rgba(184, 42, 70, 0.18)',
-  splitInsetCyan: 'inset 0 2.5px 4px rgba(255, 255, 255, 0.98), inset 0 -4px 7px rgba(14, 146, 178, 0.19)',
-  splitInsetAmber: 'inset 0 2.5px 4px rgba(255, 255, 255, 0.98), inset 0 -4px 7px rgba(202, 136, 0, 0.21)',
-  splitInsetDiscard: 'inset 0 2.5px 4px rgba(255, 255, 255, 0.98), inset 0 -4px 7px rgba(204, 62, 74, 0.18)',
-  splitIconCyan: '0 2px 4px rgba(11, 128, 156, 0.13), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(14, 146, 178, 0.12)',
-  splitIconAmber: '0 2px 4px rgba(178, 118, 0, 0.13), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(196, 132, 0, 0.13)',
-  splitIconDiscard: '0 2px 4px rgba(190, 44, 72, 0.12), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(200, 56, 74, 0.12)',
-  questOutsetQuiz: '0 6px 12px -2px rgba(12, 126, 96, 0.18)',
-  questOutsetSetup: '0 6px 12px -2px rgba(180, 114, 0, 0.19)',
-  questOutsetMistakes: '0 6px 12px -2px rgba(192, 28, 86, 0.18)',
-  questOutsetExam: '0 6px 12px -2px rgba(82, 24, 210, 0.19)',
-  questInsetQuiz: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -5px 9px rgba(14, 166, 127, 0.18)',
-  questInsetSetup: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -5px 9px rgba(212, 144, 0, 0.22)',
-  questInsetMistakes: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -5px 9px rgba(214, 34, 92, 0.18)',
-  questInsetExam: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.98), inset 0 -5px 9px rgba(108, 52, 232, 0.18)',
-  questMetaQuiz: '0 2px 5px -1px rgba(12, 126, 96, 0.12), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(14, 166, 127, 0.13)',
-  questMetaSetup: '0 2px 5px -1px rgba(180, 118, 0, 0.13), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(212, 144, 0, 0.15)',
-  questMetaMistakes: '0 2px 5px -1px rgba(196, 30, 88, 0.12), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(214, 34, 92, 0.13)',
-  questMetaExam: '0 2px 5px -1px rgba(82, 24, 210, 0.13), inset 0 1.5px 2px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(114, 62, 232, 0.14)',
-  questInfoQuiz: '0 2px 5px -1px rgba(12, 126, 96, 0.10), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(14, 166, 127, 0.10)',
-  questInfoSetup: '0 2px 5px -1px rgba(180, 118, 0, 0.11), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(212, 144, 0, 0.12)',
-  questInfoMistakes: '0 2px 5px -1px rgba(196, 30, 88, 0.10), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(214, 34, 92, 0.10)',
-  questInfoExam: '0 2px 5px -1px rgba(82, 24, 210, 0.11), inset 0 1.5px 2px rgba(255, 255, 255, 1), inset 0 -2px 3px rgba(114, 62, 232, 0.11)',
-  questOrbQuiz: '0 3px 6px -1px rgba(12, 125, 96, 0.15), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(14, 166, 127, 0.14)',
-  questOrbSetup: '0 3px 6px -1px rgba(181, 116, 0, 0.16), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(212, 144, 0, 0.16)',
-  questOrbMistakes: '0 3px 6px -1px rgba(196, 31, 88, 0.15), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(214, 34, 92, 0.15)',
-  questOrbExam: '0 3px 6px -1px rgba(82, 24, 210, 0.15), inset 0 2px 3px rgba(255, 255, 255, 1), inset 0 -3px 5px rgba(114, 62, 232, 0.15)',
-  questActionQuiz: '0 4px 8px -2px rgba(8, 130, 98, 0.38)',
-  questActionSetup: '0 4px 8px -2px rgba(198, 116, 0, 0.40)',
-  questActionMistakes: '0 4px 8px -2px rgba(192, 20, 74, 0.38)',
-  questActionExam: '0 4px 8px -2px rgba(74, 18, 198, 0.40)',
-  questActionInset: 'inset 0 2.5px 4px rgba(255, 255, 255, 0.48), inset 0 -4px 7px rgba(0, 0, 0, 0.24)',
+  headerOutset: '0 4px 8px -1px rgba(14, 4, 52, 0.24)',
+  logoInset: 'inset 0 1.5px 3px rgba(255, 255, 255, 0.96), inset 0 -2px 4px rgba(34, 18, 92, 0.08)',
+  trackOutset: '0 4px 8px -1px rgba(14, 4, 52, 0.20)',
+  trackInset: 'inset 0 1.5px 3px rgba(255, 255, 255, 0.34), inset 0 -2px 4px rgba(16, 4, 58, 0.20)',
+  allowanceInset: 'inset 0 1.5px 3px rgba(255, 255, 255, 0.98), inset 0 -2.5px 5px rgba(34, 18, 92, 0.08)',
+  allowanceInsetPremium: 'inset 0 1.5px 3px rgba(255, 252, 236, 0.98), inset 0 -2.5px 5px rgba(180, 114, 0, 0.14)',
+  allowanceInsetExhausted: 'inset 0 1.5px 3px rgba(255, 255, 255, 0.98), inset 0 -2.5px 5px rgba(196, 62, 52, 0.14)',
+  stageOutsetSolve: '0 8px 18px -4px rgba(20, 12, 58, 0.13)',
+  stageOutsetCheck: '0 8px 18px -4px rgba(132, 20, 66, 0.13)',
+  stageInsetSolve: 'inset 0 1.5px 3px rgba(255, 255, 255, 0.98), inset 0 -3px 6px rgba(34, 18, 92, 0.04)',
+  stageInsetCheck: 'inset 0 1.5px 3px rgba(255, 255, 255, 0.98), inset 0 -3px 6px rgba(148, 22, 72, 0.05)',
+  lensOutsetSolve: '0 5px 12px -2px rgba(56, 16, 172, 0.28)',
+  lensOutsetCheck: '0 5px 12px -2px rgba(148, 20, 72, 0.28)',
+  lensInset: 'inset 0 2.5px 5px rgba(255, 255, 255, 0.36), inset 0 -4px 8px rgba(16, 4, 58, 0.36)',
+  ctaOutset: '0 6px 13px -2px rgba(182, 110, 0, 0.32)',
+  ctaInset: 'inset 0 2.5px 5px rgba(255, 252, 232, 0.86), inset 0 -4px 8px rgba(168, 92, 0, 0.28)',
+  questOutset: '0 4px 10px -2px rgba(20, 12, 58, 0.08)',
+  questInset: 'inset 0 1.5px 2.5px rgba(255, 255, 255, 0.98), inset 0 -2px 4px rgba(34, 18, 92, 0.03)',
 } as const;
 
 const modeOptions: readonly [SegmentedOption<FlowMode>, SegmentedOption<FlowMode>] = [
@@ -155,9 +112,9 @@ const modeOptions: readonly [SegmentedOption<FlowMode>, SegmentedOption<FlowMode
     subtitle: 'Explică pas cu pas',
     icon: 'scan',
     activeFill: colors.violet,
-    activeGradient: ['#8E49FF', '#6520EC', '#4410B4'],
+    activeGradient: ['#7A42FF', '#581EE6', '#3D10B2'],
     activeText: colors.paper,
-    dotFill: colors.lime,
+    dotFill: colors.gold,
     dotText: colors.ink,
   },
   {
@@ -165,8 +122,8 @@ const modeOptions: readonly [SegmentedOption<FlowMode>, SegmentedOption<FlowMode
     label: 'Verifică',
     subtitle: 'Enunț + rezolvare',
     icon: 'verify',
-    activeFill: '#E63876',
-    activeGradient: ['#FF7B63', '#E63876', '#B5175B'],
+    activeFill: '#C22060',
+    activeGradient: ['#DA3170', '#B61B58', '#8A1044'],
     activeText: colors.paper,
     dotFill: colors.gold,
     dotText: colors.ink,
@@ -1053,12 +1010,12 @@ export const HomeSurface = memo(function HomeSurface({
                   pointerEvents="none"
                   colors={
                     isOfflineAllowance
-                      ? ['#F2FDFF', '#D6F5FE']
+                      ? ['#F2FCFE', '#E2F6FA']
                       : quotaExhausted
-                        ? ['#FFF9F6', '#FFEBE3']
+                        ? ['#FFF9F6', '#FFEDE6']
                         : premiumActive
-                          ? ['#F8FFE6', '#EAFFB5']
-                          : ['#FFFFFF', '#F5F0FF']
+                          ? ['#FFFDF4', '#FFF3CE']
+                          : ['#FFFFFF', '#F7F5FC']
                   }
                   start={{ x: 0.5, y: 0 }}
                   end={{ x: 0.5, y: 1 }}
@@ -1089,7 +1046,7 @@ export const HomeSurface = memo(function HomeSurface({
                     <MiniGlyph
                       name="spark"
                       size={13}
-                      color={isOfflineAllowance ? '#087A96' : premiumActive ? colors.limeDeep : colors.violetDeep}
+                      color={isOfflineAllowance ? '#0D6A7A' : premiumActive ? colors.goldDeep : colors.violetDeep}
                     />
                   )}
                 </View>
@@ -1127,10 +1084,10 @@ export const HomeSurface = memo(function HomeSurface({
                     <LinearGradient
                       colors={
                         quotaExhausted
-                          ? ['#FF8B6E', '#E54B6B']
+                          ? ['#F06A4A', '#CE2B68']
                           : premiumActive
-                            ? ['#B4ED12', '#10B981']
-                            : ['#9652FF', '#581EE0', '#18C4DC']
+                            ? ['#FFB82E', '#E8920A']
+                            : ['#7A42FF', '#581EE6', '#FFB82E']
                       }
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
@@ -1201,37 +1158,14 @@ export const HomeSurface = memo(function HomeSurface({
             >
               <View style={[styles.tutorMascotStage, { width: mascotSize + 4, height: mascotSize + 2 }]}>
                 <SpotlightAura size={spotlightSize} tone={auraTone} active={ambientReady} />
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.mascotGlassDisc,
-                    {
-                      width: Math.round(mascotSize * 0.84),
-                      height: Math.round(mascotSize * 0.84),
-                      borderRadius: Math.round(mascotSize * 0.42),
-                    },
-                  ]}
-                >
-                  <CachedSurface
-                    borderRadius={Math.round(mascotSize * 0.42)}
-                    backgroundColor="rgba(255, 255, 255, 0.14)"
-                    borderWidth={1.15}
-                    borderColor="rgba(255, 255, 255, 0.30)"
-                    shadow={LIQUID_SHADOWS.mascotStageSurface}
-                    padTop={10}
-                    padX={14}
-                    padBottom={20}
-                  />
-                </View>
-                <View pointerEvents="none" style={[styles.mascotFloorGlow, compact && styles.mascotFloorGlowCompact]} />
                 <Animated.View pointerEvents="none" style={[styles.tapSpark, styles.tapSparkTop, sparkTopStyle]}>
-                  <Text accessible={false} style={styles.tapSparkLime}>✦</Text>
-                </Animated.View>
-                <Animated.View pointerEvents="none" style={[styles.tapSpark, styles.tapSparkRight, sparkRightStyle]}>
                   <Text accessible={false} style={styles.tapSparkGold}>✦</Text>
                 </Animated.View>
+                <Animated.View pointerEvents="none" style={[styles.tapSpark, styles.tapSparkRight, sparkRightStyle]}>
+                  <Text accessible={false} style={styles.tapSparkWhite}>✦</Text>
+                </Animated.View>
                 <Animated.View pointerEvents="none" style={[styles.tapSpark, styles.tapSparkLeft, sparkLeftStyle]}>
-                  <Text accessible={false} style={styles.tapSparkCyan}>✦</Text>
+                  <Text accessible={false} style={styles.tapSparkGold}>✦</Text>
                 </Animated.View>
                 <Mascot
                   pose={mascotPose}
@@ -1297,26 +1231,27 @@ export const HomeSurface = memo(function HomeSurface({
                   />
                 </View>
 
-                {/* Top precision studio chips: mode indicator + matched framing pill */}
+                {/* Clean flat editorial mode cue + framing hint (zero competing 3D pill chrome) */}
                 <View style={styles.stageHudBar}>
-                  <View style={styles.stageEyebrowPill}>
-                    <CachedSurface
-                      borderRadius={radii.pill}
-                      backgroundColor={hasPendingAnalysis ? '#F0FFDC' : isCheckTheme ? '#FFF2F6' : '#F7F2FF'}
-                      shadow={hasPendingAnalysis ? SHADOWS.eyebrowPending : isCheckTheme ? SHADOWS.eyebrowCheck : SHADOWS.eyebrowSolve}
-                      padTop={9}
-                      padX={11}
-                      padBottom={14}
-                    />
+                  <View
+                    style={[
+                      styles.stageEyebrowPill,
+                      hasPendingAnalysis
+                        ? styles.stageEyebrowPillPending
+                        : isCheckTheme
+                          ? styles.stageEyebrowPillCheck
+                          : styles.stageEyebrowPillSolve,
+                    ]}
+                  >
                     <Animated.View style={[styles.frontLayer, sparkStyle]}>
                       <View
                         style={[
                           styles.stageEyebrowDot,
                           {
                             backgroundColor: hasPendingAnalysis
-                              ? colors.limeDeep
+                              ? colors.mint
                               : isCheckTheme
-                                ? '#D92567'
+                                ? '#C82262'
                                 : colors.violet,
                           },
                         ]}
@@ -1342,37 +1277,27 @@ export const HomeSurface = memo(function HomeSurface({
                   </View>
 
                   {!isVeryNarrow ? (
-                    <View style={styles.hudScopeChip}>
-                      <CachedSurface
-                        borderRadius={radii.pill}
-                        backgroundColor="#FFFFFF"
-                        shadow={hasPendingAnalysis ? SHADOWS.scopePending : isCheckTheme ? SHADOWS.scopeCheck : SHADOWS.scopeSolve}
-                        padTop={9}
-                        padX={11}
-                        padBottom={14}
-                      />
-                      <Text
-                        maxFontSizeMultiplier={1.1}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.8}
-                        style={[
-                          styles.hudScopeHint,
-                          isCheckTheme && styles.hudScopeHintCheck,
-                          hasPendingAnalysis && styles.hudScopeHintPending,
-                        ]}
-                      >
-                        {hasPendingAnalysis
-                          ? 'În\u00A0fundal'
-                          : isSolve
-                            ? 'Doar\u00A0enunțul'
-                            : 'Enunț\u00A0+\u00A0rezolvare'}
-                      </Text>
-                    </View>
+                    <Text
+                      maxFontSizeMultiplier={1.1}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      style={[
+                        styles.hudScopeHint,
+                        isCheckTheme && styles.hudScopeHintCheck,
+                        hasPendingAnalysis && styles.hudScopeHintPending,
+                      ]}
+                    >
+                      {hasPendingAnalysis
+                        ? 'În\u00A0fundal'
+                        : isSolve
+                          ? 'Doar\u00A0enunțul'
+                          : 'Enunț\u00A0+\u00A0rezolvare'}
+                    </Text>
                   ) : null}
                 </View>
 
-                {/* Horizontal Optical Studio Stage — crisp glass lens + zero overlap */}
+                {/* Horizontal Optical Studio Stage — crisp lens + sharp typographic hierarchy */}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={hasPendingAnalysis ? 'Revino la analiza în curs' : 'Deschide camera din cadru'}
@@ -1390,34 +1315,34 @@ export const HomeSurface = memo(function HomeSurface({
                       style={[
                         styles.lensAuraRing,
                         compact && styles.lensAuraRingCompact,
-                        { borderColor: isCheckTheme ? '#FFB53D' : '#18C4DC' },
+                        { borderColor: isCheckTheme ? '#E05484' : '#8A5CFF' },
                         lensHaloStyle,
                       ]}
                     />
                     <View style={[styles.lensBoxShadow, compact && styles.lensBoxCompact]}>
                       <CachedOutsetShadow
-                        borderRadius={compact ? 18 : 24}
+                        borderRadius={compact ? 18 : 22}
                         shadow={isCheckTheme ? SHADOWS.lensOutsetCheck : SHADOWS.lensOutsetSolve}
-                        padTop={14}
-                        padX={18}
-                        padBottom={24}
+                        padTop={12}
+                        padX={16}
+                        padBottom={20}
                       />
                       <View style={[styles.lensBox, compact && styles.lensBoxCompact]}>
                         <LinearGradient
-                          colors={['#8B47FF', '#621EEB', '#400EB0']}
+                          colors={['#763CFF', '#531BD8', '#380E9E']}
                           start={{ x: 0.1, y: 0 }}
                           end={{ x: 0.9, y: 1 }}
                           style={styles.fill}
                         />
                         <Animated.View pointerEvents="none" style={[styles.fill, checkGradientStyle]}>
                           <LinearGradient
-                            colors={['#FF7B62', '#E53574', '#AD1455']}
+                            colors={['#D82D6E', '#AE1753', '#800D3F']}
                             start={{ x: 0.1, y: 0 }}
                             end={{ x: 0.9, y: 1 }}
                             style={styles.fill}
                           />
                         </Animated.View>
-                        <CachedInsetRelief borderRadius={compact ? 18 : 24} shadow={SHADOWS.lensInset} zIndex={1} />
+                        <CachedInsetRelief borderRadius={compact ? 18 : 22} shadow={SHADOWS.lensInset} zIndex={1} />
                         <View pointerEvents="none" style={[styles.lensLiveDot, { backgroundColor: cornerColor }]} />
 
                         <View pointerEvents="none" style={[styles.corner, styles.cornerTL, { borderColor: cornerColor }]} />
@@ -1426,27 +1351,17 @@ export const HomeSurface = memo(function HomeSurface({
                         <View pointerEvents="none" style={[styles.corner, styles.cornerBR, { borderColor: cornerColor }]} />
 
                         <Animated.View pointerEvents="none" style={[styles.lensIconPlate, compact && styles.lensIconPlateCompact, medallionAnimated]}>
-                          <CachedSurface
-                            borderRadius={compact ? 13 : 18}
-                            backgroundColor="#FFFFFF"
-                            shadow={SHADOWS.lensPlate}
-                            padTop={10}
-                            padX={12}
-                            padBottom={16}
+                          <AppIcon
+                            name={isWrittenPending ? 'practice' : isSolve ? 'scan' : 'verify'}
+                            size={compact ? 30 : isVeryNarrow ? 38 : 42}
                           />
-                          <View style={styles.frontLayer}>
-                            <AppIcon
-                              name={isWrittenPending ? 'practice' : isSolve ? 'scan' : 'verify'}
-                              size={compact ? 30 : isVeryNarrow ? 38 : 44}
-                            />
-                          </View>
                         </Animated.View>
 
                         <Animated.View pointerEvents="none" style={[styles.scanBeamWrap, beamStyle]}>
                           <View
                             style={[
                               styles.scanBeamHalo,
-                              { backgroundColor: isCheckTheme ? 'rgba(255,212,71,0.44)' : 'rgba(216,255,62,0.44)' },
+                              { backgroundColor: 'rgba(255, 196, 46, 0.42)' },
                             ]}
                           />
                           <View style={[styles.scanBeam, { backgroundColor: cornerColor }]} />
@@ -1484,7 +1399,7 @@ export const HomeSurface = memo(function HomeSurface({
                   </View>
                 </Pressable>
 
-                {/* Unified Bottom Studio Controls inside Photo Card: Radiant Shutter CTA + Airy Light Galerie & Scrie */}
+                {/* Clear Visual Hierarchy: Dominant Warm-Gold Camera CTA + Calm Neutral Secondary Inputs */}
                 <View style={[styles.monolithControls, compact && styles.monolithControlsCompact]}>
                   <PressableScale
                     accessibilityRole="button"
@@ -1503,7 +1418,7 @@ export const HomeSurface = memo(function HomeSurface({
                     backdrop={(
                       <CachedOutsetShadow
                         borderRadius={radii.pill}
-                        shadow={isCheckTheme ? SHADOWS.ctaOutsetCheck : SHADOWS.ctaOutsetSolve}
+                        shadow={SHADOWS.ctaOutset}
                         padTop={14}
                         padX={18}
                         padBottom={24}
@@ -1512,34 +1427,23 @@ export const HomeSurface = memo(function HomeSurface({
                     style={styles.captureCtaShadow}
                     contentStyle={[
                       styles.captureCta,
-                      isCheckTheme && styles.captureCtaCheck,
                       compact && styles.captureCtaCompact,
                     ]}
                   >
                     <LinearGradient
-                      colors={isCheckTheme ? ['#FFE98A', '#FFD04A', '#F4AA1C'] : ['#F2FF82', '#D8FF3E', '#B5EB0A']}
+                      colors={['#FFE278', '#FFC02E', '#EA940A']}
                       start={{ x: 0.06, y: 0 }}
                       end={{ x: 0.94, y: 1 }}
                       style={styles.fill}
                     />
                     <CachedInsetRelief
                       borderRadius={radii.pill}
-                      shadow={isCheckTheme ? SHADOWS.ctaInsetCheck : SHADOWS.ctaInsetSolve}
+                      shadow={SHADOWS.ctaInset}
                       zIndex={1}
                     />
                     <Animated.View pointerEvents="none" style={[styles.ctaSweep, ctaSheenStyle]} />
                     <View style={[styles.ctaIconBadge, compact && styles.ctaIconBadgeCompact]}>
-                      <CachedSurface
-                        borderRadius={compact ? 14 : 17}
-                        backgroundColor={colors.paper}
-                        shadow={SHADOWS.ctaBadge}
-                        padTop={7}
-                        padX={8}
-                        padBottom={11}
-                      />
-                      <View style={styles.frontLayer}>
-                        <AppIcon name={hasPendingAnalysis ? 'scan' : 'camera'} size={compact ? 22 : 26} />
-                      </View>
+                      <AppIcon name={hasPendingAnalysis ? 'scan' : 'camera'} size={compact ? 22 : 25} />
                     </View>
                     <Text
                       maxFontSizeMultiplier={1.3}
@@ -1557,17 +1461,7 @@ export const HomeSurface = memo(function HomeSurface({
                         arrowStyle,
                       ]}
                     >
-                      <CachedSurface
-                        borderRadius={compact ? 14 : 17}
-                        backgroundColor={colors.ink}
-                        shadow={SHADOWS.ctaArrow}
-                        padTop={7}
-                        padX={8}
-                        padBottom={11}
-                      />
-                      <View style={styles.frontLayer}>
-                        <MiniGlyph name="next" size={compact ? 14 : 16} color={colors.paper} />
-                      </View>
+                      <MiniGlyph name="next" size={compact ? 14 : 16} color={colors.paper} />
                     </Animated.View>
                   </PressableScale>
 
@@ -1581,30 +1475,11 @@ export const HomeSurface = memo(function HomeSurface({
                         pressedScale={0.97}
                         haptic="light"
                         onPress={onDiscardPending}
-                        backdrop={(
-                          <CachedOutsetShadow
-                            borderRadius={compact ? 14 : 18}
-                            shadow={SHADOWS.splitOutsetDiscard}
-                            padTop={12}
-                            padX={15}
-                            padBottom={20}
-                          />
-                        )}
                         style={styles.splitSlotWrap}
                         contentStyle={[styles.splitPill, styles.splitPillDiscard, compact && styles.splitPillCompact]}
                       >
-                        <View style={[styles.splitIconWrap, compact && styles.splitIconWrapCompact]}>
-                          <CachedSurface
-                            borderRadius={compact ? 9 : 12}
-                            backgroundColor="#FFF9F8"
-                            shadow={SHADOWS.splitIconDiscard}
-                            padTop={7}
-                            padX={8}
-                            padBottom={11}
-                          />
-                          <View style={styles.frontLayer}>
-                            <MiniGlyph name="close" size={compact ? 14 : 16} color={colors.berryDeep} />
-                          </View>
+                        <View style={[styles.splitIconWrap, styles.splitIconWrapDiscard, compact && styles.splitIconWrapCompact]}>
+                          <MiniGlyph name="close" size={compact ? 14 : 16} color={colors.berryDeep} />
                         </View>
                         <View style={styles.splitCopy}>
                           <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.splitTitle, styles.discardTitle, compact && styles.splitTitleCompact]}>
@@ -1616,14 +1491,6 @@ export const HomeSurface = memo(function HomeSurface({
                             </Text>
                           ) : null}
                         </View>
-                        <LinearGradient
-                          pointerEvents="none"
-                          colors={['#FFF9F7', '#FFE8E3']}
-                          start={{ x: 0.5, y: 0 }}
-                          end={{ x: 0.5, y: 1 }}
-                          style={[styles.fill, styles.behind]}
-                        />
-                        <CachedInsetRelief borderRadius={compact ? 13 : 17} shadow={SHADOWS.splitInsetDiscard} zIndex={1} />
                       </PressableScale>
 
                       <PressableScale
@@ -1634,49 +1501,22 @@ export const HomeSurface = memo(function HomeSurface({
                         pressedScale={0.97}
                         haptic="light"
                         onPress={onNotebook}
-                        backdrop={(
-                          <CachedOutsetShadow
-                            borderRadius={compact ? 14 : 18}
-                            shadow={SHADOWS.splitOutsetCyan}
-                            padTop={12}
-                            padX={15}
-                            padBottom={20}
-                          />
-                        )}
                         style={styles.splitSlotWrap}
-                        contentStyle={[styles.splitPill, styles.splitPillCyan, compact && styles.splitPillCompact]}
+                        contentStyle={[styles.splitPill, compact && styles.splitPillCompact]}
                       >
                         <View style={[styles.splitIconWrap, compact && styles.splitIconWrapCompact]}>
-                          <CachedSurface
-                            borderRadius={compact ? 9 : 12}
-                            backgroundColor="#FFFFFF"
-                            shadow={SHADOWS.splitIconCyan}
-                            padTop={7}
-                            padX={8}
-                            padBottom={11}
-                          />
-                          <View style={styles.frontLayer}>
-                            <AppIcon name="notebook" size={compact ? 21 : 25} />
-                          </View>
+                          <AppIcon name="notebook" size={compact ? 21 : 24} />
                         </View>
                         <View style={styles.splitCopy}>
                           <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.splitTitle, compact && styles.splitTitleCompact]}>
                             Caiet
                           </Text>
                           {!compact ? (
-                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={[styles.splitNote, styles.splitNoteCyan]}>
+                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={styles.splitNote}>
                               {(savedCountLabel ?? 'Lecții salvate').replace(/ /g, '\u00A0')}
                             </Text>
                           ) : null}
                         </View>
-                        <LinearGradient
-                          pointerEvents="none"
-                          colors={['#F7FEFF', '#E2F8FE']}
-                          start={{ x: 0.5, y: 0 }}
-                          end={{ x: 0.5, y: 1 }}
-                          style={[styles.fill, styles.behind]}
-                        />
-                        <CachedInsetRelief borderRadius={compact ? 13 : 17} shadow={SHADOWS.splitInsetCyan} zIndex={1} />
                       </PressableScale>
                     </View>
                   ) : (
@@ -1690,53 +1530,26 @@ export const HomeSurface = memo(function HomeSurface({
                         pressedScale={0.97}
                         haptic="light"
                         onPress={onGallery}
-                        backdrop={(
-                          <CachedOutsetShadow
-                            borderRadius={compact ? 14 : 18}
-                            shadow={SHADOWS.splitOutsetCyan}
-                            padTop={12}
-                            padX={15}
-                            padBottom={20}
-                          />
-                        )}
                         style={styles.splitSlotWrap}
-                        contentStyle={[styles.splitPill, styles.splitPillCyan, compact && styles.splitPillCompact]}
+                        contentStyle={[styles.splitPill, compact && styles.splitPillCompact]}
                       >
                         <View style={[styles.splitIconWrap, compact && styles.splitIconWrapCompact]}>
-                          <CachedSurface
-                            borderRadius={compact ? 9 : 12}
-                            backgroundColor="#FFFFFF"
-                            shadow={SHADOWS.splitIconCyan}
-                            padTop={7}
-                            padX={8}
-                            padBottom={11}
-                          />
-                          <View style={styles.frontLayer}>
-                            {galleryBusy ? (
-                              <PlayfulLoader micro />
-                            ) : (
-                              <AppIcon name="gallery" size={compact ? 22 : 26} />
-                            )}
-                          </View>
+                          {galleryBusy ? (
+                            <PlayfulLoader micro />
+                          ) : (
+                            <AppIcon name="gallery" size={compact ? 22 : 25} />
+                          )}
                         </View>
                         <View style={styles.splitCopy}>
                           <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.splitTitle, compact && styles.splitTitleCompact]}>
                             Galerie
                           </Text>
                           {!compact ? (
-                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={[styles.splitNote, styles.splitNoteCyan]}>
+                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={styles.splitNote}>
                               {isSolve ? 'Poză\u00A0cu\u00A0enunțul' : 'Enunț\u00A0+\u00A0pașii\u00A0tăi'}
                             </Text>
                           ) : null}
                         </View>
-                        <LinearGradient
-                          pointerEvents="none"
-                          colors={['#F7FEFF', '#E2F8FE']}
-                          start={{ x: 0.5, y: 0 }}
-                          end={{ x: 0.5, y: 1 }}
-                          style={[styles.fill, styles.behind]}
-                        />
-                        <CachedInsetRelief borderRadius={compact ? 13 : 17} shadow={SHADOWS.splitInsetCyan} zIndex={1} />
                       </PressableScale>
 
                       <PressableScale
@@ -1748,49 +1561,22 @@ export const HomeSurface = memo(function HomeSurface({
                         pressedScale={0.97}
                         haptic="light"
                         onPress={onMath}
-                        backdrop={(
-                          <CachedOutsetShadow
-                            borderRadius={compact ? 14 : 18}
-                            shadow={SHADOWS.splitOutsetAmber}
-                            padTop={12}
-                            padX={15}
-                            padBottom={20}
-                          />
-                        )}
                         style={styles.splitSlotWrap}
-                        contentStyle={[styles.splitPill, styles.splitPillAmber, compact && styles.splitPillCompact]}
+                        contentStyle={[styles.splitPill, compact && styles.splitPillCompact]}
                       >
                         <View style={[styles.splitIconWrap, compact && styles.splitIconWrapCompact]}>
-                          <CachedSurface
-                            borderRadius={compact ? 9 : 12}
-                            backgroundColor="#FFFFFF"
-                            shadow={SHADOWS.splitIconAmber}
-                            padTop={7}
-                            padX={8}
-                            padBottom={11}
-                          />
-                          <View style={styles.frontLayer}>
-                            <AppIcon name="practice" size={compact ? 22 : 26} />
-                          </View>
+                          <AppIcon name="practice" size={compact ? 22 : 25} />
                         </View>
                         <View style={styles.splitCopy}>
                           <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.splitTitle, compact && styles.splitTitleCompact]}>
                             Scrie
                           </Text>
                           {!compact ? (
-                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={[styles.splitNote, styles.splitNoteAmber]}>
+                            <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.74} style={styles.splitNote}>
                               {isSolve ? 'Scrie\u00A0enunțul' : 'Enunț\u00A0+\u00A0soluția\u00A0ta'}
                             </Text>
                           ) : null}
                         </View>
-                        <LinearGradient
-                          pointerEvents="none"
-                          colors={['#FFFDF6', '#FFF1C7']}
-                          start={{ x: 0.5, y: 0 }}
-                          end={{ x: 0.5, y: 1 }}
-                          style={[styles.fill, styles.behind]}
-                        />
-                        <CachedInsetRelief borderRadius={compact ? 13 : 17} shadow={SHADOWS.splitInsetAmber} zIndex={1} />
                       </PressableScale>
                     </View>
                   )}
@@ -1799,7 +1585,7 @@ export const HomeSurface = memo(function HomeSurface({
             </Animated.View>
           </Enter>
 
-          {/* Flagship 2-Row Luminous Quest Showcase Card for Simulare în pauză / Alege clasa / Repetă greșelile / Antrenament */}
+          {/* Restrained Tier-2 Secondary Strip (clearly subordinate to the Tier-1 Photo Studio Card) */}
           <View style={styles.questWrap}>
             {embedded && (hasPausedExam || onQuickPractice || showTrackSetupBanner) ? (
               <Enter
@@ -1824,7 +1610,7 @@ export const HomeSurface = memo(function HomeSurface({
                   accessibilityState={{ disabled: galleryBusy }}
                   disabled={galleryBusy}
                   dimWhenDisabled={false}
-                  pressedScale={0.975}
+                  pressedScale={0.98}
                   haptic="medium"
                   onPress={
                     hasPausedExam
@@ -1835,190 +1621,98 @@ export const HomeSurface = memo(function HomeSurface({
                   }
                   backdrop={(
                     <CachedOutsetShadow
-                      borderRadius={compact ? 19 : 26}
-                      shadow={
-                        questTone === 'exam'
-                          ? SHADOWS.questOutsetExam
-                          : questTone === 'setup'
-                            ? SHADOWS.questOutsetSetup
-                            : questTone === 'mistakes'
-                              ? SHADOWS.questOutsetMistakes
-                              : SHADOWS.questOutsetQuiz
-                      }
-                      padTop={16}
-                      padX={20}
-                      padBottom={28}
+                      borderRadius={compact ? 18 : 22}
+                      shadow={SHADOWS.questOutset}
+                      padTop={12}
+                      padX={16}
+                      padBottom={20}
                     />
                   )}
                   style={styles.questShadow}
                   contentStyle={[
                     styles.questCard,
-                    questTone === 'exam'
-                      ? styles.questCardExam
-                      : questTone === 'setup'
-                        ? styles.questCardSetup
-                        : questTone === 'mistakes' && styles.questCardMistakes,
                     compact && styles.questCardCompact,
                   ]}
                 >
                   <View pointerEvents="none" style={[styles.questCardClip, compact && styles.questCardClipCompact]}>
                     <MissionCardBackdrop tone={questTone} />
                     <CachedInsetRelief
-                      borderRadius={compact ? 18 : 25}
-                      shadow={
-                        questTone === 'exam'
-                          ? SHADOWS.questInsetExam
-                          : questTone === 'setup'
-                            ? SHADOWS.questInsetSetup
-                            : questTone === 'mistakes'
-                              ? SHADOWS.questInsetMistakes
-                              : SHADOWS.questInsetQuiz
-                      }
+                      borderRadius={compact ? 17 : 21}
+                      shadow={SHADOWS.questInset}
                       zIndex={1}
                     />
                   </View>
-
-                  {!compact ? (
-                    <View style={styles.questMetaRow}>
-                      <View style={styles.questMetaPill}>
-                        <CachedSurface
-                          borderRadius={radii.pill}
-                          backgroundColor={
-                            questTone === 'exam'
-                              ? '#EFE8FF'
-                              : questTone === 'setup'
-                                ? '#FFF5DA'
-                                : questTone === 'mistakes'
-                                  ? '#FFEBF0'
-                                  : '#E8FAF4'
-                          }
-                          shadow={
-                            questTone === 'exam'
-                              ? SHADOWS.questMetaExam
-                              : questTone === 'setup'
-                                ? SHADOWS.questMetaSetup
-                                : questTone === 'mistakes'
-                                  ? SHADOWS.questMetaMistakes
-                                  : SHADOWS.questMetaQuiz
-                          }
-                          padTop={9}
-                          padX={11}
-                          padBottom={14}
-                        />
-                        <Text
-                          accessible={false}
-                          style={[
-                            styles.questMetaSpark,
-                            questTone === 'exam'
-                              ? styles.questMetaSparkExam
-                              : questTone === 'setup'
-                                ? styles.questMetaSparkSetup
-                                : questTone === 'mistakes' && styles.questMetaSparkMistakes,
-                          ]}
-                        >
-                          {questTone === 'exam' ? '⏸' : '✦'}
-                        </Text>
-                        <Text
-                          maxFontSizeMultiplier={1.08}
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.74}
-                          style={[
-                            styles.questMetaLabel,
-                            questTone === 'exam'
-                              ? styles.questMetaLabelExam
-                              : questTone === 'setup'
-                                ? styles.questMetaLabelSetup
-                                : questTone === 'mistakes' && styles.questMetaLabelMistakes,
-                          ]}
-                        >
-                          {questTone === 'exam'
-                            ? 'SIMULARE\u00A0ÎN\u00A0PAUZĂ'
-                            : questTone === 'setup'
-                              ? 'PERSONALIZARE'
-                              : questTone === 'mistakes'
-                                ? 'RECAPITULARE'
-                                : 'ANTRENAMENT\u00A0RAPID'}
-                        </Text>
-                      </View>
-
-                      <View style={styles.questInfoPill}>
-                        <CachedSurface
-                          borderRadius={radii.pill}
-                          backgroundColor="#FFFFFF"
-                          shadow={
-                            questTone === 'exam'
-                              ? SHADOWS.questInfoExam
-                              : questTone === 'setup'
-                                ? SHADOWS.questInfoSetup
-                                : questTone === 'mistakes'
-                                  ? SHADOWS.questInfoMistakes
-                                  : SHADOWS.questInfoQuiz
-                          }
-                          padTop={9}
-                          padX={11}
-                          padBottom={14}
-                        />
-                        <Text
-                          maxFontSizeMultiplier={1.08}
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.78}
-                          style={[
-                            styles.questInfoText,
-                            questTone === 'exam'
-                              ? styles.questInfoTextExam
-                              : questTone === 'setup'
-                                ? styles.questInfoTextSetup
-                                : questTone === 'mistakes' && styles.questInfoTextMistakes,
-                          ]}
-                        >
-                          {questTone === 'exam' && pausedExam
-                            ? `${pausedExam.answered}/${pausedExam.total}\u00A0·\u00A0⏱\u00A0${pausedExam.remaining}`
-                            : questTone === 'setup'
-                              ? 'V–XII\u00A0·\u00A0EN\u00A0·\u00A0BAC'
-                              : questTone === 'mistakes'
-                                ? `${wrongCount}\u00A0${wrongCount === 1 ? 'greșeală' : 'greșeli'}`
-                                : '5\u00A0întrebări\u00A0·\u00A0offline'}
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.questLeftRail,
+                      questTone === 'exam'
+                        ? styles.questLeftRailExam
+                        : questTone === 'setup'
+                          ? styles.questLeftRailSetup
+                          : questTone === 'mistakes'
+                            ? styles.questLeftRailMistakes
+                            : styles.questLeftRailQuiz,
+                    ]}
+                  />
 
                   <View style={styles.questMainRow}>
-                    <View style={[styles.questIconOrb, compact && styles.questIconOrbCompact]}>
-                      <CachedSurface
-                        borderRadius={compact ? 12 : 16}
-                        backgroundColor="#FFFFFF"
-                        shadow={
+                    <View
+                      style={[
+                        styles.questIconOrb,
+                        questTone === 'exam'
+                          ? styles.questIconOrbExam
+                          : questTone === 'setup'
+                            ? styles.questIconOrbSetup
+                            : questTone === 'mistakes'
+                              ? styles.questIconOrbMistakes
+                              : styles.questIconOrbQuiz,
+                        compact && styles.questIconOrbCompact,
+                      ]}
+                    >
+                      <AppIcon
+                        name={
                           questTone === 'exam'
-                            ? SHADOWS.questOrbExam
+                            ? 'trophy'
                             : questTone === 'setup'
-                              ? SHADOWS.questOrbSetup
+                              ? 'class'
                               : questTone === 'mistakes'
-                                ? SHADOWS.questOrbMistakes
-                                : SHADOWS.questOrbQuiz
+                                ? 'retake'
+                                : 'test'
                         }
-                        padTop={9}
-                        padX={11}
-                        padBottom={15}
+                        size={compact ? 22 : 27}
                       />
-                      <View style={styles.frontLayer}>
-                        <AppIcon
-                          name={
-                            questTone === 'exam'
-                              ? 'trophy'
-                              : questTone === 'setup'
-                                ? 'class'
-                                : questTone === 'mistakes'
-                                  ? 'retake'
-                                  : 'test'
-                          }
-                          size={compact ? 23 : 30}
-                        />
-                      </View>
                     </View>
                     <View style={styles.questCopy}>
+                      {!compact ? (
+                        <View style={styles.questEyebrowRow}>
+                          <Text
+                            maxFontSizeMultiplier={1.08}
+                            numberOfLines={1}
+                            style={[
+                              styles.questEyebrowInline,
+                              questTone === 'exam'
+                                ? styles.questMetaLabelExam
+                                : questTone === 'setup'
+                                  ? styles.questMetaLabelSetup
+                                  : questTone === 'mistakes' && styles.questMetaLabelMistakes,
+                            ]}
+                          >
+                            {questTone === 'exam'
+                              ? 'SIMULARE ÎN PAUZĂ'
+                              : questTone === 'setup'
+                                ? 'PERSONALIZARE · V–XII · EN · BAC'
+                                : questTone === 'mistakes'
+                                  ? `RECAPITULARE · ${wrongCount} ${wrongCount === 1 ? 'GREȘEALĂ' : 'GREȘELI'}`
+                                  : 'ANTRENAMENT · 5 ÎNTREBĂRI'}
+                          </Text>
+                          {questTone === 'exam' && pausedExam ? (
+                            <Text maxFontSizeMultiplier={1.08} numberOfLines={1} style={styles.questExamMeta}>
+                              {`${pausedExam.answered}/${pausedExam.total}\u00A0·\u00A0⏱\u00A0${pausedExam.remaining}`}
+                            </Text>
+                          ) : null}
+                        </View>
+                      ) : null}
                       <Text
                         maxFontSizeMultiplier={1.25}
                         numberOfLines={1}
@@ -2026,11 +1720,6 @@ export const HomeSurface = memo(function HomeSurface({
                         minimumFontScale={0.82}
                         style={[
                           styles.questTitle,
-                          questTone === 'exam'
-                            ? styles.questTitleExam
-                            : questTone === 'setup'
-                              ? styles.questTitleSetup
-                              : questTone === 'mistakes' && styles.questTitleMistakes,
                           compact && styles.questTitleCompact,
                         ]}
                       >
@@ -2043,7 +1732,7 @@ export const HomeSurface = memo(function HomeSurface({
                               : 'Antrenament fulger'}
                       </Text>
                       {!compact ? (
-                        <Text maxFontSizeMultiplier={1.2} style={styles.questNote}>
+                        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.questNote}>
                           {questTone === 'exam' && pausedExam
                             ? `${pausedExam.guideTitle} · ${pausedExam.scopeTitle}`
                             : questTone === 'setup'
@@ -2051,75 +1740,61 @@ export const HomeSurface = memo(function HomeSurface({
                               : questTone === 'mistakes'
                                 ? 'Reia rapid exercițiile greșite'
                                 : studyTrackLabel
-                                  ? `Test fulger · ${studyTrackLabel}`
+                                  ? `Test rapid · ${studyTrackLabel}`
                                   : 'Grilă și răspuns scurt, cu explicații'}
                         </Text>
                       ) : null}
                     </View>
-                    <View style={styles.questActionShadow}>
-                      <CachedOutsetShadow
-                        borderRadius={radii.pill}
-                        shadow={
-                          questTone === 'exam'
-                            ? SHADOWS.questActionExam
-                            : questTone === 'setup'
-                              ? SHADOWS.questActionSetup
-                              : questTone === 'mistakes'
-                                ? SHADOWS.questActionMistakes
-                                : SHADOWS.questActionQuiz
-                        }
-                        padTop={11}
-                        padX={14}
-                        padBottom={19}
-                      />
-                      <View
+                    <View
+                      style={[
+                        styles.questActionPill,
+                        questTone === 'exam'
+                          ? styles.questActionPillExam
+                          : questTone === 'setup'
+                            ? styles.questActionPillSetup
+                            : questTone === 'mistakes'
+                              ? styles.questActionPillMistakes
+                              : styles.questActionPillQuiz,
+                        compact && styles.questActionPillCompact,
+                      ]}
+                    >
+                      <Text
+                        maxFontSizeMultiplier={1.1}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
                         style={[
-                          styles.questActionPill,
+                          styles.questActionText,
                           questTone === 'exam'
-                            ? styles.questActionPillExam
+                            ? styles.questActionTextExam
                             : questTone === 'setup'
-                              ? styles.questActionPillSetup
+                              ? styles.questActionTextSetup
                               : questTone === 'mistakes'
-                                ? styles.questActionPillMistakes
-                                : styles.questActionPillQuiz,
-                          compact && styles.questActionPillCompact,
+                                ? styles.questActionTextMistakes
+                                : styles.questActionTextQuiz,
                         ]}
                       >
-                        <LinearGradient
-                          pointerEvents="none"
-                          colors={
-                            questTone === 'exam'
-                              ? ['#8B46FF', '#6722EE', '#4710B8']
-                              : questTone === 'setup'
-                                ? ['#FFB42E', '#EB8A00', '#D46E00']
-                                : questTone === 'mistakes'
-                                  ? ['#FF5280', '#DF215A', '#BF1449']
-                                  : ['#16C898', '#0CA37B', '#078262']
-                          }
-                          start={{ x: 0.1, y: 0 }}
-                          end={{ x: 0.9, y: 1 }}
-                          style={styles.fill}
-                        />
-                        <CachedInsetRelief borderRadius={radii.pill} shadow={SHADOWS.questActionInset} zIndex={1} />
-                        <Text
-                          maxFontSizeMultiplier={1.1}
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.8}
-                          style={styles.questActionText}
-                        >
-                          {questTone === 'exam'
-                            ? 'Continuă'
+                        {questTone === 'exam'
+                          ? 'Continuă'
+                          : questTone === 'setup'
+                            ? 'Alege'
+                            : questTone === 'mistakes'
+                              ? 'Reia'
+                              : 'Începe'}
+                      </Text>
+                      <MiniGlyph
+                        name="next"
+                        size={compact ? 11 : 12}
+                        color={
+                          questTone === 'exam'
+                            ? colors.violetDeep
                             : questTone === 'setup'
-                              ? 'Alege'
+                              ? colors.goldDeep
                               : questTone === 'mistakes'
-                                ? 'Reia'
-                                : 'Începe'}
-                        </Text>
-                        <View style={styles.frontLayer}>
-                          <MiniGlyph name="next" size={compact ? 11 : 12} color={colors.paper} />
-                        </View>
-                      </View>
+                                ? colors.berryDeep
+                                : colors.mintDeep
+                        }
+                      />
                     </View>
                   </View>
                 </PressableScale>
@@ -2131,54 +1806,45 @@ export const HomeSurface = memo(function HomeSurface({
                 <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={savedCountLabel ? `Deschide caietul cu ${savedCountLabel} salvate` : 'Deschide caietul cu lecții salvate'}
-                  pressedScale={0.975}
+                  pressedScale={0.98}
                   haptic="selection"
                   onPress={onNotebook}
                   backdrop={(
                     <CachedOutsetShadow
-                      borderRadius={compact ? 19 : 26}
-                      shadow={SHADOWS.questOutsetQuiz}
-                      padTop={16}
-                      padX={20}
-                      padBottom={28}
+                      borderRadius={compact ? 18 : 22}
+                      shadow={SHADOWS.questOutset}
+                      padTop={12}
+                      padX={16}
+                      padBottom={20}
                     />
                   )}
                   style={styles.questShadow}
                   contentStyle={[styles.questCard, compact && styles.questCardCompact]}
                 >
                   <View pointerEvents="none" style={[styles.questCardClip, compact && styles.questCardClipCompact]}>
-                    <MissionCardBackdrop tone="quiz" />
-                    <CachedInsetRelief borderRadius={compact ? 18 : 25} shadow={SHADOWS.questInsetQuiz} zIndex={1} />
+                    <MissionCardBackdrop tone="exam" />
+                    <CachedInsetRelief borderRadius={compact ? 17 : 21} shadow={SHADOWS.questInset} zIndex={1} />
                   </View>
+                  <View pointerEvents="none" style={[styles.questLeftRail, styles.questLeftRailExam]} />
                   <View style={styles.questMainRow}>
-                    <View style={[styles.questIconOrb, compact && styles.questIconOrbCompact]}>
-                      <CachedSurface
-                        borderRadius={compact ? 12 : 16}
-                        backgroundColor="#FFFFFF"
-                        shadow={SHADOWS.questOrbQuiz}
-                        padTop={9}
-                        padX={11}
-                        padBottom={15}
-                      />
-                      <View style={styles.frontLayer}>
-                        <AppIcon name="notebook" size={compact ? 23 : 30} />
-                      </View>
+                    <View style={[styles.questIconOrb, styles.questIconOrbExam, compact && styles.questIconOrbCompact]}>
+                      <AppIcon name="notebook" size={compact ? 22 : 27} />
                     </View>
                     <View style={styles.questCopy}>
                       <Text maxFontSizeMultiplier={1.25} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.questTitle, compact && styles.questTitleCompact]}>
                         Caietul meu
                       </Text>
                       {!compact ? (
-                        <Text maxFontSizeMultiplier={1.2} style={styles.questNote}>
+                        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.questNote}>
                           {latestLessonTitle ? latestLessonTitle : 'Lecțiile tale salvate, disponibile și offline'}
                         </Text>
                       ) : null}
                     </View>
-                    <View style={[styles.questActionPill, styles.questActionPillQuiz, compact && styles.questActionPillCompact]}>
-                      <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.questActionText}>
+                    <View style={[styles.questActionPill, styles.questActionPillExam, compact && styles.questActionPillCompact]}>
+                      <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.questActionText, styles.questActionTextExam]}>
                         {savedCountLabel ?? 'Deschide'}
                       </Text>
-                      <MiniGlyph name="next" size={compact ? 11 : 12} color={colors.paper} />
+                      <MiniGlyph name="next" size={compact ? 11 : 12} color={colors.violetDeep} />
                     </View>
                   </View>
                 </PressableScale>
@@ -2246,7 +1912,7 @@ export const HomeSurface = memo(function HomeSurface({
           />
           <Animated.View style={[styles.fill, checkGradientStyle]}>
             <LinearGradient
-              colors={['#FF8764', '#EE457C', '#C42064', '#94144F']}
+              colors={CHECK_HERO_GRADIENT}
               start={{ x: 0.08, y: 0 }}
               end={{ x: 0.92, y: 1 }}
               style={styles.fill}
@@ -2445,7 +2111,7 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: 'rgba(216, 255, 62, 0.24)',
+    backgroundColor: 'rgba(255, 196, 46, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -2458,7 +2124,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: colors.lime,
+    backgroundColor: colors.gold,
   },
   trackPillDotCheck: {
     backgroundColor: '#FFE169',
@@ -2533,21 +2199,21 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   allowancePillCompact: { minWidth: 92, height: 36, paddingLeft: 7, paddingRight: 9 },
-  allowancePillOffline: { backgroundColor: '#EBFBFF', borderColor: '#B5EEFC' },
-  allowancePillPremium: { backgroundColor: '#F4FFE0', borderColor: '#EAFFBA' },
-  allowancePillExhausted: { backgroundColor: '#FFF2EC', borderColor: '#FFE0D4' },
+  allowancePillOffline: { backgroundColor: '#EDF9FC', borderColor: '#C4EAF2' },
+  allowancePillPremium: { backgroundColor: '#FFFBF0', borderColor: '#F6E1A4' },
+  allowancePillExhausted: { backgroundColor: '#FFF4F0', borderColor: '#F7D4C8' },
   allowanceIconWell: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#F2EAFF',
+    backgroundColor: '#F1EBFF',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
     zIndex: 2,
   },
-  allowanceIconWellOffline: { backgroundColor: '#CEF4FE' },
-  allowanceIconWellPremium: { backgroundColor: '#E6FFAC' },
+  allowanceIconWellOffline: { backgroundColor: '#D6F2F8' },
+  allowanceIconWellPremium: { backgroundColor: '#FFECB3' },
   allowanceIconWellExhausted: { backgroundColor: '#FFE0D4' },
   energyTrack: {
     position: 'absolute',
@@ -2573,9 +2239,9 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
 
-  // Hero owl + borderless luminous message row inside the sky dome
-  tutorRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tutorRowCompact: { gap: 4 },
+  // Hero character + borderless high-contrast greeting inside the Royal canopy
+  tutorRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tutorRowCompact: { gap: 5 },
   tutorSpeechEnter: { flex: 1, minWidth: 0 },
   tutorMascotStage: {
     alignItems: 'center',
@@ -2583,43 +2249,28 @@ const styles = StyleSheet.create({
     position: 'relative',
     flexShrink: 0,
   },
-  mascotGlassDisc: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mascotFloorGlow: {
-    position: 'absolute',
-    bottom: 2,
-    width: 66,
-    height: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(20, 4, 64, 0.24)',
-  },
-  mascotFloorGlowCompact: { width: 44, height: 8 },
   tapSpark: { position: 'absolute', zIndex: 8 },
   tapSparkTop: { top: 8, left: '42%' },
   tapSparkRight: { top: 18, right: 6 },
   tapSparkLeft: { bottom: 26, left: 6 },
-  tapSparkLime: { fontFamily: fonts.display, fontSize: 17, color: colors.lime },
-  tapSparkGold: { fontFamily: fonts.display, fontSize: 15, color: colors.gold },
-  tapSparkCyan: { fontFamily: fonts.display, fontSize: 14, color: colors.cyan },
+  tapSparkGold: { fontFamily: fonts.display, fontSize: 16, color: colors.gold },
+  tapSparkWhite: { fontFamily: fonts.display, fontSize: 14, color: '#FFFFFF' },
 
-  // Solid white 3D mode switcher straddling the smooth curved sky arch
+  // Mode switcher straddling the curved sky arch
   modeSwitchEnter: { zIndex: 4 },
   modeSwitchFloating: {
     borderRadius: radii.pill,
   },
 
-  // Unified Sculpted 3D Ceramic-White Photo Hero Card
+  // Tier-1 Primary Ceramic-White Photo Studio Card
   cameraStageEnter: { flex: 1, minHeight: 0, width: '100%', zIndex: 3 },
   cameraStageShadow: { flex: 1, minHeight: 0, width: '100%', position: 'relative' },
   cameraStage: {
     flex: 1,
     minHeight: 0,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.94)',
-    borderRadius: 30,
+    borderColor: '#E4DFF2',
+    borderRadius: 28,
     backgroundColor: '#FFFFFF',
     justifyContent: 'space-between',
     padding: 15,
@@ -2632,11 +2283,11 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    borderRadius: 29,
+    borderRadius: 27,
     overflow: 'hidden',
   },
   cameraStageCheck: {
-    borderColor: 'rgba(255, 245, 248, 0.96)',
+    borderColor: '#F0D8E4',
   },
   cameraStageCompact: { padding: 10 },
   stageHudBar: {
@@ -2653,7 +2304,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4.5,
     borderRadius: radii.pill,
-    position: 'relative',
+    borderWidth: 1,
+  },
+  stageEyebrowPillSolve: {
+    backgroundColor: '#F3EEFF',
+    borderColor: '#E4D9FA',
+  },
+  stageEyebrowPillCheck: {
+    backgroundColor: '#FFF1F6',
+    borderColor: '#F5D2E0',
+  },
+  stageEyebrowPillPending: {
+    backgroundColor: '#E7FAF2',
+    borderColor: '#BBEAD7',
   },
   stageEyebrowDot: {
     width: 6.5,
@@ -2670,33 +2333,27 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   stageEyebrowCheck: {
-    color: '#B01955',
+    color: '#A5184F',
   },
   stageEyebrowPending: {
-    color: colors.limeDeep,
-  },
-  hudScopeChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4.5,
-    borderRadius: radii.pill,
-    position: 'relative',
+    color: colors.mintDeep,
   },
   hudScopeHint: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 10.5,
-    lineHeight: 13,
-    color: colors.violetDeep,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11.5,
+    lineHeight: 14,
+    color: colors.inkMuted,
     includeFontPadding: false,
     zIndex: 2,
   },
   hudScopeHintCheck: {
-    color: '#A52458',
+    color: '#8E3056',
   },
   hudScopeHintPending: {
-    color: colors.limeDeep,
+    color: colors.mintDeep,
   },
 
-  // Clean Horizontal Optical Viewfinder Stage (zero vertical overflow)
+  // Horizontal Optical Viewfinder Stage
   portalStage: {
     flex: 1,
     minHeight: 0,
@@ -2716,41 +2373,41 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
   },
   lensFrameWrap: {
-    width: 88,
-    height: 88,
+    width: 86,
+    height: 86,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
   },
-  lensFrameWrapNarrow: { width: 78, height: 78 },
+  lensFrameWrapNarrow: { width: 76, height: 76 },
   lensFrameWrapCompact: { width: 62, height: 62 },
   lensAuraRing: {
     position: 'absolute',
-    top: -5,
-    right: -5,
-    bottom: -5,
-    left: -5,
-    borderRadius: 29,
-    borderWidth: 2,
-  },
-  lensAuraRingCompact: {
     top: -4,
     right: -4,
     bottom: -4,
     left: -4,
-    borderRadius: 22,
+    borderRadius: 26,
+    borderWidth: 1.5,
+  },
+  lensAuraRingCompact: {
+    top: -3,
+    right: -3,
+    bottom: -3,
+    left: -3,
+    borderRadius: 21,
   },
   lensBoxShadow: {
     width: '100%',
     height: '100%',
-    borderRadius: 24,
+    borderRadius: 22,
     position: 'relative',
   },
   lensBox: {
     flex: 1,
     width: '100%',
-    borderRadius: 24,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -2771,27 +2428,28 @@ const styles = StyleSheet.create({
   },
   corner: {
     position: 'absolute',
-    width: 13,
-    height: 13,
+    width: 12,
+    height: 12,
     zIndex: 3,
   },
-  cornerTL: { top: 8, left: 8, borderTopWidth: 2.5, borderLeftWidth: 2.5, borderTopLeftRadius: 5 },
-  cornerTR: { top: 8, right: 8, borderTopWidth: 2.5, borderRightWidth: 2.5, borderTopRightRadius: 5 },
-  cornerBL: { bottom: 8, left: 8, borderBottomWidth: 2.5, borderLeftWidth: 2.5, borderBottomLeftRadius: 5 },
-  cornerBR: { bottom: 8, right: 8, borderBottomWidth: 2.5, borderRightWidth: 2.5, borderBottomRightRadius: 5 },
+  cornerTL: { top: 8, left: 8, borderTopWidth: 2.2, borderLeftWidth: 2.2, borderTopLeftRadius: 4 },
+  cornerTR: { top: 8, right: 8, borderTopWidth: 2.2, borderRightWidth: 2.2, borderTopRightRadius: 4 },
+  cornerBL: { bottom: 8, left: 8, borderBottomWidth: 2.2, borderLeftWidth: 2.2, borderBottomLeftRadius: 4 },
+  cornerBR: { bottom: 8, right: 8, borderBottomWidth: 2.2, borderRightWidth: 2.2, borderBottomRightRadius: 4 },
   lensIconPlate: {
-    width: 58,
-    height: 58,
-    borderRadius: 18,
+    width: 54,
+    height: 54,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     zIndex: 2,
   },
   lensIconPlateCompact: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
   },
   scanBeamWrap: {
     position: 'absolute',
@@ -2809,7 +2467,7 @@ const styles = StyleSheet.create({
     left: 0,
     borderRadius: 5,
   },
-  scanBeam: { width: '100%', height: 2.5, borderRadius: 2.5 },
+  scanBeam: { width: '100%', height: 2.2, borderRadius: 2.2 },
   portalCopy: {
     flex: 1,
     minWidth: 0,
@@ -2818,26 +2476,26 @@ const styles = StyleSheet.create({
   stageTitle: {
     fontFamily: fonts.display,
     color: colors.ink,
-    fontSize: 21.5,
-    lineHeight: 24.5,
-    letterSpacing: -0.35,
+    fontSize: 22,
+    lineHeight: 25.5,
+    letterSpacing: -0.4,
     textAlign: 'left',
   },
-  stageTitleNarrow: { fontSize: 19, lineHeight: 22 },
-  stageTitleCompact: { fontSize: 16.5, lineHeight: 19.5 },
+  stageTitleNarrow: { fontSize: 19.5, lineHeight: 22.5 },
+  stageTitleCompact: { fontSize: 17, lineHeight: 20 },
   stageNote: {
     marginTop: 4,
     fontFamily: fonts.bodyMedium,
     color: colors.inkSoft,
-    fontSize: 12.5,
-    lineHeight: 16.5,
+    fontSize: 12.8,
+    lineHeight: 17,
     textAlign: 'left',
   },
   stageNoteCompact: { marginTop: 2, fontSize: 11.5, lineHeight: 15 },
 
-  // Integrated Sculpted 3D Shutter CTA + Airy Light Galerie & Scrie inside Photo Card
+  // Dominant Warm-Gold Shutter CTA + Subordinate Neutral Secondary Actions
   monolithControls: {
-    gap: 10,
+    gap: 9,
     zIndex: 3,
   },
   monolithControlsCompact: {
@@ -2847,45 +2505,54 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   captureCta: {
-    height: 52,
+    height: 54,
     borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: '#FFF0B0',
     backgroundColor: colors.lime,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     gap: 10,
     overflow: 'hidden',
     position: 'relative',
     zIndex: 1,
   },
-  captureCtaCheck: {
-    backgroundColor: '#FFD04A',
-  },
-  captureCtaCompact: { height: 42, paddingHorizontal: 7, gap: 8 },
+  captureCtaCompact: { height: 43, paddingHorizontal: 7, gap: 8 },
   ctaSweep: {
     position: 'absolute',
     top: -10,
     bottom: -10,
     width: 48,
-    backgroundColor: 'rgba(255, 255, 255, 0.52)',
+    backgroundColor: 'rgba(255, 255, 255, 0.48)',
     zIndex: 1,
   },
   ctaIconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     zIndex: 2,
   },
-  ctaIconBadgeCompact: { width: 28, height: 28, borderRadius: 14 },
-  captureCtaText: { flex: 1, fontFamily: fonts.display, color: colors.ink, fontSize: 18, lineHeight: 21, zIndex: 2 },
+  ctaIconBadgeCompact: { width: 29, height: 29, borderRadius: 14.5 },
+  captureCtaText: {
+    flex: 1,
+    fontFamily: fonts.display,
+    color: colors.ink,
+    fontSize: 18,
+    lineHeight: 21,
+    letterSpacing: -0.25,
+    zIndex: 2,
+  },
   captureCtaTextCompact: { fontSize: 15.5, lineHeight: 18.5 },
   captureArrow: {
     width: 34,
     height: 34,
     borderRadius: 17,
+    backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -2893,7 +2560,7 @@ const styles = StyleSheet.create({
   },
   captureArrowCompact: { width: 28, height: 28, borderRadius: 14 },
 
-  // Airy Light Sculpted 3D Ceramic Galerie + Scrie Action Pills inside the Photo Card
+  // Quiet Subordinate Neutral Secondary Action Buttons (Galerie & Scrie)
   inputDuoRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -2906,44 +2573,44 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   splitPill: {
-    height: 52,
-    borderRadius: 18,
+    height: 50,
+    borderRadius: 16,
     borderWidth: 1,
+    borderColor: '#E5E0F3',
+    backgroundColor: '#F5F3FA',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 9,
-    gap: 8,
+    gap: 9,
     overflow: 'hidden',
     position: 'relative',
     zIndex: 1,
   },
   splitPillCompact: {
     height: 40,
-    borderRadius: 14,
+    borderRadius: 13,
     paddingHorizontal: 7,
     gap: 6,
   },
-  splitPillCyan: {
-    backgroundColor: '#EDFCFF',
-    borderColor: '#D6F5FD',
-  },
-  splitPillAmber: {
-    backgroundColor: '#FFFBEF',
-    borderColor: '#FCEBC0',
-  },
   splitPillDiscard: {
-    backgroundColor: '#FFF2F0',
-    borderColor: '#FFD8D1',
+    backgroundColor: '#FFF3F5',
+    borderColor: '#F6CFD8',
   },
   splitIconWrap: {
     width: 34,
     height: 34,
-    borderRadius: 12,
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#EAE5F5',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
     zIndex: 2,
+  },
+  splitIconWrapDiscard: {
+    borderColor: '#F6CFD8',
   },
   splitIconWrapCompact: {
     width: 26,
@@ -2951,28 +2618,27 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   splitCopy: { flex: 1, minWidth: 0, alignItems: 'stretch', zIndex: 2 },
-  splitTitle: { fontFamily: fonts.display, color: colors.ink, fontSize: 15, lineHeight: 18, letterSpacing: -0.2 },
-  splitTitleCompact: { fontSize: 13.5, lineHeight: 16.5 },
+  splitTitle: { fontFamily: fonts.displaySemi, color: colors.ink, fontSize: 14.5, lineHeight: 17.5, letterSpacing: -0.15 },
+  splitTitleCompact: { fontSize: 13, lineHeight: 16 },
   discardTitle: { color: colors.berryDeep },
-  splitNote: { marginTop: 0.5, fontFamily: fonts.bodyMedium, color: colors.inkSoft, fontSize: 10.5, lineHeight: 13 },
-  splitNoteCyan: { color: '#0B6F86' },
-  splitNoteAmber: { color: '#8A5A00' },
+  splitNote: { marginTop: 1, fontFamily: fonts.bodyMedium, color: colors.inkSoft, fontSize: 10.5, lineHeight: 13 },
 
-  // Chill Sculpted 3D Luminous 2-Row Quest Showcase Card (Antrenament / Alege clasa / Repetă greșelile)
+  // Restrained Tier-2 Secondary Action Strip
   questWrap: { flexShrink: 0, zIndex: 3 },
   questShadow: {
     position: 'relative',
   },
   questCard: {
-    minHeight: 104,
-    borderRadius: 26,
+    minHeight: 74,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.92)',
+    borderColor: '#E4DFF2',
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
+    paddingLeft: 14,
+    paddingRight: 12,
     paddingVertical: 11,
-    justifyContent: 'space-between',
-    gap: 9,
+    justifyContent: 'center',
+    overflow: 'hidden',
     position: 'relative',
     zIndex: 1,
   },
@@ -2982,87 +2648,59 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    borderRadius: 25,
+    borderRadius: 21,
     overflow: 'hidden',
   },
   questCardClipCompact: {
-    borderRadius: 18,
-  },
-  questCardSetup: {
-    borderColor: 'rgba(255, 252, 240, 0.95)',
-  },
-  questCardMistakes: {
-    borderColor: 'rgba(255, 245, 248, 0.95)',
-  },
-  questCardExam: {
-    borderColor: 'rgba(244, 236, 255, 0.96)',
+    borderRadius: 17,
   },
   questCardCompact: {
-    minHeight: 56,
-    borderRadius: 19,
-    paddingHorizontal: 10,
+    minHeight: 54,
+    borderRadius: 18,
+    paddingLeft: 12,
+    paddingRight: 10,
     paddingVertical: 8,
-    gap: 0,
-    justifyContent: 'center',
   },
-  questMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+  questLeftRail: {
+    position: 'absolute',
+    left: 0,
+    top: 12,
+    bottom: 12,
+    width: 4,
+    borderTopRightRadius: 4,
+    borderBottomRightRadius: 4,
     zIndex: 2,
   },
-  questMetaPill: {
+  questLeftRailQuiz: { backgroundColor: colors.mint },
+  questLeftRailSetup: { backgroundColor: colors.goldRich },
+  questLeftRailMistakes: { backgroundColor: colors.rose },
+  questLeftRailExam: { backgroundColor: colors.violet },
+  questEyebrowRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: radii.pill,
-    position: 'relative',
-    flexShrink: 0,
+    gap: 6,
+    marginBottom: 1.5,
   },
-  questMetaSpark: {
-    fontFamily: fonts.display,
-    color: '#0A8F6C',
-    fontSize: 10,
-    lineHeight: 12,
-    includeFontPadding: false,
-    zIndex: 2,
-  },
-  questMetaSparkSetup: { color: '#C67B00' },
-  questMetaSparkMistakes: { color: '#D4225A' },
-  questMetaSparkExam: { color: colors.violet },
-  questMetaLabel: {
+  questEyebrowInline: {
+    flexShrink: 1,
     fontFamily: fonts.bodyBold,
-    color: '#0A7B5D',
+    color: colors.mintDeep,
+    fontSize: 9.2,
+    lineHeight: 11.5,
+    letterSpacing: 0.7,
+    includeFontPadding: false,
+  },
+  questExamMeta: {
+    flexShrink: 0,
+    fontFamily: fonts.bodyBold,
+    color: colors.inkSoft,
     fontSize: 9.5,
-    lineHeight: 12,
-    letterSpacing: 0.65,
+    lineHeight: 11.5,
     includeFontPadding: false,
-    zIndex: 2,
   },
-  questMetaLabelSetup: { color: '#9E6100' },
-  questMetaLabelMistakes: { color: '#B81B4D' },
+  questMetaLabelSetup: { color: colors.goldDeep },
+  questMetaLabelMistakes: { color: colors.berryDeep },
   questMetaLabelExam: { color: colors.violetDeep },
-  questInfoPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: radii.pill,
-    position: 'relative',
-    flexShrink: 0,
-  },
-  questInfoText: {
-    fontFamily: fonts.bodyBold,
-    color: '#0D5E49',
-    fontSize: 10,
-    lineHeight: 12.5,
-    includeFontPadding: false,
-    zIndex: 2,
-  },
-  questInfoTextSetup: { color: '#7D4E00' },
-  questInfoTextMistakes: { color: '#9E1843' },
-  questInfoTextExam: { color: colors.violetDeep },
   questMainRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3070,77 +2708,77 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   questIconOrb: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     flexShrink: 0,
   },
-  questIconOrbCompact: { width: 34, height: 34, borderRadius: 12 },
+  questIconOrbQuiz: { backgroundColor: '#E9FBF3', borderWidth: 1, borderColor: '#CBEFDA' },
+  questIconOrbSetup: { backgroundColor: '#FFF6D8', borderWidth: 1, borderColor: '#F5E1A6' },
+  questIconOrbMistakes: { backgroundColor: '#FFECF1', borderWidth: 1, borderColor: '#F7CDD8' },
+  questIconOrbExam: { backgroundColor: '#F2ECFF', borderWidth: 1, borderColor: '#E2D6FA' },
+  questIconOrbCompact: { width: 34, height: 34, borderRadius: 10 },
   questCopy: { flex: 1, minWidth: 0 },
   questTitle: {
-    fontFamily: fonts.display,
-    color: '#0B3E33',
-    fontSize: 18.5,
-    lineHeight: 21.5,
-    letterSpacing: -0.3,
+    fontFamily: fonts.displaySemi,
+    color: colors.ink,
+    fontSize: 16.5,
+    lineHeight: 20,
+    letterSpacing: -0.25,
   },
-  questTitleSetup: { color: '#583400' },
-  questTitleMistakes: { color: '#7A1138' },
-  questTitleExam: { color: '#2B0D6E' },
-  questTitleCompact: { fontSize: 15, lineHeight: 18 },
+  questTitleCompact: { fontSize: 14.5, lineHeight: 17.5 },
   questNote: {
-    marginTop: 1.5,
+    marginTop: 1,
     fontFamily: fonts.bodyMedium,
     color: colors.inkSoft,
     fontSize: 11.5,
     lineHeight: 14.5,
   },
-  questActionShadow: {
-    borderRadius: radii.pill,
-    position: 'relative',
-    flexShrink: 0,
-  },
   questActionPill: {
-    height: 38,
-    paddingLeft: 14,
-    paddingRight: 10,
+    height: 34,
+    paddingLeft: 12,
+    paddingRight: 9,
     borderRadius: radii.pill,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     flexShrink: 0,
-    overflow: 'hidden',
-    position: 'relative',
-    zIndex: 1,
   },
   questActionPillQuiz: {
-    backgroundColor: '#0CA37B',
+    backgroundColor: '#E9FBF3',
+    borderColor: '#C5EED8',
   },
   questActionPillSetup: {
-    backgroundColor: '#EB8A00',
+    backgroundColor: '#FFF5D6',
+    borderColor: '#F4DFA0',
   },
   questActionPillMistakes: {
-    backgroundColor: '#DF215A',
+    backgroundColor: '#FFEBF0',
+    borderColor: '#F6CAD6',
   },
   questActionPillExam: {
-    backgroundColor: '#6722EE',
+    backgroundColor: '#F1EBFF',
+    borderColor: '#DFD2FA',
   },
   questActionPillCompact: {
-    height: 30,
+    height: 29,
     paddingLeft: 10,
     paddingRight: 8,
   },
   questActionText: {
     fontFamily: fonts.bodyBold,
-    color: colors.paper,
-    fontSize: 12,
+    fontSize: 11.5,
     lineHeight: 14,
     includeFontPadding: false,
-    zIndex: 2,
   },
+  questActionTextQuiz: { color: colors.mintDeep },
+  questActionTextSetup: { color: colors.goldDeep },
+  questActionTextMistakes: { color: colors.berryDeep },
+  questActionTextExam: { color: colors.violetDeep },
 
   notebookGroup: { gap: 7 },
   guidePill: {

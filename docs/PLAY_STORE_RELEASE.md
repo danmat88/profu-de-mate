@@ -1,6 +1,6 @@
 # Publicare în Google Play — pași și verificări
 
-Actualizat: **3 decembrie 2026**. Acesta este singurul checklist de publicare. O bifă înseamnă că există o verificare concretă; codul prezent în proiect nu dovedește că serviciul este configurat sau că funcționează în producție. După modificarea candidatului, se repetă verificările afectate.
+Actualizat: **4 decembrie 2026**. Acesta este singurul checklist de publicare. O bifă înseamnă că există o verificare concretă; codul prezent în proiect nu dovedește că serviciul este configurat sau că funcționează în producție. După modificarea candidatului, se repetă verificările afectate.
 
 Aplicație: `ro.profudemate.app` · Expo SDK 57 · profil EAS pentru magazin: `production` → **AAB**. Buildul de dezvoltare de pe telefon nu este candidatul de publicare.
 
@@ -31,7 +31,7 @@ Aplicație: `ro.profudemate.app` · Expo SDK 57 · profil EAS pentru magazin: `p
 - [x] Verifică generarea Android izolată, fără instalare: cele 23 de imagini și cele 5 fonturi sunt în resursele native, fără avertismente de nume. Încorporarea nativă se aplică următorului build, nu modifică APK-ul deja instalat.
 - [x] Separă oferta Premium de conectare și de încărcarea accesului; afișează corect indisponibilitatea plăților, fără prețuri inventate.
 - [x] Protejează prețurile și răspunsurile întârziate împotriva schimbării contului; acceptă și o ofertă cu un singur plan disponibil.
-- [x] Verifică automat aplicația: **271 teste** mobil/config, inclusiv pornire, erori, timeout, identități diferite, resurse, cereri duplicate, confirmare de vârstă și acord parental la prima deschidere (`WelcomeOnboardingScreen`), 3 niveluri comerciale (**Gratuit 5/zi · Pro 50/zi · Max 150/zi** + upgrade Pro→Max), integritatea matematică a celor 58 fișe de formule, 4 ghiduri EN/BAC, 92 exerciții curatate, 12 simulări complete de 100p (3 variante/examen) cu pauze & draft auto-salvat, sistemul unificat de toasturi & erori (`ActionToast` + `InlineNotice` + `BusyDockOverlay`), tranziții coerente 60/120fps, mod offline hibrid dual-signal cu intrare directă în `StudioScreen`, **Serie 2.0** (30 XP zilnic, scuturi de serie, trofee permanente, actualizare live la miezul nopții), formule SVG MathJax randate nativ Skia pe Frame 0, carduri Caiet cu SVG nativ, blocare completă a ecranului la cereri AI cu buton de anulare, adaptare reală la tastatura Android și auto-bleed umbre 3D fără tăiere (`CachedRelief`); TypeScript și ESLint trecute cu 0 erori și 0 avertismente.
+- [x] Verifică automat aplicația: **269 teste** mobil/config, inclusiv pornire, erori, timeout, identități diferite, resurse, cereri duplicate, confirmare de vârstă și acord parental la prima deschidere (`WelcomeOnboardingScreen`), 3 niveluri comerciale (**Gratuit 5/zi · Pro 50/zi · Max 150/zi** + upgrade Pro→Max), integritatea matematică a celor 58 fișe de formule, 4 ghiduri EN/BAC, 92 exerciții curatate, 12 simulări complete de 100p (3 variante/examen) cu pauze & draft auto-salvat, sistemul unificat de toasturi & erori (`ActionToast` + `InlineNotice` + `BusyDockOverlay`), tranziții coerente 60/120fps, mod offline hibrid dual-signal cu intrare directă în `StudioScreen`, formule SVG MathJax randate nativ Skia pe Frame 0, carduri Caiet cu SVG nativ, blocare completă a ecranului la cereri AI cu buton de anulare, adaptare reală la tastatura Android și auto-bleed umbre 3D fără tăiere (`CachedRelief`); mecanica de serie zilnică/XP/scuturi/trofee a fost eliminată complet; TypeScript și ESLint trecute cu 0 erori și 0 avertismente.
 - [x] Verifică backendul: **111 teste** trecute (inclusiv OpenAI Responses API `gpt-6-luna`, raționament extins `medium` pe **Profu’ Max**, verificarea automată `strict: true` pe toate cele 3 scheme JSON, lecții multi-cerință `a)/b)/c)`, entitlementuri `premium` / `max`, `generatePracticeExercise`, `gradeExamSolution`, `mergeStudyProgress` + `mergeStudyStreakFields` Serie 2.0, securizarea MathJax TeX și circuit breaker half-open); reguli și tranzacții în emulatoarele Firebase: **46 teste** trecute. Total: **428 teste**.
 - [x] Aliniază textele legale din aplicație ([LegalScreen.tsx](../src/features/account/screens/LegalScreen.tsx)), paginile publice (`hosting/public/` pe `https://profudemate.app`) și dialogurile din Setări pentru OpenAI API, noile module de studiu offline, progres sincronizat, generator AI și corectare foto pe barem; verificat cu `npm run legal:check`.
 - [x] Exportă JavaScript-ul Android în mod production și verifică lipsa tokenurilor App Check de debug cunoscute. Aceasta nu este verificarea semnăturii unui AAB.
@@ -122,12 +122,24 @@ Capturile, înregistrările și logurile de diagnostic rămân în `.local/`, ig
 
 ## 8. Operațiuni interne și Panou Admin (post-lansare / scalare) — Engineering + Daniel
 
-Nu blochează prima publicare în Play (la început acoperim nevoile din Firebase Console, RevenueCat, OpenAI și Play Console), dar rămâne pe listă pentru operare curată pe măsură ce cresc utilizatorii:
+Nu blochează prima publicare în Play (la început acoperim nevoile din Firebase Console, RevenueCat, OpenAI și Play Console), dar rămâne pe listă pentru operare curată pe măsură ce cresc utilizatorii. Arhitectură țintă: același proiect Firebase (`profu-de-mate-danmat88`, `europe-west1`), al doilea site pe Firebase Hosting Multi-Site (`admin.profudemate.app`, `X-Robots-Tag: noindex, nofollow`, folder `admin/`), strict prin Cloud Functions dedicate cu verificare `admin: true` + `ADMIN_UID` (fără deschiderea `firestore.rules`).
 
 - [ ] Construiește un panou web privat de administrare, accesibil strict contului proprietarului (Google Sign-In + Firebase Custom Claim `admin: true` + audit log pe fiecare acțiune), fără editare manuală în Firestore.
 - [ ] Căutare utilizatori după email sau UID: vizualizare plan (`Start` / `Pro` / `Max`), cotă zilnică consumată, stare Google / RevenueCat, plus acțiuni sigure de suport (acordare acces promoțional, resetare cotă blocată, verificare ștergeri GDPR / RevenueCat).
 - [ ] Inbox de triere pentru raportările elevilor din colecția `feedback` (vizualizare problemă/motiv, schimbare stare `new` → `reviewed` → `resolved`, note interne).
 - [ ] Control rapid pentru setările live din backend (`_runtimeConfig/ai.enabled`, `maxDailyRequests`, limite pe planuri) și monitorizare simplă pentru costul zilnic AI, erori și conturi anonime curățate.
+
+## 9. Backlog idei de produs și rafinare UI (fără gamificare) — Engineering + Daniel
+
+Idei validate de utilitate reală de meditator (fără serii, XP, scuturi sau trofee):
+
+- [ ] **„Nu am înțeles pasul ăsta” (direct în Lecție)**: buton pe fiecare pas dintr-o rezolvare AI care desface strict acel pas mai simplu (semne, formulă aplicată, factor comun) fără să refacă toată problema.
+- [ ] **„Exercițiu similar” direct din Summary / Caiet**: generează 1 problemă nouă pe exact același tipar (aceeași metodă, alte numere) cu verificare instant pentru recapitulare înainte de teză/examen.
+- [ ] **Grafic de funcții + tabel de valori (100% offline, în „Scrie”)**: randare nativă SVG pentru funcții (`f(x) = ax^2 + bx + c`, liniare, raționale simple) cu rădăcini, vârf, intersecții cu axele și tabel de valori, fără consum AI.
+- [ ] **Diagnostic real pe capitole slabe (EN & BAC) în „Învață”**: agregă greșelile reale din `wrongQuestionIds` și punctajele pe subiecte din `examHistory`, cu acces direct la formulele și exercițiile capitolului slab.
+- [ ] **Organizare în Caiet + Export fișă de recapitulat**: etichete rapide (`Teză`, `EN`, `BAC`, `De revăzut`) și export curat ca fișă PDF/imagine pentru printat sau trimis.
+- [ ] **Raport simplu pentru părinte (exportabil din Setări)**: rezumat clar cu activitatea reală (lecții, teste, note la simulări, capitole slabe).
+- [ ] **Rafinare / maturizare UI**: reducerea ornamentației 3D suprapuse (chrome/gradient/umbre pe fiecare pastilă), disciplinarea paletei la 1 culoare de brand + 1 accent principal per ecran, aerisirea ierarhiei pe Home și evaluarea unui font display mai matur decât `Balsamiq Sans` pentru publicul de liceu/BAC.
 
 ## Dovezile candidatului de publicare
 

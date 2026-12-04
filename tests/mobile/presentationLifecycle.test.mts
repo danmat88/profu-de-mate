@@ -69,7 +69,7 @@ test('splash text first mounts with prepared custom typefaces, never a temporary
   const ready = renderToStaticMarkup(React.createElement(LaunchSplash, { ...props, visualsReady: true }));
   assert.ok(textMounts > 0);
   assert.match(ready, /aria-label="Profu’ de mate"/);
-  assert.match(ready, /data-typeface="FiraSans_500Medium">Matematica, pas cu pas\./);
+  assert.match(ready, /data-typeface="PlusJakartaSans_500Medium">Matematica, pas cu pas\./);
   assert.doesNotMatch(ready, /Verific contul|%/);
 });
 
@@ -83,11 +83,12 @@ test('all icon artwork and UI/document fonts must finish before visual preparati
   let requestedArtwork: number[] = [];
   let fontNames: string[] = [];
   const load = serviceLoader({
-    '@expo-google-fonts/balsamiq-sans/400Regular': { BalsamiqSans_400Regular: 20 },
-    '@expo-google-fonts/balsamiq-sans/700Bold': { BalsamiqSans_700Bold: 21 },
-    '@expo-google-fonts/fira-sans/400Regular': { FiraSans_400Regular: 22 },
-    '@expo-google-fonts/fira-sans/500Medium': { FiraSans_500Medium: 23 },
-    '@expo-google-fonts/fira-sans/600SemiBold': { FiraSans_600SemiBold: 24 },
+    '@expo-google-fonts/outfit/500Medium': { Outfit_500Medium: 19 },
+    '@expo-google-fonts/outfit/600SemiBold': { Outfit_600SemiBold: 20 },
+    '@expo-google-fonts/outfit/700Bold': { Outfit_700Bold: 21 },
+    '@expo-google-fonts/plus-jakarta-sans/400Regular': { PlusJakartaSans_400Regular: 22 },
+    '@expo-google-fonts/plus-jakarta-sans/500Medium': { PlusJakartaSans_500Medium: 23 },
+    '@expo-google-fonts/plus-jakarta-sans/600SemiBold': { PlusJakartaSans_600SemiBold: 24 },
     'expo-font': { loadAsync: (map: object) => { fontNames = Object.keys(map); return fonts; } },
     'src/shared/services/bundledImages.ts': { prepareBundledImages: (modules: number[]) => { requestedArtwork = Array.from(modules); return images; } },
     'src/shared/ui/AppIcon.tsx': { iconAssets: { camera: 10, gallery: 11, notebook: 12, practice: 13, scan: 14, settings: 15, verify: 16, trophy: 17 } },
@@ -107,7 +108,7 @@ test('all icon artwork and UI/document fonts must finish before visual preparati
   assert.equal(ready, false, 'document fonts are also required before entering the app');
   finishDocumentFonts(); await prepared;
   assert.deepEqual(requestedArtwork, [1, 2, 4, 3, 3, 30, 31, 32, 33, 34, 10, 11, 12, 13, 14, 15, 16, 17, 40, 41]);
-  assert.equal(fontNames.length, 5);
+  assert.equal(fontNames.length, 6);
 });
 
 test('shared images are downloaded and decoded once, and screens use their prepared local URI', async () => {
@@ -182,10 +183,10 @@ test('release Android drawable resource identifiers prepare without invoking Fre
 test('document fonts are downloaded once and become synchronously available to subsequent lesson screens', async () => {
   let downloads = 0;
   const load = serviceLoader({
-    '@expo-google-fonts/balsamiq-sans/700Bold': { BalsamiqSans_700Bold: 1 },
-    '@expo-google-fonts/fira-sans/400Regular': { FiraSans_400Regular: 2 },
-    '@expo-google-fonts/fira-sans/500Medium': { FiraSans_500Medium: 3 },
-    '@expo-google-fonts/fira-sans/600SemiBold': { FiraSans_600SemiBold: 4 },
+    '@expo-google-fonts/outfit/700Bold': { Outfit_700Bold: 1 },
+    '@expo-google-fonts/plus-jakarta-sans/400Regular': { PlusJakartaSans_400Regular: 2 },
+    '@expo-google-fonts/plus-jakarta-sans/500Medium': { PlusJakartaSans_500Medium: 3 },
+    '@expo-google-fonts/plus-jakarta-sans/600SemiBold': { PlusJakartaSans_600SemiBold: 4 },
     'expo-asset': { Asset: { fromModule: (id: number) => ({ localUri: `file:///font-${id}.ttf`, downloadAsync: async () => { downloads++; } }) } },
   });
   const fonts = load('src/features/math/services/documentFonts.ts');
@@ -204,10 +205,10 @@ test('document fonts are downloaded once and become synchronously available to s
 test('failed font preparation can retry without retaining a rejected cache entry', async () => {
   let fail = true;
   const load = serviceLoader({
-    '@expo-google-fonts/balsamiq-sans/700Bold': { BalsamiqSans_700Bold: 1 },
-    '@expo-google-fonts/fira-sans/400Regular': { FiraSans_400Regular: 2 },
-    '@expo-google-fonts/fira-sans/500Medium': { FiraSans_500Medium: 3 },
-    '@expo-google-fonts/fira-sans/600SemiBold': { FiraSans_600SemiBold: 4 },
+    '@expo-google-fonts/outfit/700Bold': { Outfit_700Bold: 1 },
+    '@expo-google-fonts/plus-jakarta-sans/400Regular': { PlusJakartaSans_400Regular: 2 },
+    '@expo-google-fonts/plus-jakarta-sans/500Medium': { PlusJakartaSans_500Medium: 3 },
+    '@expo-google-fonts/plus-jakarta-sans/600SemiBold': { PlusJakartaSans_600SemiBold: 4 },
     'expo-asset': { Asset: { fromModule: () => ({ uri: 'file:///font.ttf', downloadAsync: async () => { if (fail) throw Error('unavailable'); } }) } },
   });
   const fonts = load('src/features/math/services/documentFonts.ts');
@@ -280,11 +281,12 @@ test('document fonts wait for UI fonts so expo-font and expo-asset never race on
   const uiFonts = new Promise<void>((resolve) => { finishUiFonts = resolve; });
   let documentFontsStarted = false;
   const load = serviceLoader({
-    '@expo-google-fonts/balsamiq-sans/400Regular': { BalsamiqSans_400Regular: 20 },
-    '@expo-google-fonts/balsamiq-sans/700Bold': { BalsamiqSans_700Bold: 21 },
-    '@expo-google-fonts/fira-sans/400Regular': { FiraSans_400Regular: 22 },
-    '@expo-google-fonts/fira-sans/500Medium': { FiraSans_500Medium: 23 },
-    '@expo-google-fonts/fira-sans/600SemiBold': { FiraSans_600SemiBold: 24 },
+    '@expo-google-fonts/outfit/500Medium': { Outfit_500Medium: 19 },
+    '@expo-google-fonts/outfit/600SemiBold': { Outfit_600SemiBold: 20 },
+    '@expo-google-fonts/outfit/700Bold': { Outfit_700Bold: 21 },
+    '@expo-google-fonts/plus-jakarta-sans/400Regular': { PlusJakartaSans_400Regular: 22 },
+    '@expo-google-fonts/plus-jakarta-sans/500Medium': { PlusJakartaSans_500Medium: 23 },
+    '@expo-google-fonts/plus-jakarta-sans/600SemiBold': { PlusJakartaSans_600SemiBold: 24 },
     'expo-font': { loadAsync: () => uiFonts },
     'src/shared/services/bundledImages.ts': { prepareBundledImages: async () => undefined },
     'src/shared/ui/AppIcon.tsx': { iconAssets: { camera: 10 } },
@@ -345,10 +347,10 @@ test('bundled images cap concurrent downloads and recover automatically from a s
 test('document font preload self-heals from a single transient cache miss', async () => {
   const attempts = new Map<number, number>();
   const load = serviceLoader({
-    '@expo-google-fonts/balsamiq-sans/700Bold': { BalsamiqSans_700Bold: 1 },
-    '@expo-google-fonts/fira-sans/400Regular': { FiraSans_400Regular: 2 },
-    '@expo-google-fonts/fira-sans/500Medium': { FiraSans_500Medium: 3 },
-    '@expo-google-fonts/fira-sans/600SemiBold': { FiraSans_600SemiBold: 4 },
+    '@expo-google-fonts/outfit/700Bold': { Outfit_700Bold: 1 },
+    '@expo-google-fonts/plus-jakarta-sans/400Regular': { PlusJakartaSans_400Regular: 2 },
+    '@expo-google-fonts/plus-jakarta-sans/500Medium': { PlusJakartaSans_500Medium: 3 },
+    '@expo-google-fonts/plus-jakarta-sans/600SemiBold': { PlusJakartaSans_600SemiBold: 4 },
     'expo-asset': {
       Asset: {
         fromModule: (id: number) => ({

@@ -1,8 +1,9 @@
-import { BalsamiqSans_400Regular } from '@expo-google-fonts/balsamiq-sans/400Regular';
-import { BalsamiqSans_700Bold } from '@expo-google-fonts/balsamiq-sans/700Bold';
-import { FiraSans_400Regular } from '@expo-google-fonts/fira-sans/400Regular';
-import { FiraSans_500Medium } from '@expo-google-fonts/fira-sans/500Medium';
-import { FiraSans_600SemiBold } from '@expo-google-fonts/fira-sans/600SemiBold';
+import { Outfit_500Medium } from '@expo-google-fonts/outfit/500Medium';
+import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
+import { Outfit_700Bold } from '@expo-google-fonts/outfit/700Bold';
+import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
+import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
 import { loadAsync } from 'expo-font';
 import { iconAssets } from '../../shared/ui/AppIcon';
 import { mascotAssets } from '../../shared/ui/Mascot';
@@ -26,11 +27,12 @@ const criticalAssetModules = [
 ];
 
 const UI_FONTS = {
-  BalsamiqSans_400Regular,
-  BalsamiqSans_700Bold,
-  FiraSans_400Regular,
-  FiraSans_500Medium,
-  FiraSans_600SemiBold,
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
 };
 
 let splashFontsPromise: Promise<void> | null = null;
