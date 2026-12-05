@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import test from 'node:test';
 
 type ExpoConfig = {
   expo?: {
     backgroundColor?: string;
     platforms?: string[];
+    plugins?: unknown[];
     android?: {
       allowBackup?: boolean;
       blockedPermissions?: string[];
@@ -101,4 +104,23 @@ test('loads and validates the EAS development environment before Metro starts', 
   assert.match(validator, /EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID/);
   assert.match(validator, /EXPO_PUBLIC_PLAY_INTEGRITY_PROJECT_NUMBER/);
   assert.match(validator, /EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN/);
+});
+
+test('every expo-font and expo-asset path declared in app.json exists on disk for EAS Prebuild', async () => {
+  const config = await loadConfig();
+  const plugins = config.expo?.plugins ?? [];
+  const root = path.resolve(import.meta.dirname, '../..');
+  const declaredPaths: string[] = [];
+
+  for (const plugin of plugins) {
+    if (!Array.isArray(plugin) || plugin.length < 2 || typeof plugin[1] !== 'object' || plugin[1] === null) continue;
+    const [name, opts] = plugin as [string, { fonts?: string[]; assets?: string[] }];
+    if (name === 'expo-font' && Array.isArray(opts.fonts)) declaredPaths.push(...opts.fonts);
+    if (name === 'expo-asset' && Array.isArray(opts.assets)) declaredPaths.push(...opts.assets);
+  }
+
+  assert.ok(declaredPaths.length >= 10, 'app.json trebuie să declare fonturile și asseturile native.');
+  for (const relPath of declaredPaths) {
+    assert.ok(existsSync(path.resolve(root, relPath)), `Lipsește fișierul/folderul declarat în app.json: ${relPath}`);
+  }
 });

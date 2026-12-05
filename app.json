@@ -49,11 +49,12 @@
         "expo-font",
         {
           "fonts": [
-            "./node_modules/@expo-google-fonts/balsamiq-sans/400Regular/BalsamiqSans_400Regular.ttf",
-            "./node_modules/@expo-google-fonts/balsamiq-sans/700Bold/BalsamiqSans_700Bold.ttf",
-            "./node_modules/@expo-google-fonts/fira-sans/400Regular/FiraSans_400Regular.ttf",
-            "./node_modules/@expo-google-fonts/fira-sans/500Medium/FiraSans_500Medium.ttf",
-            "./node_modules/@expo-google-fonts/fira-sans/600SemiBold/FiraSans_600SemiBold.ttf"
+            "./node_modules/@expo-google-fonts/outfit/500Medium/Outfit_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/outfit/600SemiBold/Outfit_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/outfit/700Bold/Outfit_700Bold.ttf",
+            "./node_modules/@expo-google-fonts/plus-jakarta-sans/400Regular/PlusJakartaSans_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/plus-jakarta-sans/500Medium/PlusJakartaSans_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf"
           ]
         }
       ],

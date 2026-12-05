@@ -10,9 +10,9 @@ const output = localOutputDirectory('math-goldens');
 
 const fontUrl = (...parts) => pathToFileURL(path.join(root, ...parts)).href;
 const fonts = {
-  bodyRegular: fontUrl('node_modules', '@expo-google-fonts', 'fira-sans', '400Regular', 'FiraSans_400Regular.ttf'),
-  bodySemibold: fontUrl('node_modules', '@expo-google-fonts', 'fira-sans', '600SemiBold', 'FiraSans_600SemiBold.ttf'),
-  display: fontUrl('node_modules', '@expo-google-fonts', 'balsamiq-sans', '700Bold', 'BalsamiqSans_700Bold.ttf'),
+  bodyRegular: fontUrl('node_modules', '@expo-google-fonts', 'plus-jakarta-sans', '400Regular', 'PlusJakartaSans_400Regular.ttf'),
+  bodySemibold: fontUrl('node_modules', '@expo-google-fonts', 'plus-jakarta-sans', '600SemiBold', 'PlusJakartaSans_600SemiBold.ttf'),
+  display: fontUrl('node_modules', '@expo-google-fonts', 'outfit', '700Bold', 'Outfit_700Bold.ttf'),
 };
 
 const text = (value) => ({ type: 'text', text: value, latex: '', spoken: '' });
